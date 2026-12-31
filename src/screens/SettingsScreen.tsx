@@ -18,7 +18,7 @@ import { useGameSelector } from "../hooks/useGameStore";
    tanpa kehilangan progres. Mekanisme save, revisi, dan
    kelas cadangan tidak berubah. */
 
-export const GAME_VERSION = "1.0.0";
+import { GAME_VERSION } from "../data/version";
 
 const BACKUP_KIND_TEXT: Record<BackupSlotInfo["kind"], string> = {
   legacy: "Cadangan lama",
@@ -242,9 +242,13 @@ function ResetRow({ controller }: { controller: GameController }) {
   );
 }
 
-export function SettingsScreen({ controller, onClose }: {
+export function SettingsScreen({ controller, onClose,
+  onCheckUpdate, updateChecking = false, updateMessage = null }: {
   controller: GameController;
   onClose?: () => void;
+  onCheckUpdate?: () => void;
+  updateChecking?: boolean;
+  updateMessage?: string | null;
 }) {
   const notation = useGameSelector((s) => s.notation, "suffix");
   const fxQuality = useGameSelector((s) => s.fxQuality, "sedang");
@@ -501,6 +505,23 @@ export function SettingsScreen({ controller, onClose }: {
           </div>
 
           <ResetRow controller={controller} />
+
+          <div className="flex items-center gap-2 border-t border-[var(--border)] pt-4">
+            <span className="min-w-0 flex-1">
+              <span className="font-game block text-base font-bold leading-tight">Update Game</span>
+              <span className="block text-xs text-[var(--dim)]" role="status">
+                {updateChecking
+                  ? "Mengecek Release terbaru\u2026"
+                  : updateMessage ?? `Versi sekarang ${GAME_VERSION}. Cek Release terbaru di GitHub.`}
+              </span>
+            </span>
+            <button type="button" onClick={onCheckUpdate}
+              disabled={updateChecking || !onCheckUpdate}
+              aria-label="Cek update game sekarang"
+              className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
+              {updateChecking ? "Mengecek\u2026" : "Cek Update"}
+            </button>
+          </div>
 
           <p className="border-t border-[var(--border)] pt-4 text-center">
             <span className="font-game block text-lg font-bold">Galatamax Abyss</span>

@@ -47,10 +47,10 @@ const sceneAll = home + parts + scenes;
 /* 1: ikon pemilik */
 const assetDir = "src/assets/pixel-harbor";
 const assetFiles = existsSync(assetDir) ? readdirSync(assetDir) : [];
-check("18 SVG ikon (17 pemilik + menu-item baru)", assetFiles.length === 18,
+check("19 SVG ikon (17 pemilik + menu-item + menu-crew)", assetFiles.length === 19,
   assetFiles.join(","));
 for (const name of ["avatar", "cast-anchor", "character", "coin", "gem",
-  "menu-collection", "menu-dock", "menu-home", "menu-item", "menu-map", "menu-upgrade",
+  "menu-collection", "menu-crew", "menu-dock", "menu-home", "menu-item", "menu-map", "menu-upgrade",
   "quest", "rod", "settings", "top-event", "top-prestige", "top-rewards",
   "top-tournament"]) {
   check(`ikon ${name} ada + komponennya`, assetFiles.includes(`${name}.svg`));
@@ -81,8 +81,9 @@ check("V6: layar mancing lama dihapus, Beranda voxel satu-satunya",
   !fishing.includes("btn-sambal") && !fishing.includes("SceneOverlays"));
 
 /* 3: penyesuaian prompt */
-check("avatar + progres koleksi x/100, tanpa sistem level",
-  home.includes("collectionCount") && home.includes("{count}/100") &&
+check("profil nama + map sekarang, tanpa x/100 dan sistem level",
+  home.includes("ProfileBadge") && home.includes("Galatamax Abyss") &&
+  home.includes("{zone.name}") && !home.includes("{count}/100") &&
   !home.includes("Lv.") && !home.includes("level koleksi"));
 check("tidak ada tombol + koin/permata",
   !home.includes('aria-label="Tambah') && !home.includes("> + <"));
@@ -105,9 +106,9 @@ check("joran + efek asli dari peralatan terpasang",
 check("tombol Lempar! + Auto terkunci beralasan skill",
   home.includes('"Lempar!"') && home.includes("autoCastUnlocked") &&
   home.includes("Lempar Otomatis"));
-const navOrder = ["item", "upgrade", "koleksi", "dermaga"]
+const navOrder = ["item", "kru", "talenta", "koleksi", "dermaga"]
   .map((id) => tabbar.indexOf(`id: "${id}"`));
-check("nav Item, Upgrade, Koleksi, Dermaga tanpa Beranda",
+check("nav Item, Kru, Talenta, Koleksi, Dermaga tanpa Beranda",
   navOrder.every((v, i) => v >= 0 && (i === 0 || v > navOrder[i - 1]!)) &&
   !tabbar.includes('label: "Beranda"') && tabbar.includes("ph-nav-active") &&
   !home.includes('aria-label="Menu game"'));
@@ -122,19 +123,21 @@ check("bawah air lega: satu chip Umpan + lembar, cuaca/pasar ikon kecil",
   home.includes("Umpan: {baitById(baitId).short}") &&
   home.includes("BaitSheet") && home.includes("SidePanelIcons") &&
   !home.includes("BaitRow"));
-check("pemancing voxel chibi + avatar semuka, sama di semua zona",
-  home.includes("FisherFace") && parts.includes("Pemancing voxel chibi") &&
-  parts.includes("VBox") && parts.includes("sarung kotak-kotak") &&
+check("pemancing chibi konsep logo, sama di semua zona + avatar HUD + minigame",
+  home.includes("FisherFace") && home.includes("rambut") &&
+  read("src/components/ReelMinigame.tsx").includes("layar krem berlogo ikan biru") &&
+  parts.includes("Character KECIL di sampan") && parts.includes("scale(0.46)") &&
+  parts.includes("VBox") && parts.includes("layar krem berlogo ikan biru") && parts.includes("hoodie biru") &&
   parts.includes("sampan kayu voxel") &&
   parts.includes("anim-ph-happy") && parts.includes("anim-ph-cast-swing") &&
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("bidik bayangan ikan tetap jalan",
   home.includes("aimTargetXPct") && home.includes("aimMarkerXPct") &&
   home.includes("aimStart") && home.includes("aimRelease"));
-check("panel cuaca/event/bos/pasar terjangkau",
+check("popup cuaca/event/bos/pasar terjangkau",
   home.includes('onOpenPanel("cuaca")') && home.includes('onOpenPanel("pasar")') &&
   home.includes('onOpenPanel("bos")') && home.includes('onOpenPanel("event")') &&
-  panels.includes("hideIcons") && panels.includes('variant === "pixel"'));
+  panels.includes("hideIcons") && panels.includes("<PopupCard"));
 check("ketuk air, ikan emas, reveal, floaters tetap",
   home.includes("Ketuk air untuk melempar") && home.includes("catchGolden") &&
   home.includes("dismissReveal") && home.includes("floaters.map"));
@@ -234,9 +237,11 @@ check("kontrak/ekspedisi panel Pixel Harbor",
   read("src/components/SeasonSections.tsx").includes("ph-panel"));
 check("HUD + tab bar ikon pemilik, nav sama Beranda",
   hud.includes("IconCoin") && hud.includes("IconQuest") &&
-  tabBar.includes("IconMenuItem") && tabBar.includes("IconMenuUpgrade") &&
+  tabBar.includes("IconMenuItem") && tabBar.includes("IconMenuCrew") &&
+  tabBar.includes("IconMenuUpgrade") &&
   tabBar.includes("ph-nav-active") &&
-  tabBar.indexOf('"item"') < tabBar.indexOf('"upgrade"'));
+  tabBar.indexOf('"item"') < tabBar.indexOf('"kru"') &&
+  tabBar.indexOf('"kru"') < tabBar.indexOf('"talenta"'));
 check("panel #222964 + highlight atas + tepi bawah tebal",
   theme.includes("#222964") && theme.includes("inset 0 2px 0") &&
   theme.includes("inset 0 -4px 0"));
@@ -500,9 +505,9 @@ check("V5 adegan bukan PNG acuan, tanpa pembelian/iklan/login",
 check("koreksi pemilik: menu setara semua, aktif kuning saja",
   !tabbar.includes("-mt-4") && !tabbar.includes("h-[84px]") &&
   !tabbar.includes('const center = id === "mancing"') &&
-  tabbar.includes('h-[56px] flex-col') &&
-  tabbar.includes('<Icon className="h-7 w-7" />') &&
-  tabbar.includes("grid-cols-4") &&
+  tabbar.includes('h-[48px] flex-col') &&
+  tabbar.includes('<Icon className="h-6 w-6" />') &&
+  tabbar.includes("grid-cols-5") &&
   theme.includes(".ph-nav-active") &&
   theme.includes("border: 2px solid #8a4d00") &&
   theme.includes("color: #5c3d00") &&

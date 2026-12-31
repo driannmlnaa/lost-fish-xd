@@ -1,41 +1,24 @@
 import { useEffect, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { PopupCard } from "./PopupCard";
 
-/* Komponen UI bersama Giliran 10: bottom sheet detail item
-   (76), konfirmasi aksi tak bisa dibatalkan (93), chip
+/* Komponen UI bersama Giliran 10: popup detail item (76),
+   konfirmasi aksi tak bisa dibatalkan (93), chip
    filter/sortir daftar panjang (91), dan state kosong yang
    menjelaskan langkah berikutnya (85). Semua tombol target
    sentuh >= 44px dan berlabel. */
 
+/* Detail "i": popup card di tengah layar, bukan lembar
+   timbul dari bawah. Nama BottomSheet dipertahankan supaya
+   pemanggil lama tidak berubah. */
 export function BottomSheet({ title, onClose, children }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
 }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
   return (
-    <div className="anim-fade-in fixed inset-0 z-[60] bg-black/60"
-      role="dialog" aria-modal="true" aria-label={title}>
-      <button type="button" aria-label="Tutup detail"
-        onClick={onClose} className="absolute inset-0 h-full w-full" />
-      <div className="anim-sheet-up ph-sheet pb-safe absolute inset-x-0 bottom-0 mx-auto max-h-[86dvh] w-full max-w-3xl overflow-y-auto rounded-b-none rounded-t-3xl px-4 pt-2">
-        <div className="pegangan-bambu mx-auto h-2.5 w-16 rounded-full" aria-hidden="true" />
-        <div className="flex items-start gap-2 pt-2">
-          <h3 className="ph-text-sm font-game min-w-0 flex-1 text-xl font-bold leading-tight">{title}</h3>
-          <button type="button" aria-label="Tutup detail" onClick={onClose}
-            className="ph-panel-soft ph-btn grid h-11 w-11 shrink-0 place-items-center rounded-full">
-            <X size={20} />
-          </button>
-        </div>
-        <div className="pb-4 pt-1">{children}</div>
-      </div>
-    </div>
+    <PopupCard title={title} onClose={onClose} scroll zClass="z-[60]">
+      {children}
+    </PopupCard>
   );
 }
 
@@ -131,7 +114,7 @@ export function BeforeAfter({ label, before, after }: {
   after: string;
 }) {
   return (
-    <p className="flex flex-wrap items-baseline gap-x-1.5 text-xs font-semibold">
+    <p className="flex items-baseline gap-x-1.5 truncate text-[11px] font-semibold leading-tight">
       <span className="text-[var(--dim)]">{label}:</span>
       <span>{before}</span>
       <span aria-hidden="true" className="text-[#ffc93c]">→</span>

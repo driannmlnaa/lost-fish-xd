@@ -2,7 +2,7 @@ import { memo, type ReactNode } from "react";
 import type { Zone } from "../data/gameData";
 import type { PetRoleId } from "../data/systems";
 import {
-  Cluster, FisherRig, HORIZON, PixelFish, SPLIT, Tree,
+  Cluster, FisherRig, HORIZON, PixelFish, PixelHouse, SPLIT, Tree,
   Voxel, WeatherLayer, shade, vary,
 } from "./PixelSceneParts";
 
@@ -149,14 +149,16 @@ function FishSchool({ zone, reduced, glowAccent }: {
   reduced: boolean;
   glowAccent?: boolean;
 }) {
+  /* Jalur bidik tengah (y~1100) dibiarkan bersih: ikan
+     menempel tepi kiri/kanan dan dasar, ukuran kecil. */
   const spots: [number, number, number, boolean][] = [
-    [512, 1046, 19, false],
-    [196, 1146, 15, true],
-    [668, 1268, 16, false],
-    [262, 1338, 14, false],
-    [724, 1436, 15, true],
-    [392, 1496, 13, true],
-    [596, 1568, 14, false],
+    [712, 1020, 14, false],
+    [210, 1150, 13, true],
+    [668, 1280, 14, false],
+    [262, 1350, 13, false],
+    [724, 1440, 13, true],
+    [392, 1510, 12, true],
+    [596, 1570, 12, false],
   ];
   return (
     <g>
@@ -752,39 +754,12 @@ function RawaBakauScene(props: ZoneSceneProps) {
       ))}
       <Tree x={430} y={512} s={15} dark />
       <Tree x={540} y={540} s={13} />
-      {/* pondok panggung kiri: atap rumbia, dinding papan,
-          jendela menyala, tiang panggung ke air */}
-      <g>
-        <polygon points="0,820 250,820 286,878 0,878" fill="rgba(20,36,16,0.35)" />
-        {[36, 104, 172].map((x) => (
-          <rect key={x} x={x} y="700" width="17" height="150" fill="#4a3220" />
-        ))}
-        <rect x="14" y="540" width="196" height="168" fill="#8a5a3a" />
-        {Array.from({ length: 8 }, (_, i) => (
-          <rect key={i} x={20 + i * 24} y="540" width="20" height="168"
-            fill={shade("#8a5a3a", vary(i * 3))} />
-        ))}
-        <rect x="14" y="540" width="18" height="168" fill="rgba(255,233,168,0.5)" />
-        <polygon points="-14,548 112,436 238,548 206,548 112,476 18,548" fill="#6b5a2e" />
-        <polygon points="112,436 238,548 206,548 112,476" fill="#7d6b38" />
-        {[0, 1, 2].map((i) => (
-          <polyline key={i}
-            points={`${26 + i * 10},${534 - i * 24} 112,${458 + i * 6} ${202 - i * 8},${534 - i * 24}`}
-            stroke="rgba(40,30,10,0.5)" strokeWidth="5" fill="none" />
-        ))}
-        <rect x="44" y="586" width="46" height="52" fill="#ffd23c"
-          stroke="#4a3220" strokeWidth="6" />
-        <line x1="67" y1="586" x2="67" y2="638" stroke="#4a3220" strokeWidth="5" />
-        <circle cx="67" cy="612" r="54" fill="url(#zs-rawa-glow)" opacity="0.85" />
-        <rect x="126" y="600" width="48" height="108" fill="#4a3220" />
-        <rect x="134" y="610" width="32" height="38" fill="#ffd23c" opacity="0.9" />
-        {/* balkon + AO bawahnya */}
-        <rect x="4" y="678" width="216" height="13" fill="#6b4a2c" />
-        {Array.from({ length: 10 }, (_, i) => (
-          <rect key={i} x={10 + i * 22} y="644" width="7" height="36" fill="#7d5a38" />
-        ))}
-        <rect x="4" y="691" width="216" height="18" fill="rgba(20,36,16,0.35)" />
-      </g>
+      {/* pondok panggung kiri: rumah PixelHouse bit rapat
+          beratap rumbia di atas tiang panggung ke air,
+          berjarak dari sampan character */}
+      <PixelHouse x={-4} y={468} scale={0.96} wall="#8a5a3a"
+        roof="#6b5a2e" trim="#4a3220" glowId="zs-rawa-glow"
+        stilts reduced={reduced} />
       {/* akar bakau raksasa kanan: batang, kanopi, akar
           mencengkeram air */}
       <g>
@@ -1085,9 +1060,21 @@ function LautDalamScene(props: ZoneSceneProps) {
         {[704, 728].map((x) => (
           <rect key={x} x={x} y="476" width="15" height="15" fill="#ffd23c" />
         ))}
+        {Array.from({ length: 18 }, (_, i) => (
+          <rect key={`rigb${i}`} x={684 + (i % 9) * 28} y={512 + Math.floor(i / 9) * 16}
+            width="14" height="8" rx="3" fill="#3d4f86" opacity="0.55" />
+        ))}
         <rect x="848" y="470" width="58" height="38" fill="#16223e" />
         <rect x="862" y="482" width="13" height="13" fill="#ffd23c" />
         <rect x="886" y="482" width="13" height="13" fill="#a5f3fc" />
+      </g>
+      {/* pantulan lampu rig di permukaan air */}
+      <g className={reduced ? undefined : "anim-ph-shimmer"}>
+        {[0, 1, 2, 3, 4].map((i) => (
+          <rect key={`rr${i}`} x={712 + (i % 2) * 90} y={706 + i * 22}
+            width={52 - i * 6} height="5" rx="2.5" fill="#ffd23c"
+            opacity={0.4 - i * 0.06} />
+        ))}
       </g>
       <Surface id="laut" sparkleX={704} sparkleColor="#ffd23c"
         rippleColor="#67e8f9" quality={quality} reduced={reduced} />
@@ -1929,6 +1916,10 @@ function KepulauanKabutScene(props: ZoneSceneProps) {
         <circle cx="806" cy="407" r="10" fill="#e8e0a8" opacity="0.75"
           className={reduced ? undefined : "anim-ph-glow"} />
         <rect x="794" y="560" width="24" height="40" fill="#1d2628" />
+        {Array.from({ length: 20 }, (_, i) => (
+          <rect key={`lhb${i}`} x={772 + (i % 4) * 18} y={436 + Math.floor(i / 4) * 38}
+            width="10" height="9" rx="3" fill="#43565e" opacity="0.35" />
+        ))}
         <polyline points="780,626 796,560 786,500" stroke="#43565e"
           strokeWidth="5" fill="none" />
       </g>

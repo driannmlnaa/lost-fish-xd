@@ -23,9 +23,9 @@ const STEPS: readonly Step[] = [
     body: "Ketuk tombol oranye Lempar Umpan (atau ketuk airnya). Ikan yang naik langsung jadi koin.",
   },
   {
-    anchor: "tab-upgrade",
-    title: "Langkah 2: Buka tab Upgrade",
-    body: "Koinmu sudah naik. Di tab Upgrade ada pembantu otomatis dan upgrade tanpa batas level.",
+    anchor: "tab-kru",
+    title: "Langkah 2: Buka menu Kru",
+    body: "Koinmu sudah naik. Di menu Kru ada pembantu otomatis; menu Talenta di sebelahnya berisi upgrade tanpa batas level.",
   },
   {
     anchor: "upgrade-first",
@@ -61,7 +61,7 @@ export function Tutorial({ controller, hidden }: {
   useEffect(() => {
     if (!active) return;
     if (step === 0 && casts >= 1) controller.setTutorial(1);
-    else if (step === 1 && tab === "upgrade") controller.setTutorial(2);
+    else if (step === 1 && (tab === "kru" || tab === "talenta")) controller.setTutorial(2);
     else if (step === 2 && bought >= 1) controller.setTutorial(3);
     else if (step === 3 && tab === "peta") controller.setTutorial(4);
   }, [active, step, casts, bought, tab, controller]);

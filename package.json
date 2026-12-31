@@ -1,6 +1,6 @@
 {
   "name": "galatamax-abyss",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "description": "Galatamax Abyss — game incremental memancing: 16 zona, 100 ikan, panel bawah persisten, save lokal di perangkat.",
   "type": "module",

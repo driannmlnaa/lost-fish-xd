@@ -42,7 +42,7 @@ check("tidak ada label zona di atas adegan",
   home.includes('className="sr-only">Galatamax Abyss — Beranda {zone.name}') &&
   !home.includes("absolute right-3 top-3"));
 check("kartu zona berikutnya ringkas di kanan",
-  home.includes("MapIconButton") && home.includes("w-[76px]"));
+  home.includes("MapIconButton") && home.includes("w-[60px]"));
 
 /* 2: tombol lempar mengalir, sebelum statistik, tanpa sticky */
 check("tombol Lempar Umpan tidak sticky",
@@ -58,7 +58,7 @@ check("tidak ada spacer pb-28 bekas sticky",
 const ux = read("src/engine/ux.ts");
 check("petunjuk lempar sadar tab",
   ux.includes("ketuk tombol oranye Lempar Umpan di bawah adegan") &&
-  ux.includes("ketuk kartu ini buat kembali ke home, lalu Lempar Umpan") &&
+  ux.includes("ketuk kartu ini buat kembali ke home") &&
   hud.includes("goalHint(") &&
   !hud.includes('"ketuk tombol oranye di bawah"'));
 

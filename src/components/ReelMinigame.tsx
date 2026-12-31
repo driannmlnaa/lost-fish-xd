@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Coins, Fish, Hand, Timer, X } from "lucide-react";
+import { Coins, Fish, Hand, Info, Timer, X } from "lucide-react";
 import { FishShape } from "./FishShape";
 import { QUALITY_BUDGET, splashParticles } from "../data/art";
 import { getGameState, useGameSelector } from "../hooks/useGameStore";
@@ -81,6 +81,7 @@ export function ReelMinigame({
   const totalElapsedRef = useRef(0);
   const [snap, setSnap] = useState<ReelState>(() => initialReelState({ startTension }));
   const [holding, setHolding] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [practiceResult, setPracticeResult] = useState<{ outcome: "win" | "fail"; duration: number; failReason: string | null } | null>(null);
   const [systemReduced] = useState(
     () => typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches,
@@ -313,35 +314,33 @@ export function ReelMinigame({
       ? (FAIL_TEXT[snap.failReason ?? ""] ?? "Ikan lepas…")
       : null;
 
+  /* Label tombol utama pendek dan tetap satu baris di semua
+     keadaan; ukuran tombol tidak berubah (h-[72px] tetap). */
+  const holdLabel = !holding ? "TAHAN"
+    : snap.phase === "berontak" ? "LEPAS!"
+    : "MENARIK\u2026";
+
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-3 py-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Minigame tarik ikan">
-      <div className="anim-pop-in max-h-full w-full max-w-md overflow-y-auto overscroll-contain ph-sheet rounded-3xl p-3">
-        {/* kepala */}
-        <div className="flex items-start justify-between gap-2">
+      <div className="anim-pop-in relative flex h-full max-h-[660px] w-full max-w-md flex-col ph-sheet rounded-3xl p-3">
+        {/* kepala ringkas: nama+rarity, pola satu baris, waktu.
+            Detail lain (ukuran, mutasi, hadiah, SEMPURNA,
+            instruksi) di popup info tombol i. */}
+        <div className="flex shrink-0 items-start justify-between gap-2">
           <div className="min-w-0">
-            <div className="font-game text-sm font-bold uppercase tracking-wide text-[#ffc93c]">
-              {mode === "practice" ? "Latihan tarik ikan"
-                : mode === "boss"
-                  ? `Bos zona — Fase ${bossPhase + 1}/${bossPhases?.length ?? 3}: ${bossPhases?.[bossPhase]?.name ?? ""}`
-                  : "Ikan besar menyambar!"}
-            </div>
-            <div className="ph-text-sm font-game text-xl font-bold leading-tight">
+            {(mode !== "real") && (
+              <div className="font-game truncate text-[11px] font-bold uppercase tracking-wide text-[#9a6200]">
+                {mode === "practice" ? "Latihan tarik ikan"
+                  : `Bos zona — Fase ${bossPhase + 1}/${bossPhases?.length ?? 3}: ${bossPhases?.[bossPhase]?.name ?? ""}`}
+              </div>
+            )}
+            <div className="ph-text-sm font-game truncate whitespace-nowrap text-xl font-bold leading-tight">
               {fishName}{" "}
               <span className="text-sm font-semibold" style={{ color: rarityColor }}>{rarityName}</span>
             </div>
-            <div className="text-xs text-[var(--dim)]">
-              Pola: <b className="text-[var(--text)]">{pattern.name}</b> — {pattern.hint}
+            <div className="truncate whitespace-nowrap text-[11px] text-[var(--dim)]">
+              Pola <b className="text-[var(--text)]">{pattern.name}</b> • {pattern.desc}
             </div>
-            {(mutationText || sizeText) && (
-              <div className="flex flex-wrap gap-1.5 pt-1 text-[11px] font-bold">
-                {mutationText && (
-                  <span className="rounded-full bg-[#ffd700]/20 px-2 py-0.5 text-[#ffe082] ring-1 ring-[#ffd700]/50">{mutationText}</span>
-                )}
-                {sizeText && (
-                  <span className="rounded-full bg-black/25 px-2 py-0.5 text-[var(--dim)]">{sizeText}</span>
-                )}
-              </div>
-            )}
           </div>
           <span className="font-game flex shrink-0 items-center gap-1 rounded-full bg-black/30 px-2.5 py-1 text-sm font-bold" aria-label={`Waktu tarikan ${snap.elapsed.toFixed(1)} detik`}>
             <Timer size={15} /> {snap.elapsed.toFixed(1).replace(".", ",")} dtk
@@ -362,26 +361,41 @@ export function ReelMinigame({
         )}
 
         {/* adegan tarik-menarik */}
-        <div className="relative mt-2 h-44 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30 sm:h-52"
+        <div className="relative mt-2 min-h-[140px] flex-1 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30"
           style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 50%, ${water[0]} 50.5%, ${water[1]} 100%)` }}>
           <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 200" preserveAspectRatio="none" aria-hidden="true">
-            {/* dermaga + pemancing sederhana */}
-            <rect x="0" y="158" width="86" height="8" rx="3" fill="#8a5a2b" />
-            <rect x="8" y="166" width="7" height="30" fill="#5b3a1a" />
-            <rect x="66" y="166" width="7" height="30" fill="#5b3a1a" />
-            {/* pemancing semuka Beranda: topi biru-putih,
-                ransel, dua lengan memegang joran */}
-            <rect x="13" y="112" width="13" height="26" rx="4" fill="#4f6b3a" stroke="#1b2250" strokeWidth="2" />
-            <path d="M27 116 Q38 111 49 116 L51 142 L25 142 Z" fill="#f4f6ff" stroke="#1b2250" strokeWidth="2" />
-            <path d="M27 116 Q38 111 49 116 L50 126 L26 126 Z" fill="#2f7ee8" />
-            <path d="M30 142 L56 150 L54 158 L28 152 Z" fill="#263f7a" stroke="#1b2250" strokeWidth="2" />
+            {/* sampan kayu kecil + layar krem berlogo ikan biru,
+                konsep logo yang sama dengan Beranda */}
+            <path d="M15 64 L15 140 L2 140 Q5 100 15 64 Z" fill="#fff3d6" stroke="#1b2250" strokeWidth="2" strokeLinejoin="round" />
+            <ellipse cx="10" cy="106" rx="5" ry="3.4" fill="#1d8ae0" />
+            <polygon points="6,106 2,102 2,110" fill="#1d8ae0" />
+            <rect x="13" y="58" width="4.5" height="104" rx="2" fill="#8a5a3a" stroke="#1b2250" strokeWidth="1.6" />
+            <g stroke="#1b2250" strokeWidth="2" strokeLinejoin="round">
+              <path d="M0 156 Q48 148 96 156 L86 178 Q48 188 10 178 Z" fill="#a96f42" />
+              <path d="M0 156 Q48 148 96 156 L92 164 Q48 158 4 164 Z" fill="#c98a52" />
+            </g>
+            <rect x="30" y="154" width="6" height="22" rx="2" fill="#9aa7c4" stroke="#1b2250" strokeWidth="1.6" />
+            <rect x="66" y="154" width="6" height="20" rx="2" fill="#9aa7c4" stroke="#1b2250" strokeWidth="1.6" />
+            {/* pemancing yang sama persis: rambut cokelat
+                berponi, topi biru logo ikan putih, hoodie biru,
+                celana gelap, dua lengan memegang joran */}
+            <path d="M27 116 Q38 111 49 116 L51 144 L25 144 Z" fill="#1d6fe0" stroke="#1b2250" strokeWidth="2" />
+            <rect x="36.5" y="114" width="3" height="28" fill="#eaf4ff" />
+            <path d="M28 142 Q44 138 56 146 L54 156 L30 154 Z" fill="#26304d" stroke="#1b2250" strokeWidth="2" />
+            <rect x="24" y="100" width="5" height="16" rx="2.5" fill="#6b4028" />
             <circle cx="38" cy="104" r="12" fill="#ffcf9e" stroke="#1b2250" strokeWidth="2" />
-            <path d="M26 102 a12 10 0 0 1 24 0 z" fill="#2f7ee8" stroke="#1b2250" strokeWidth="2" />
-            <path d="M26 102 a12 10 0 0 1 12 -10 l0 10 z" fill="#f4f6ff" />
-            <rect x="46" y="99" width="14" height="5" rx="2.5" fill="#1d5fc4" stroke="#1b2250" strokeWidth="1.6" />
-            <circle cx="43" cy="106" r="2" fill="#10163d" />
+            <path d="M26 108 Q27 94 38 93 Q49 94 50 108 L44 100 L39 109 L34 100 L29 108 Z" fill="#6b4028" stroke="#1b2250" strokeWidth="1.6" strokeLinejoin="round" />
+            <path d="M25 100 Q27 86 38 86 Q49 86 51 100 Z" fill="#1673e6" stroke="#1b2250" strokeWidth="2" strokeLinejoin="round" />
+            <rect x="47" y="97" width="15" height="5" rx="2.5" fill="#0f5cc4" stroke="#1b2250" strokeWidth="1.6" />
+            <ellipse cx="42" cy="94" rx="4.6" ry="2.9" fill="#ffffff" />
+            <polygon points="38,94 34.5,91.5 34.5,96.5" fill="#ffffff" />
+            <circle cx="44" cy="93.2" r="0.9" fill="#1673e6" />
+            <ellipse cx="43" cy="106" rx="2.2" ry="3" fill="#1450b4" />
+            <circle cx="43.8" cy="104.8" r="0.8" fill="#fff" />
             <ellipse cx="34" cy="110" rx="3" ry="2" fill="#ffb59e" />
-            <path d="M44 120 L56 128" stroke="#ffcf9e" strokeWidth="6" strokeLinecap="round" />
+            <path d="M40 111 q3 2.4 6 0" stroke="#b5632e" strokeWidth="1.6" fill="none" strokeLinecap="round" />
+            <path d="M44 120 L56 128" stroke="#1d6fe0" strokeWidth="7" strokeLinecap="round" />
+            <path d="M47 122 L52 126" stroke="#eaf4ff" strokeWidth="2.4" strokeLinecap="round" />
             <path d="M40 128 L52 134" stroke="#f2b98a" strokeWidth="6" strokeLinecap="round" />
             {/* joran melengkung mengikuti tegangan */}
             <path d={`M48 124 Q ${rodCtrl.x} ${rodCtrl.y} ${rodTip.x} ${rodTip.y}`}
@@ -431,7 +445,7 @@ export function ReelMinigame({
         </div>
 
         {/* meter progress + tegangan */}
-        <div className="pt-2.5">
+        <div className="shrink-0 pt-2.5">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span className="flex items-center gap-1"><Fish size={14} className="text-[#4cc9f0]" /> Ikan mendekat</span>
             <span>{progressPct}%</span>
@@ -451,48 +465,96 @@ export function ReelMinigame({
           </div>
         </div>
 
-        {mode === "boss" ? (
-          <p className="pt-2 text-xs text-[var(--dim)]">
-            Menangkan <b className="text-[#ffc93c]">3 fase</b> berurutan untuk hadiah{" "}
-            <b className="text-[#ffc93c]">{bossRewardText}</b>. Gagal atau mundur:
-            tanpa kehilangan koin, bos bersembunyi 1 jam. Auto-cast tidak bisa
-            menyelesaikan bos.
+        {/* ringkasan hadiah satu baris + tombol info */}
+        <div className="flex shrink-0 items-center gap-1.5 pt-2">
+          <p className="flex min-w-0 flex-1 items-center gap-1 truncate whitespace-nowrap text-xs text-[var(--dim)]">
+            <Coins size={13} className="shrink-0 text-[#ffc93c]" />
+            {mode === "boss"
+              ? <span className="truncate">Hadiah bos <b className="text-[#ffc93c]">{bossRewardText}</b> • 3 fase</span>
+              : mode === "real"
+                ? <span className="truncate">Menang <b className="text-[#ffc93c]">+{winValueText}</b> • Lewati <b>+{skipValueText}</b> • Lepas <b>+{failValueText}</b></span>
+                : <span className="truncate">Latihan • tanpa hadiah</span>}
           </p>
-        ) : mode === "real" ? (
-          <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 pt-2 text-xs text-[var(--dim)]">
-            <span className="flex items-center gap-1"><Coins size={13} className="text-[#ffc93c]" /> Menang <b className="text-[#ffc93c]">+{winValueText}</b> ({winMultText})</span>
-            <span>Lewati <b>+{skipValueText}</b> ({skipMultText})</span>
-            <span>Lepas <b>+{failValueText}</b> sisik ({failMultText})</span>
-            <span className="w-full">Menang tanpa tegangan menyentuh zona merah = <b className="text-[#7ef0c1]">SEMPURNA</b>: nilai ×1,12 lagi + peluang mutasi kedua.</span>
-          </p>
-        ) : (
-          <p className="pt-2 text-xs text-[var(--dim)]">Latihan tanpa hadiah dan tanpa risiko — cuma buat merasakan tiga polanya.</p>
+          <button type="button" onClick={() => setInfoOpen(!infoOpen)}
+            aria-expanded={infoOpen}
+            aria-label="Info minigame: pola, hadiah, dan cara main"
+            className="ph-panel-soft ph-btn grid h-9 w-9 shrink-0 place-items-center rounded-full">
+            <Info size={17} />
+          </button>
+        </div>
+        {infoOpen && (
+          <div className="anim-pop-in ph-sheet absolute inset-x-3 bottom-[150px] z-10 max-h-[46%] overflow-y-auto p-3 text-xs leading-relaxed text-[var(--dim)]"
+            role="dialog" aria-label="Info minigame tarik ikan">
+            <div className="flex items-start justify-between gap-2">
+              <p className="font-game text-sm font-bold text-[var(--text)]">Cara main &amp; hadiah</p>
+              <button type="button" onClick={() => setInfoOpen(false)}
+                aria-label="Tutup info minigame"
+                className="ph-panel-soft ph-btn grid h-9 w-9 shrink-0 place-items-center rounded-full">
+                <X size={16} />
+              </button>
+            </div>
+            <p className="pt-1">
+              Tahan tombol untuk menarik • lepas saat ikan berontak
+              supaya senar tidak putus.
+            </p>
+            <p className="pt-1">
+              Pola <b className="text-[var(--text)]">{pattern.name}</b>: {pattern.hint}
+            </p>
+            {(mutationText || sizeText) && (
+              <p className="pt-1">
+                {[mutationText, sizeText].filter(Boolean).join(" \u2022 ")}
+              </p>
+            )}
+            {mode === "boss" ? (
+              <p className="pt-1">
+                Menangkan <b className="text-[#ffc93c]">3 fase</b> berurutan untuk hadiah{" "}
+                <b className="text-[#ffc93c]">{bossRewardText}</b>. Gagal atau mundur:
+                tanpa kehilangan koin, bos bersembunyi 1 jam. Auto-cast tidak bisa
+                menyelesaikan bos.
+              </p>
+            ) : mode === "real" ? (
+              <>
+                <p className="pt-1">
+                  Menang <b className="text-[#ffc93c]">+{winValueText}</b> ({winMultText}) •
+                  Lewati <b>+{skipValueText}</b> ({skipMultText}) •
+                  Lepas <b>+{failValueText}</b> sisik ({failMultText})
+                </p>
+                <p className="pt-1">
+                  Menang tanpa tegangan menyentuh zona merah ={" "}
+                  <b className="text-[#1d7a16]">SEMPURNA</b>: nilai ×1,12 lagi
+                  + peluang mutasi kedua.
+                </p>
+              </>
+            ) : (
+              <p className="pt-1">Latihan tanpa hadiah dan tanpa risiko — cuma buat merasakan tiga polanya.</p>
+            )}
+          </div>
         )}
 
+        {/* area tombol tinggi tetap: tombol utama sama persis
+            ukurannya di semua keadaan, Lewati selalu utuh */}
+        <div className="shrink-0 pt-2">
         {practiceResult ? (
-          <div className="anim-pop-in pt-3 text-center">
-            <p className="font-game text-lg font-bold">
+          <div className="anim-pop-in flex h-[124px] flex-col justify-center text-center">
+            <p className="font-game truncate whitespace-nowrap text-lg font-bold">
               {practiceResult.outcome === "win"
                 ? `Menang dalam ${practiceResult.duration.toFixed(1).replace(".", ",")} detik!`
-                : `${FAIL_TEXT[practiceResult.failReason ?? ""] ?? "Ikan lepas…"} (${practiceResult.duration.toFixed(1).replace(".", ",")} detik)`}
+                : `${FAIL_TEXT[practiceResult.failReason ?? ""] ?? "Ikan lepas\u2026"} (${practiceResult.duration.toFixed(1).replace(".", ",")} detik)`}
             </p>
-            <p className="pb-2 text-xs text-[var(--dim)]">Ketuk pola di atas buat coba lagi, atau tutup latihan.</p>
+            <p className="truncate whitespace-nowrap pb-2 text-xs text-[var(--dim)]">Ketuk pola di atas buat coba lagi, atau tutup latihan.</p>
             <button type="button" onClick={onClose} aria-label="Tutup latihan tarik ikan"
-              className="btn-sambal font-game w-full rounded-full px-6 py-3.5 text-lg font-bold">
+              className="btn-sambal font-game h-14 w-full whitespace-nowrap rounded-full px-6 text-lg font-bold">
               Tutup Latihan
             </button>
           </div>
         ) : (
           <>
-            <p className="pt-2 text-center text-xs font-semibold text-[var(--dim)]">
-              Tahan tombol untuk menarik • Lepas saat ikan berontak supaya senar tidak putus
-            </p>
             <button
               ref={holdBtnRef}
               type="button"
               aria-label="Tahan untuk menarik ikan, lepas untuk mengulur senar"
               aria-pressed={holding}
-              className={`btn-sambal ph-text font-game mt-1.5 flex w-full touch-none select-none items-center justify-center gap-2 rounded-full px-6 py-5 text-2xl font-bold ${holding ? "translate-y-1 brightness-110" : ""}`}
+              className={`btn-sambal ph-text font-game flex h-[72px] w-full touch-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[26px] font-bold leading-none ${holding ? "brightness-110" : ""}`}
               style={{ WebkitTouchCallout: "none" }}
               onPointerDown={(e) => {
                 e.preventDefault();
@@ -504,21 +566,24 @@ export function ReelMinigame({
               onLostPointerCapture={() => setHold(false)}
               onContextMenu={(e) => e.preventDefault()}
             >
-              <Hand size={26} />
-              {holding ? "MENARIK… lepas sebelum putus!" : "TAHAN — Tarik Ikan!"}
+              <Hand size={26} className="shrink-0" />
+              <span className="whitespace-nowrap">{holdLabel}</span>
             </button>
             <button type="button" onClick={skip}
               aria-label={mode === "practice" ? "Tutup latihan tarik ikan"
                 : mode === "boss" ? "Mundur dari bos tanpa hukuman koin"
                 : `Lewati minigame, dapat ${skipValueText} koin`}
-              className="ph-panel-soft ph-btn font-game mt-2 flex w-full items-center justify-center gap-1.5 rounded-full px-6 py-2.5 text-sm font-bold">
-              <X size={16} />
-              {mode === "practice" ? "Tutup latihan"
-                : mode === "boss" ? "Mundur (tanpa hukuman)"
-                : `Lewati saja (dapat +${skipValueText} koin)`}
+              className="ph-panel-soft ph-btn font-game mt-2 flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-6 text-sm font-bold">
+              <X size={16} className="shrink-0" />
+              <span className="truncate whitespace-nowrap">
+                {mode === "practice" ? "Tutup latihan"
+                  : mode === "boss" ? "Mundur"
+                  : `Lewati (+${skipValueText} koin)`}
+              </span>
             </button>
           </>
         )}
+        </div>
       </div>
     </div>
   );

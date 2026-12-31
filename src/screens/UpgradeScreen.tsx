@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Check, Coins, Lock, Sparkles, Waves, Wrench } from "lucide-react";
+import { Coins, Lock, Sparkles, Waves, Wrench } from "lucide-react";
 import { GameIcon } from "../components/GameIcon";
 import { BeforeAfter, BottomSheet, EmptyState, FilterChips } from "../components/Ui";
 import {
@@ -55,22 +55,22 @@ function RibbonCard({ icon, title, onInfo, infoLabel, price, action, children, l
   locked?: boolean;
 }) {
   return (
-    <div className={`ph-ribbon-card ml-1.5 ${locked ? "opacity-80 saturate-50" : ""}`}>
+    <div className={`ph-ribbon-card ml-1 ${locked ? "opacity-80 saturate-50" : ""}`}>
       <span className="ph-ribbon-icon" aria-hidden="true">{icon}</span>
       <div className="min-w-0 flex-1">
         <div className="ph-ribbon-title">
-          <span className="font-game min-w-0 truncate text-[15px] font-bold leading-tight">
+          <span className="font-game min-w-0 truncate text-[14px] font-bold leading-tight">
             {title}
           </span>
         </div>
-        <div className="min-h-[52px] py-1.5 pl-[58px] pr-2">{children}</div>
+        <div className="min-h-[36px] py-1 pl-[48px] pr-2">{children}</div>
       </div>
       {onInfo && (
         <button type="button" onClick={onInfo} aria-label={infoLabel ?? `Detail ${title}`}
           className="ph-info-btn">i</button>
       )}
       <div className="ph-price-col">
-        <span className="font-game flex items-center justify-center gap-1 text-base font-bold"
+        <span className="font-game flex items-center justify-center gap-1 text-[14px] font-bold leading-tight"
           style={{ textShadow: "0 1.5px 0 rgba(0,0,0,0.45)" }}>
           {price}
         </span>
@@ -108,14 +108,14 @@ function GeneratorCard({ def, controller, first }: {
   if (!unlocked) {
     return (
       <RibbonCard locked
-        icon={<Lock size={28} />}
+        icon={<Lock size={22} />}
         title={def.name}
-        price={<><Coins size={17} /> {fmt(def.cost, notation)}</>}
-        action={<span className="font-game ph-buy-off grid min-h-11 place-items-center px-2 text-sm font-bold">Terkunci</span>}>
-        <span className="block text-xs font-semibold leading-snug text-[#c22e2e]">
+        price={<><Coins size={14} /> {fmt(def.cost, notation)}</>}
+        action={<span className="font-game ph-buy-off grid min-h-10 place-items-center px-2 text-[13px] font-bold">Terkunci</span>}>
+        <span className="block truncate text-[12px] font-semibold leading-tight text-[#c22e2e]">
           Buka zona {def.unlockZone} ({unlockZoneName}) dulu.
         </span>
-        <span className="block text-xs leading-snug text-[var(--dim)]">
+        <span className="block truncate text-[11px] leading-tight text-[var(--dim)]">
           +{fmt(def.cps, notation)}/detik dasar
         </span>
       </RibbonCard>
@@ -124,31 +124,29 @@ function GeneratorCard({ def, controller, first }: {
   return (
     <div data-tutorial={first ? "upgrade-first" : undefined}>
     <RibbonCard
-      icon={<GameIcon name={def.icon} size={34} />}
+      icon={<GameIcon name={def.icon} size={26} />}
       title={`${def.name} [${owned}]`}
       onInfo={() => setDetail(true)}
       infoLabel={`Detail ${def.name}, dimiliki ${owned}`}
-      price={<><Coins size={17} /> {fmt(cost, notation)}</>}
+      price={<><Coins size={14} /> {fmt(cost, notation)}</>}
       action={
         <button type="button" onClick={() => controller.buyGenerator(def.id)}
           aria-label={amount > 0
             ? `Beli ${amount} ${def.name} seharga ${fmt(cost, notation)} koin`
             : `Beli ${def.name} seharga ${fmt(cost, notation)} koin, koin belum cukup`}
-          className={`font-game min-h-11 whitespace-nowrap px-2 py-2 text-[15px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
+          className={`font-game min-h-10 whitespace-nowrap px-2 py-1 text-[13px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
           Beli{buyAmount > 1 ? ` ×${buyAmount}` : ""}
         </button>
       }>
-      <span className="block text-[13px] font-semibold leading-snug text-[#1d6fd1]">
+      <span className="block truncate text-[12px] font-semibold leading-tight text-[#1d6fd1]">
         +{fmt(each, notation)}/detik tiap satu
         {synergyMult > 1 ? ` • sinergi ${mult(synergyMult)}` : ""}
       </span>
-      <span className="block truncate text-xs leading-snug text-[var(--dim)]">
+      <span className="block truncate text-[11px] leading-tight text-[var(--dim)]">
         +{fmt(totalBefore, notation)} → +{fmt(totalAfter, notation)}/dtk
         {nextMilestone && owned > 0 ? ` • milestone ${nextMilestone}` : ""}
+        {!afford && eta ? ` • ${eta}` : ""}
       </span>
-      {!afford && eta && (
-        <span className="block text-[11px] font-semibold leading-snug text-[#9a6200]">{eta}</span>
-      )}
     </RibbonCard>
       {detail && (
         <BottomSheet title={def.name} onClose={() => setDetail(false)}>
@@ -240,23 +238,22 @@ function UpgradeCard({ def, controller }: { def: UpgradeDef; controller: GameCon
   return (
     <div>
     <RibbonCard
-      icon={<GameIcon name={def.icon} size={34} />}
+      icon={<GameIcon name={def.icon} size={26} />}
       title={`${def.name} [${level}]`}
       onInfo={() => setDetail(true)}
       infoLabel={`Detail ${def.name} level ${level}`}
-      price={<><Coins size={17} /> {fmt(cost, notation)}</>}
+      price={<><Coins size={14} /> {fmt(cost, notation)}</>}
       action={
         <button type="button" onClick={() => controller.buyUpgrade(def.id)}
           aria-label={`Naikkan ${def.name} ke level ${level + 1} seharga ${fmt(cost, notation)} koin`}
-          className={`font-game min-h-11 whitespace-nowrap px-1 py-2 text-[15px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
+          className={`font-game min-h-10 whitespace-nowrap px-1 py-1 text-[13px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
           Tingkatkan
         </button>
       }>
-      <span className="block text-[13px] leading-snug">{def.desc}</span>
       {label && <BeforeAfter label={label} before={before} after={after} />}
-      {!afford && eta && (
-        <span className="block text-[11px] font-semibold leading-snug text-[#9a6200]">{eta}</span>
-      )}
+      <span className="block truncate text-[11px] leading-tight text-[var(--dim)]">
+        Level {level} → {level + 1}{!afford && eta ? ` • ${eta}` : ""}
+      </span>
     </RibbonCard>
       {detail && (
         <BottomSheet title={`${def.name} Lv${level}`} onClose={() => setDetail(false)}>
@@ -307,7 +304,7 @@ function SynergySection() {
         tiap anggota dikali ×1,28. Menyeimbangkan trio bisa mengalahkan
         menumpuk satu jenis termurah.
       </p>
-      <div className="grid gap-2 md:grid-cols-2">
+      <div className="grid gap-1.5 md:grid-cols-2">
         {parsed.map((syn) => (
           <div key={syn.id} className={`rounded-2xl p-2.5 ring-1 ${
             syn.active ? "bg-emerald-500/15 ring-emerald-400/60" : "bg-black/20 ring-[var(--border)]"}`}>
@@ -322,6 +319,34 @@ function SynergySection() {
       </div>
     </section>
   );
+}
+
+/* Efek singkat satu baris dari mods (kartu Item ringkas);
+   deskripsi panjang hanya di popup tombol i. */
+function gearShortEffect(option: GearOption): string {
+  const m = option.mods;
+  const pct = (v: number) => `${v >= 1 ? "+" : "−"}${Math.abs(Math.round((v - 1) * 100))}%`;
+  const parts: string[] = [];
+  if (m.manual) parts.push(`Manual ${pct(m.manual)}`);
+  if (m.idle) parts.push(`Otomatis ${pct(m.idle)}`);
+  if (m.castFactor) parts.push(`Lempar ${m.castFactor < 1 ? "lebih cepat" : "lebih lambat"} ${Math.abs(Math.round((m.castFactor - 1) * 100))}%`);
+  if (m.tensionGain) parts.push(`Tegangan ${pct(m.tensionGain)}`);
+  if (m.tensionRecover) parts.push(`Pulih tegangan ${pct(m.tensionRecover)}`);
+  if (m.reelRate) parts.push(`Gulung ${pct(m.reelRate)}`);
+  if (m.rareWeight) parts.push(`Epik+ ×${String(m.rareWeight).replace(".", ",")}`);
+  if (m.mutation) parts.push(`Mutasi ×${String(m.mutation).replace(".", ",")}`);
+  if (m.critChanceAdd) parts.push(`Kritis ${m.critChanceAdd > 0 ? "+" : "−"}${Math.abs(Math.round(m.critChanceAdd * 100))}%`);
+  if (m.critMultAdd) parts.push(`Nilai kritis ${m.critMultAdd > 0 ? "+" : "−"}${Math.abs(m.critMultAdd)}×`);
+  if (m.win) parts.push(`Menang minigame ${pct(m.win)}`);
+  if (m.skip) parts.push(`Skip minigame ${pct(m.skip)}`);
+  if (m.fail) parts.push(`Sisik lepas ${pct(m.fail)}`);
+  if (m.bigValue) parts.push(`Ikan besar ${pct(m.bigValue)}`);
+  if (m.smallValue) parts.push(`Ikan kecil ${pct(m.smallValue)}`);
+  if (m.bossReward) parts.push(`Hadiah bos ${pct(m.bossReward)}`);
+  if (m.offlineRateAdd) parts.push(`Offline ${m.offlineRateAdd > 0 ? "+" : "−"}${Math.abs(Math.round(m.offlineRateAdd * 100))}%`);
+  if (m.goldenFreq) parts.push(`Ikan Emas ${pct(m.goldenFreq)}`);
+  if (m.goldenBonus) parts.push(`Bonus Emas ${pct(m.goldenBonus)}`);
+  return parts.length ? parts.join(" • ") : "Seimbang";
 }
 
 function GearOptionCard({ option, controller }: {
@@ -340,47 +365,42 @@ function GearOptionCard({ option, controller }: {
   const eta = useEtaText(cost);
   const unlockZoneName = ZONES[option.unlockZone - 1]?.name ?? `zona ${option.unlockZone}`;
   const gearAction = equipped ? (
-    <span className="font-game ph-buy-off grid min-h-11 place-items-center px-1 text-center text-sm font-bold">Dipakai</span>
+    <span className="font-game ph-buy-off grid min-h-10 place-items-center px-1 text-center text-[13px] font-bold">Dipakai</span>
   ) : owned ? (
     <button type="button" onClick={() => controller.equipGear(option.id)}
       aria-label={`Pakai ${option.name}`}
-      className="font-game ph-buy-green min-h-11 px-2 py-2 text-[15px] font-bold">
+      className="font-game ph-buy-green min-h-10 px-2 py-1 text-[13px] font-bold">
       Pakai
     </button>
   ) : !unlocked ? (
-    <span className="font-game ph-buy-off grid min-h-11 place-items-center px-1 text-center text-sm font-bold">Terkunci</span>
+    <span className="font-game ph-buy-off grid min-h-10 place-items-center px-1 text-center text-[13px] font-bold">Terkunci</span>
   ) : (
     <button type="button" onClick={() => controller.buyGear(option.id)}
       aria-label={`Beli ${option.name} seharga ${fmt(cost, notation)} koin`}
-      className={`font-game min-h-11 px-2 py-2 text-[15px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
+      className={`font-game min-h-10 px-2 py-1 text-[13px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
       Beli
     </button>
   );
   return (
     <div>
     <RibbonCard locked={!unlocked && !owned}
-      icon={<GameIcon name={GEAR_SLOTS.find((g) => g.id === option.slot)?.icon ?? "wrench"} size={34} />}
+      icon={<GameIcon name={GEAR_SLOTS.find((g) => g.id === option.slot)?.icon ?? "wrench"} size={26} />}
       title={option.name}
       onInfo={() => setDetail(true)}
       infoLabel={`Detail peralatan ${option.name}`}
       price={owned || cost === 0
         ? <span className="text-sm">{equipped ? "Terpasang" : owned ? "Dimiliki" : "Gratis"}</span>
-        : <><Coins size={17} /> {fmt(cost, notation)}</>}
+        : <><Coins size={14} /> {fmt(cost, notation)}</>}
       action={gearAction}>
-      <span className="block text-[13px] leading-snug">{option.desc}</span>
-      {equipped && (
-        <span className="mt-0.5 inline-flex items-center gap-0.5 rounded-full bg-[#ffc93c] px-1.5 py-px text-[10px] font-bold text-[#5c3d00]">
-          <Check size={11} /> TERPASANG
-        </span>
-      )}
-      {!owned && !unlocked && (
-        <span className="block text-[11px] font-semibold leading-snug text-[#c22e2e]">
-          Buka zona {option.unlockZone} ({unlockZoneName}) dulu.
-        </span>
-      )}
-      {!owned && unlocked && !afford && eta && (
-        <span className="block text-[11px] font-semibold leading-snug text-[#9a6200]">{eta}</span>
-      )}
+      <span className="block truncate text-[12px] font-semibold leading-tight text-[#1d6fd1]">
+        {gearShortEffect(option)}
+      </span>
+      <span className="block truncate text-[11px] leading-tight text-[var(--dim)]">
+        {GEAR_SLOTS.find((g) => g.id === option.slot)?.name}
+        {equipped ? " • ✓ Terpasang" : owned ? " • Dimiliki" : ""}
+        {!owned && !unlocked ? ` • Buka zona ${option.unlockZone} (${unlockZoneName}) dulu` : ""}
+        {!owned && unlocked && !afford && eta ? ` • ${eta}` : ""}
+      </span>
     </RibbonCard>
       {detail && (
         <BottomSheet title={option.name} onClose={() => setDetail(false)}>
@@ -414,25 +434,22 @@ function GearOptionCard({ option, controller }: {
 
 function GearSection({ controller }: { controller: GameController }) {
   return (
-    <section className="mt-4 ph-panel rounded-3xl p-3 ring-1 ring-[var(--border)]"
+    <section className="mt-2 ph-panel rounded-3xl p-2.5 ring-1 ring-[var(--border)]"
       aria-label="Item peralatan pilihan">
-      <h3 className="font-game flex items-center gap-2 text-lg font-bold">
+      <h3 className="font-game flex items-center gap-2 text-[15px] font-bold">
         <Wrench size={19} className="text-[#7ef0c1]" /> Peralatan Pilihan
       </h3>
-      <p className="pb-2 text-xs leading-snug text-[var(--dim)]">
-        Menu Upgrade adalah level kekuatan; menu Item ini pilihan gaya
-        dengan kelebihan <b>dan</b> kekurangan. Dibeli sekali, dimiliki
-        selamanya, bisa diganti kapan pun, dan <b>tidak hilang saat Pindah
-        Musim maupun Pelayaran</b>. Ganti loadout mengikuti cuaca, zona, dan bos.
+      <p className="truncate pb-1.5 text-[11px] text-[var(--dim)]">
+        Dibeli sekali, dimiliki selamanya, tidak hilang saat Pindah Musim/Pelayaran. Detail di tombol i.
       </p>
-      <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-2.5">
         {GEAR_SLOTS.map((slot) => (
           <div key={slot.id}>
-            <p className="font-game flex items-center gap-1.5 pb-1.5 text-sm font-bold">
+            <p className="font-game flex items-center gap-1.5 pb-1 text-[13px] font-bold">
               <GameIcon name={slot.icon} size={16} /> {slot.name}
               <span className="text-[11px] font-semibold text-[var(--dim)]">• {slot.hint}</span>
             </p>
-            <div className="grid gap-3">
+            <div className="grid gap-1.5">
               {gearOptionsForSlot(slot.id).map((option) => (
                 <GearOptionCard key={option.id} option={option} controller={controller} />
               ))}
@@ -480,25 +497,19 @@ export function ItemScreen({ controller }: { controller: GameController }) {
   );
 }
 
-/* Menu Upgrade tersendiri: pembantu + upgrade level saja,
-   tanpa peralatan. */
-export function UpgradeScreen({ controller }: { controller: GameController }) {
+/* Menu Kru tersendiri: 16 tier pembantu otomatis
+   (Kucing Pemancing sampai Jantung Semesta) dengan pilihan
+   beli x1/x10/x100/Max, milestone, dan sinergi. */
+export function KruScreen({ controller }: { controller: GameController }) {
   const [genFilter, setGenFilter] = useState<GenFilter>("semua");
   const [genSort, setGenSort] = useState<GenSort>("urutan");
-  const [upFilter, setUpFilter] = useState<UpFilter>("semua");
-  const [upSort, setUpSort] = useState<UpSort>("urutan");
-  /* Kunci ringkas buat filter/sortir: jumlah dimiliki, level,
-     dan bendera terjangkau/terbuka. Tick koin yang tidak
+  /* Kunci ringkas buat filter/sortir: jumlah dimiliki dan
+     bendera terjangkau/terbuka. Tick koin yang tidak
      mengubah bendera tidak me-render ulang daftar. */
   const genKey = useGameSelector((s) => GENERATORS.map((g) => {
     const owned = s.generators[g.id] ?? 0;
     const purchase = generatorPurchase(g, owned, s.coins, 1);
     return `${owned}:${purchase.cost}:${purchase.afford ? 1 : 0}:${generatorUnlocked(s, g) ? 1 : 0}`;
-  }).join("|"), "");
-  const upKey = useGameSelector((s) => UPGRADES.map((u) => {
-    const level = up(s, u.id);
-    const cost = upgradeCost(u.cost, u.growth, level);
-    return `${level}:${cost}:${s.coins >= cost ? 1 : 0}`;
   }).join("|"), "");
 
   const generators = useMemo(() => {
@@ -525,27 +536,10 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
     return sorted;
   }, [genKey, genFilter, genSort]);
 
-  const upgrades = useMemo(() => {
-    const rows = UPGRADES.map((def, index) => {
-      const [level = "0", cost = "0", afford = "0"] =
-        (upKey.split("|")[index] ?? "").split(":");
-      return {
-        def, index, level: Number(level), cost: Number(cost),
-        afford: afford === "1",
-      };
-    });
-    const filtered = rows.filter((r) =>
-      upFilter === "semua" || r.afford);
-    return [...filtered].sort((a, b) =>
-      upSort === "harga" ? a.cost - b.cost
-      : upSort === "level" ? b.level - a.level
-      : a.index - b.index);
-  }, [upKey, upFilter, upSort]);
-
   return (
     <div className="ph-panel-scroll h-full overflow-y-auto px-3 pb-4">
       <div className="mx-auto max-w-3xl">
-        <div className="flex items-center justify-between gap-2 pt-3">
+        <div className="flex items-center justify-between gap-2 pt-2">
           <h3 className="font-game flex shrink-0 items-center gap-1.5 whitespace-nowrap text-[15px] font-bold">
             <Waves size={18} className="shrink-0 text-[#4cc9f0]" /> Pembantu Otomatis
           </h3>
@@ -554,13 +548,13 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
               <button key={String(n)} type="button" onClick={() => controller.setBuyAmt(n)}
                 aria-pressed={controller.buyAmt === n}
                 aria-label={n === "max" ? "Beli sebanyak mungkin" : `Beli ${n} sekaligus`}
-                className={`font-game min-h-11 flex-1 whitespace-nowrap rounded-full px-1 py-2 text-[13px] font-bold ${controller.buyAmt === n ? "ph-nav-active" : "text-[var(--dim)]"}`}>
+                className={`font-game min-h-10 flex-1 whitespace-nowrap rounded-full px-1 py-1 text-[13px] font-bold ${controller.buyAmt === n ? "ph-nav-active" : "text-[var(--dim)]"}`}>
                 {n === "max" ? "Max" : `×${n}`}
               </button>
             ))}
           </div>
         </div>
-        <p className="truncate pb-2 text-xs text-[var(--dim)]">
+        <p className="truncate pb-1.5 text-[11px] text-[var(--dim)]">
           Tanpa batas level • milestone ×1,38 • ketuk kartu buat detail
         </p>
         {generators.length === 0 ? (
@@ -569,7 +563,7 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
             actionLabel="Tampilkan semua pembantu"
             onAction={() => setGenFilter("semua")} />
         ) : (
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid gap-1.5 md:grid-cols-2">
             {generators.map((row, i) => (
               <GeneratorCard key={row.def.id} def={row.def}
                 controller={controller} first={i === 0} />
@@ -599,14 +593,55 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
           </div>
         </details>
 
-        <h3 className="font-game flex items-center gap-2 pb-2 pt-5 text-lg font-bold"><Sparkles size={19} className="text-[#ffc93c]" /> Upgrade Tanpa Batas</h3>
+        <div className="pt-4">
+          <SynergySection />
+        </div>
+        <BonusSummary />
+      </div>
+    </div>
+  );
+}
+
+/* Menu Talenta tersendiri: enam upgrade level tanpa batas
+   (Joran Sakti, Umpan Wangi, Reel Kilat, Tas Pendingin,
+   Magnet Koin, Lampu Dermaga). */
+export function TalentaScreen({ controller }: { controller: GameController }) {
+  const [upFilter, setUpFilter] = useState<UpFilter>("semua");
+  const [upSort, setUpSort] = useState<UpSort>("urutan");
+  const upKey = useGameSelector((s) => UPGRADES.map((u) => {
+    const level = up(s, u.id);
+    const cost = upgradeCost(u.cost, u.growth, level);
+    return `${level}:${cost}:${s.coins >= cost ? 1 : 0}`;
+  }).join("|"), "");
+
+  const upgrades = useMemo(() => {
+    const rows = UPGRADES.map((def, index) => {
+      const [level = "0", cost = "0", afford = "0"] =
+        (upKey.split("|")[index] ?? "").split(":");
+      return {
+        def, index, level: Number(level), cost: Number(cost),
+        afford: afford === "1",
+      };
+    });
+    const filtered = rows.filter((r) =>
+      upFilter === "semua" || r.afford);
+    return [...filtered].sort((a, b) =>
+      upSort === "harga" ? a.cost - b.cost
+      : upSort === "level" ? b.level - a.level
+      : a.index - b.index);
+  }, [upKey, upFilter, upSort]);
+
+  return (
+    <div className="ph-panel-scroll h-full overflow-y-auto px-3 pb-4">
+      <div className="mx-auto max-w-3xl">
+        <h3 className="font-game flex items-center gap-2 pb-1.5 pt-2 text-[15px] font-bold"><Sparkles size={19} className="text-[#ffc93c]" /> Talenta Tanpa Batas</h3>
         {upgrades.length === 0 ? (
-          <EmptyState title="Belum ada upgrade yang terjangkau"
-            body="Koinmu belum cukup buat upgrade mana pun. Mancing manual adalah cara tercepat menambah koin sekarang."
-            actionLabel="Tampilkan semua upgrade"
+          <EmptyState title="Belum ada talenta yang terjangkau"
+            body="Koinmu belum cukup buat talenta mana pun. Mancing manual adalah cara tercepat menambah koin sekarang."
+            actionLabel="Tampilkan semua talenta"
             onAction={() => setUpFilter("semua")} />
         ) : (
-          <div className="grid gap-2 md:grid-cols-2">
+          <div className="grid gap-1.5 md:grid-cols-2">
             {upgrades.map((row) => (
               <UpgradeCard key={row.def.id} def={row.def} controller={controller} />
             ))}
@@ -614,15 +649,15 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
         )}
         <details className="ph-panel mt-3 rounded-2xl px-3 py-1 ring-1 ring-[var(--border)]">
           <summary className="font-game flex min-h-11 cursor-pointer items-center text-sm font-bold">
-            Saring &amp; urutkan upgrade
+            Saring &amp; urutkan talenta
           </summary>
           <div className="flex flex-col gap-2 pb-3">
-            <FilterChips label="Saring upgrade" value={upFilter} onPick={setUpFilter}
+            <FilterChips label="Saring talenta" value={upFilter} onPick={setUpFilter}
               options={[
                 { value: "semua", text: "Semua" },
                 { value: "terjangkau", text: "Terjangkau" },
               ]} />
-            <FilterChips label="Urutkan upgrade" value={upSort} onPick={setUpSort}
+            <FilterChips label="Urutkan talenta" value={upSort} onPick={setUpSort}
               options={[
                 { value: "urutan", text: "Urutan" },
                 { value: "harga", text: "Harga termurah" },
@@ -630,9 +665,6 @@ export function UpgradeScreen({ controller }: { controller: GameController }) {
               ]} />
           </div>
         </details>
-        <div className="pt-4">
-          <SynergySection />
-        </div>
         <BonusSummary />
       </div>
     </div>

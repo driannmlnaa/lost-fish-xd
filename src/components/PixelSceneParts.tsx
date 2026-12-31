@@ -89,7 +89,7 @@ export function VBox({ x, y, w, h, d = 14, color, outline = "#1b2250", ow = 5 }:
    terang di sisi atas, ujung kotak (bukan membulat). */
 function Limb({ d, color, w = 26 }: { d: string; color: string; w?: number }) {
   return (
-    <g fill="none" strokeLinecap="square" strokeLinejoin="round">
+    <g fill="none" strokeLinecap="round" strokeLinejoin="round">
       <path d={d} stroke="#1b2250" strokeWidth={w + 9} />
       <path d={d} stroke={color} strokeWidth={w} />
       <path d={d} stroke={shade(color, 0.25)} strokeWidth={Math.max(4, w * 0.32)}
@@ -208,7 +208,15 @@ export const SPLIT = 936;     /* garis belah air y56% */
 export const BOBBER = { x: 518, y: 903 }; /* pelampung 55%/54% */
 
 /* Pemancing + pet + joran melengkung + senar + pelampung.
-   rim = warna cahaya tepi dari sumber cahaya zona ini. */
+   rim = warna cahaya tepi dari sumber cahaya zona ini.
+   Character KECIL di sampan mengikuti konsep logo
+   Galatamax Abyss (koreksi pemilik 31 Des): chibi rambut
+   cokelat berponi, topi biru polos berlogo ikan putih,
+   hoodie biru, celana gelap, duduk di sampan kayu berlayar
+   krem berlogo ikan biru, memegang joran melengkung.
+   Skala 0,46 dari kanvas acuan, bit pixel rapat mulus.
+   Orang yang sama persis dengan avatar HUD dan character
+   minigame. Sama di 16 zona. */
 export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,178,107,0.5)", rimSide = "kanan" }: {
   waiting: boolean;
   castStage: string | null;
@@ -228,205 +236,155 @@ export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,17
     : waiting ? 14 : 42;
   return (
     <g>
-      {/* Pemancing voxel chibi (gambar ulang total): kepala
-          kubus besar membulat oleh blok bertingkat + pipi
-          tembam, topi kecil di atas kepala, badan pendek
-          lebar jaket nelayan, sarung, lengan pendek tebal
-          dua tangan memegang joran, kaki pendek sandal
-          menggantung dari tepi dermaga, ransel + ember.
-          Tiap bagian: sisi atas terang, depan asli, samping
-          gelap, outline navy tegas. Sama di 16 zona. */}
-      <ellipse cx="305" cy="858" rx="132" ry="17" fill="rgba(10,16,52,0.5)" />
-      <polygon points="205,842 420,842 378,892 168,892" fill="rgba(10,16,52,0.3)" />
+      <ellipse cx="322" cy="930" rx="118" ry="14" fill="rgba(10,16,52,0.45)" />
       <g className={reduced ? undefined : "anim-ph-sampan"}>
-      <g transform="translate(320 884) scale(0.62) translate(-320 -884)">
+      <g transform="translate(320 900) scale(0.46) translate(-320 -900)">
       <g className={reduced ? undefined
         : castStage === "pamer" ? "anim-ph-happy"
         : "anim-ph-breathe"}>
-        {/* layar kecil + tiang di belakang, jangkar, tali,
-            bit rapat papan sampan */}
-        <rect x="176" y="420" width="17" height="432" rx="7" fill="#8a5a3a"
-          stroke="#1b2250" strokeWidth="5" />
-        <circle cx="184" cy="412" r="14" fill="#ffd23c" stroke="#1b2250" strokeWidth="5" />
-        <g stroke="#1b2250" strokeWidth="5" strokeLinejoin="round">
-          <polygon points="193,438 193,760 392,760" fill="#f4f6ff" />
-          <polygon points="193,438 300,760 392,760" fill="#dbeafe" />
-          <polygon points="168,760 420,760 420,788 168,788" fill="#a96f42" />
-        </g>
-        <ellipse cx="272" cy="672" rx="42" ry="28" fill="#179cf1" />
-        <polygon points="234,672 204,652 204,692" fill="#179cf1" />
-        <circle cx="288" cy="664" r="6" fill="#fff" />
-        {Array.from({ length: 60 }, (_, i) => (
-          <rect key={`sb${i}`} x={205 + (i % 10) * 18} y={470 + Math.floor(i / 10) * 46}
-            width="10" height="10" rx="3"
-            fill={i % 2 ? "#ffffff" : "#8fa3e8"} opacity="0.35" />
-        ))}
-        <path d="M184 430 L96 838 M184 430 L470 830" stroke="rgba(27,34,80,0.55)"
-          strokeWidth="4" fill="none" />
-        <g stroke="#5b6f96" strokeWidth="13" fill="none" strokeLinecap="round">
-          <path d="M150 818 v64 M122 842 h56 M118 862 q32 30 64 0" />
-        </g>
-        <circle cx="150" cy="806" r="13" fill="none" stroke="#5b6f96" strokeWidth="9" />
-        <ellipse cx="462" cy="824" rx="34" ry="13" fill="none" stroke="#c9a86a" strokeWidth="10" />
-        <ellipse cx="462" cy="812" rx="26" ry="10" fill="none" stroke="#a98a4e" strokeWidth="8" />
-        {Array.from({ length: 84 }, (_, i) => (
-          <rect key={`hb${i}`} x={126 + (i % 14) * 30} y={862 + Math.floor(i / 14) * 15}
-            width="17" height="8" rx="4"
-            fill={i % 2 ? "#e0aa6e" : "#7a4a22"} opacity="0.45" />
-        ))}
-        {/* sampan kayu voxel: haluan melengkung naik di kanan,
-            bangku, dayung tersandar, riak + pantulan */}
-        <ellipse cx="320" cy="962" rx="215" ry="20" fill="rgba(10,16,52,0.4)" />
-        <path d="M118 958 q60 -14 120 0 M330 972 q70 -14 140 0 M180 986 q50 -10 100 0"
-          stroke="rgba(255,255,255,0.55)" strokeWidth="6" fill="none" strokeLinecap="round" />
+        {/* layar krem berlogo ikan biru + tiang kayu di
+            belakang character, seperti logo */}
         <g stroke="#1b2250" strokeWidth="6" strokeLinejoin="round">
+          <path d="M198 468 L198 812 L86 812 Q104 640 198 468 Z" fill="#fff3d6" />
+          <path d="M198 468 L198 812 L150 812 Q158 630 198 468 Z" fill="#f2dfba" />
+        </g>
+        <ellipse cx="150" cy="652" rx="34" ry="22" fill="#1d8ae0" />
+        <polygon points="118,652 92,632 92,672" fill="#1d8ae0" />
+        <circle cx="166" cy="646" r="5" fill="#fff3d6" />
+        <rect x="188" y="448" width="20" height="392" rx="8" fill="#8a5a3a"
+          stroke="#1b2250" strokeWidth="6" />
+        <rect x="78" y="800" width="150" height="20" rx="9" fill="#a96f42"
+          stroke="#1b2250" strokeWidth="6" />
+        <circle cx="198" cy="444" r="12" fill="#c98a52" stroke="#1b2250" strokeWidth="5" />
+        {/* sampan kayu voxel kecil: lambung melengkung, bangku,
+            bit papan rapat + pita logam seperti logo */}
+        <path d="M118 958 q60 -14 120 0 M330 972 q70 -14 140 0"
+          stroke="rgba(255,255,255,0.5)" strokeWidth="7" fill="none" strokeLinecap="round" />
+        <g stroke="#1b2250" strokeWidth="7" strokeLinejoin="round">
           <path d="M108 850 Q300 826 468 846 Q524 836 550 792 L532 898 Q320 968 152 922 Q104 898 108 850 Z"
             fill="#a96f42" />
           <path d="M108 850 Q300 826 468 846 Q524 836 550 792 L544 828 Q500 868 330 872 Q180 874 112 878 Z"
             fill="#c98a52" />
         </g>
         <path d="M122 884 Q320 862 520 876 M140 908 Q320 934 500 902"
-          stroke="#7a4a22" strokeWidth="6" fill="none" strokeLinecap="round" />
-        {[0,1,2,3,4,5,6].map((i) => (
-          <rect key={`pl${i}`} x={150 + i * 56} y={856 + (i % 2) * 8} width="34" height="13" rx="6"
-            fill="#e0aa6e" opacity="0.7" />
+          stroke="#7a4a22" strokeWidth="7" fill="none" strokeLinecap="round" />
+        {Array.from({ length: 72 }, (_, i) => (
+          <rect key={`hb${i}`} x={132 + (i % 12) * 34} y={858 + Math.floor(i / 12) * 15}
+            width="16" height="8" rx="4"
+            fill={i % 2 ? "#e0aa6e" : "#7a4a22"} opacity="0.4" />
         ))}
-        <rect x="196" y="812" width="210" height="26" rx="9" fill="#8a5a3a"
-          stroke="#1b2250" strokeWidth="5" />
-        <g stroke="#1b2250" strokeWidth="5" strokeLinejoin="round">
-          <path d="M150 838 L96 742" stroke="#8a5a3a" strokeWidth="15" strokeLinecap="round" />
-          <polygon points="96,742 66,700 92,688 116,728" fill="#c98a52" />
-        </g>
-        {/* ransel di punggung kiri, bertingkat */}
-        <VBox x={152} y={712} w={66} h={104} d={18} color="#4f6b3a" ow={6} />
-        <VBox x={152} y={712} w={66} h={32} d={18} color="#6b9a4a" ow={6} />
-        <rect x="166" y="758" width="38" height="40" fill="#3f5a2e"
-          stroke="#1b2250" strokeWidth="5" />
-        <rect x="178" y="768" width="14" height="16" fill="#ffd23c" />
-        <rect x="210" y="724" width="16" height="74" fill="#8a5a3a"
-          stroke="#1b2250" strokeWidth="4" />
-        {/* kaki pendek tebal menggantung + sandal lebar */}
-        <VBox x={292} y={838} w={36} h={40} d={11} color="#e8a878" ow={5} />
-        <VBox x={342} y={834} w={38} h={44} d={11} color="#f2b98a" ow={5} />
-        <g stroke="#1b2250" strokeWidth="5" strokeLinejoin="round">
-          <polygon points="282,878 340,878 348,894 290,894" fill="#8a5a3a" />
-          <polygon points="334,878 398,878 406,894 342,894" fill="#a96f42" />
-        </g>
-        <path d="M296 878 l13 -12 M320 878 l-10 -12 M350 878 l13 -12 M378 878 l-10 -12"
-          stroke="#5b3a1a" strokeWidth="6" strokeLinecap="round" fill="none" />
-        {/* sarung kotak-kotak lebar menutup paha */}
-        <VBox x={218} y={786} w={178} h={58} d={20} color="#7a2e4a" ow={6} />
-        {[0, 1, 2, 3, 4, 5].map((i) => (
-          <rect key={`sv${i}`} x={240 + i * 28} y="786" width="11" height="58"
-            fill="#a83a5e" opacity="0.85" />
+        {[196, 330, 452].map((x) => (
+          <g key={`band${x}`}>
+            <rect x={x} y="842" width="26" height="86" rx="8" fill="#9aa7c4"
+              stroke="#1b2250" strokeWidth="5" />
+            <circle cx={x + 13} cy="862" r="5" fill="#5b6b8c" />
+            <circle cx={x + 13} cy="902" r="5" fill="#5b6b8c" />
+          </g>
         ))}
-        <rect x="218" y="806" width="178" height="10" fill="#e8b64c" opacity="0.9" />
-        <rect x="218" y="830" width="178" height="14" fill="#4a1d30" opacity="0.55" />
-        <path d="M196 852 Q330 838 452 852 L446 902 Q320 932 210 904 Z"
-          fill="#b57a48" stroke="#1b2250" strokeWidth="6" strokeLinejoin="round" />
-        <path d="M210 878 Q330 864 442 876" stroke="#7a4a22" strokeWidth="6"
+        <rect x="206" y="812" width="196" height="26" rx="10" fill="#8a5a3a"
+          stroke="#1b2250" strokeWidth="6" />
+        {/* celana gelap duduk lutut menekuk + sepatu cokelat,
+            seperti logo (bukan sarung/sandal) */}
+        <g stroke="#1b2250" strokeWidth="6" strokeLinejoin="round">
+          <path d="M238 776 Q330 756 396 782 L410 836 Q330 858 252 842 Q228 812 238 776 Z"
+            fill="#26304d" />
+          <path d="M300 838 L352 838 L358 880 L306 880 Z" fill="#1d2742" />
+          <path d="M356 834 L404 830 L416 872 L364 878 Z" fill="#26304d" />
+          <polygon points="296,880 362,880 372,898 304,898" fill="#6b4028" />
+          <polygon points="358,878 424,872 434,890 366,896" fill="#7a4a2c" />
+        </g>
+        <path d="M262 792 Q322 778 384 794" stroke="#3d4a73" strokeWidth="8"
           fill="none" strokeLinecap="round" />
-        {/* badan pendek lebar: jaket nelayan teal terbuka,
-            kaos putih, perut membulat bertingkat */}
-        <VBox x={228} y={684} w={152} h={112} d={20} color="#17808a" ow={6} />
-        <rect x="264" y="684" width="80" height="112" fill="#f4f6ff" />
-        <rect x="264" y="684" width="80" height="26" fill="#2f7ee8" />
-        <rect x="228" y="684" width="20" height="112" fill="#0f5f68" />
-        <rect x="360" y="684" width="20" height="112" fill="#0f5f68" />
-        <rect x="248" y="770" width="112" height="26" fill="#0f5f68" opacity="0.35" />
-        <ellipse cx="304" cy="752" rx="20" ry="14" fill="#179cf1" />
-        <polygon points="286,752 272,742 272,762" fill="#179cf1" />
-        <circle cx="312" cy="749" r="3.4" fill="#fff" />
-        {/* lengan jauh tebal: bahu -> siku -> tangan bawah */}
-        <Limb d="M252 706 L312 764" color="#0f6b74" w={40} />
-        <Limb d="M312 764 L366 796" color="#e8a878" w={33} />
-        {/* lengan dekat tebal: bahu -> siku -> tangan atas */}
-        <Limb d="M364 700 L414 744" color="#17808a" w={42} />
-        <Limb d="M414 744 L428 772" color="#f2b98a" w={34} />
-        {/* leher pendek lebar */}
-        <rect x="282" y="664" width="46" height="28" fill="#e8a878"
+        {/* badan pendek membulat: hoodie biru beritsleting
+            putih + tudung di leher, seperti logo */}
+        <path d="M252 686 Q306 656 360 686 L352 716 Q306 694 260 716 Z"
+          fill="#1450b4" stroke="#1b2250" strokeWidth="6" strokeLinejoin="round" />
+        <rect x="228" y="680" width="154" height="116" rx="36" fill="#1d6fe0"
+          stroke="#1b2250" strokeWidth="6" />
+        <rect x="228" y="680" width="52" height="116" rx="26" fill="#2f8bf0" opacity="0.65" />
+        <rect x="300" y="686" width="10" height="104" rx="5" fill="#eaf4ff" />
+        <rect x="262" y="752" width="86" height="34" rx="14" fill="#1450b4"
           stroke="#1b2250" strokeWidth="5" />
-        {/* kepala kubus besar bertingkat: dahi sempit, pipi
-            tembam paling lebar, dagu menyempit */}
-        <VBox x={232} y={512} w={148} h={52} d={22} color="#ffcf9e" ow={6} />
-        <VBox x={214} y={560} w={184} h={64} d={22} color="#ffcf9e" ow={6} />
-        <VBox x={232} y={620} w={148} h={52} d={22} color="#ffcf9e" ow={6} />
-        <rect x="214" y="560" width="22" height="64" fill="#f2b98a" />
+        <path d="M262 762 L348 762" stroke="#eaf4ff" strokeWidth="6" strokeLinecap="round" />
+        {Array.from({ length: 40 }, (_, i) => (
+          <rect key={`jb${i}`} x={240 + (i % 8) * 17} y={692 + Math.floor(i / 8) * 20}
+            width="9" height="9" rx="4"
+            fill={i % 2 ? "#ffffff" : "#1450b4"} opacity="0.16" />
+        ))}
+        {/* lengan pendek membulat ke genggaman joran */}
+        <Limb d="M254 706 L312 762" color="#1450b4" w={36} />
+        <Limb d="M312 762 L366 796" color="#e8a878" w={29} />
+        <Limb d="M362 700 L412 742" color="#1d6fe0" w={38} />
+        <Limb d="M412 742 L428 772" color="#f2b98a" w={30} />
+        <path d="M272 724 L300 752 M378 716 L404 740" stroke="#eaf4ff"
+          strokeWidth="8" strokeLinecap="round" />
+        {/* leher pendek */}
+        <rect x="284" y="656" width="44" height="32" rx="12" fill="#e8a878"
+          stroke="#1b2250" strokeWidth="5" />
+        {/* kepala BULAT chibi: satu bentuk membulat, telinga
+            kecil, tanpa sisi kubus persegi */}
+        <circle cx="216" cy="598" r="19" fill="#f2b98a" stroke="#1b2250" strokeWidth="5" />
+        <circle cx="396" cy="598" r="19" fill="#f2b98a" stroke="#1b2250" strokeWidth="5" />
+        <rect x="214" y="508" width="184" height="164" rx="64" fill="#ffcf9e"
+          stroke="#1b2250" strokeWidth="6" />
         {rimSide === "kanan"
-          ? <rect x="384" y="566" width="11" height="52" fill={rim} />
-          : <rect x="217" y="566" width="11" height="52" fill={rim} />}
-        {/* telinga menonjol dua sisi */}
-        <VBox x={194} y={578} w={24} h={38} d={9} color="#f2b98a" ow={5} />
-        <rect x="202" y="590" width="9" height="16" fill="#d98a4e" />
-        {/* rambut hitam blok berlapis: massa belakang
-            bertingkat + poni zigzag besar */}
-        <g fill="#3a2018" stroke="#1b2250" strokeWidth="5" strokeLinejoin="round">
-          <polygon points="214,512 248,512 244,664 216,650" />
-          <polygon points="216,624 244,634 242,672 220,660" />
-        </g>
-        <rect x="224" y="526" width="11" height="104" fill="#54301e" />
-        <g fill="#3a2018" stroke="#1b2250" strokeWidth="5" strokeLinejoin="round">
-          <polygon points="232,512 268,512 256,556 236,542" />
-          <polygon points="268,512 306,512 296,562 272,546" />
-          <polygon points="306,512 344,512 336,556 312,544" />
-          <polygon points="344,512 380,512 376,550 350,540" />
-        </g>
-        <rect x="248" y="520" width="13" height="22" fill="#6b4028" />
-        <rect x="322" y="520" width="13" height="20" fill="#6b4028" />
-        {/* wajah: alis tebal, dua mata besar berkilau,
-            hidung kecil, senyum lebar, pipi tembam kemerahan */}
-        <path d="M248 574 q15 -9 30 -3 M316 571 q15 -8 29 0"
-          stroke="#3a2018" strokeWidth="8" fill="none" strokeLinecap="round" />
+          ? <path d="M384 548 q14 48 0 96" stroke={rim} strokeWidth="10" fill="none" strokeLinecap="round" />
+          : <path d="M228 548 q-14 48 0 96" stroke={rim} strokeWidth="10" fill="none" strokeLinecap="round" />}
+        {/* rambut cokelat berponi runcing + sisi pendek,
+            seperti logo */}
+        <rect x="212" y="540" width="24" height="96" rx="12" fill="#6b4028" />
+        <rect x="376" y="540" width="24" height="96" rx="12" fill="#6b4028" />
+        <path d="M214 574 Q216 496 306 494 Q396 496 398 574 L372 540 L356 574 L330 538 L306 576 L282 538 L256 574 L240 540 Z"
+          fill="#6b4028" stroke="#1b2250" strokeWidth="5" strokeLinejoin="round" />
+        <path d="M248 522 q26 -12 52 -4 M322 518 q24 -6 44 6"
+          stroke="#96603a" strokeWidth="8" fill="none" strokeLinecap="round" />
+        {/* wajah chibi lucu: alis tipis melengkung, mata bulat
+            besar berkilau, hidung titik kecil, senyum, pipi */}
+        <path d="M244 578 q16 -10 32 -4 M336 574 q16 -8 30 0"
+          stroke="#6b4028" strokeWidth="7" fill="none" strokeLinecap="round" />
         <g className={reduced ? undefined : "anim-ph-blink"}>
-          <rect x="252" y="582" width="25" height="36" rx="11" fill="#10163d" />
-          <rect x="320" y="582" width="25" height="36" rx="11" fill="#10163d" />
+          <ellipse cx="261" cy="602" rx="13" ry="18" fill="#1450b4" />
+          <ellipse cx="351" cy="602" rx="13" ry="18" fill="#1450b4" />
+          <ellipse cx="261" cy="604" rx="6" ry="10" fill="#0a2450" />
+          <ellipse cx="351" cy="604" rx="6" ry="10" fill="#0a2450" />
         </g>
-        <circle cx="261" cy="592" r="6.5" fill="#fff" />
-        <circle cx="329" cy="592" r="6.5" fill="#fff" />
-        <circle cx="270" cy="606" r="3.2" fill="#bfe9ff" />
-        <circle cx="338" cy="606" r="3.2" fill="#bfe9ff" />
-        <polygon points="300,600 312,618 299,621" fill="#e8a878"
-          stroke="#d98a4e" strokeWidth="4" strokeLinejoin="round" />
+        <circle cx="266" cy="595" r="5" fill="#fff" />
+        <circle cx="356" cy="595" r="5" fill="#fff" />
+        <circle cx="257" cy="609" r="2.8" fill="#bfe9ff" />
+        <circle cx="347" cy="609" r="2.8" fill="#bfe9ff" />
+        <path d="M304 616 q7 6 1 12" stroke="#d98a4e" strokeWidth="5"
+          fill="none" strokeLinecap="round" />
         {castStage === "pamer" ? (
-          <path d="M272 632 q28 24 56 0 q-6 22 -28 22 q-22 0 -28 -22z"
-            fill="#8a3b2e" stroke="#1b2250" strokeWidth="4.5" strokeLinejoin="round" />
+          <path d="M276 636 q30 26 60 0 q-7 24 -30 24 q-23 0 -30 -24z"
+            fill="#8a3b2e" stroke="#1b2250" strokeWidth="5" strokeLinejoin="round" />
         ) : (
-          <path d="M274 634 q26 18 52 0" stroke="#b5632e" strokeWidth="7"
+          <path d="M280 638 q26 20 52 0" stroke="#b5632e" strokeWidth="7"
             fill="none" strokeLinecap="round" />
         )}
-        <ellipse cx="240" cy="622" rx="19" ry="11" fill="#ff9d8a" opacity="0.95" />
-        <ellipse cx="372" cy="622" rx="18" ry="11" fill="#ff9d8a" opacity="0.95" />
-        {/* topi kecil biru-putih di atas kepala, tidak
-            menutup wajah: kubah bertingkat + lidah + logo */}
-        <VBox x={246} y={478} w={124} h={38} d={20} color="#2f7ee8" ow={6} />
-        <VBox x={266} y={452} w={84} h={32} d={17} color="#2f7ee8" ow={6} />
-        <rect x="266" y="452" width="42" height="64" fill="#f4f6ff" />
-        <rect x="246" y="478" width="30" height="38" fill="#f4f6ff" />
-        <rect x="334" y="452" width="16" height="64" fill="#1d5fc4" opacity="0.65" />
-        <ellipse cx="288" cy="484" rx="19" ry="13" fill="#179cf1"
-          stroke="#ffffff" strokeWidth="4.5" />
-        <polygon points="271,484 257,474 257,494" fill="#179cf1"
-          stroke="#ffffff" strokeWidth="3.5" strokeLinejoin="round" />
-        <circle cx="296" cy="481" r="3.4" fill="#fff" />
-        <VBox x={366} y={500} w={80} h={19} d={13} color="#1d5fc4" ow={5.5} />
-        <rect x="366" y="512" width="80" height="7" fill="#123f7d" />
-        <rect x="298" y="438" width="21" height="16" fill="#ffd23c"
-          stroke="#1b2250" strokeWidth="4.5" />
-        {/* bit voxel kecil rapat: tekstur mulus wajah/jaket/topi */}
-        {Array.from({ length: 48 }, (_, i) => (
-          <rect key={`fb${i}`} x={226 + (i % 8) * 21} y={522 + Math.floor(i / 8) * 24}
-            width="13" height="13" rx="5"
+        <ellipse cx="242" cy="630" rx="18" ry="10" fill="#ff9d8a" opacity="0.95" />
+        <ellipse cx="370" cy="630" rx="17" ry="10" fill="#ff9d8a" opacity="0.95" />
+        {/* topi biru polos + lidah ke kanan + logo ikan putih
+            di depan, persis konsep logo */}
+        <path d="M238 520 Q244 446 308 444 Q372 446 378 520 Z" fill="#1673e6"
+          stroke="#1b2250" strokeWidth="6" strokeLinejoin="round" />
+        <path d="M238 520 Q244 446 308 444 Q330 445 346 460 Q300 452 268 478 Q248 496 244 520 Z"
+          fill="#3d97f5" opacity="0.8" />
+        <ellipse cx="402" cy="522" rx="48" ry="14" fill="#0f5cc4"
+          stroke="#1b2250" strokeWidth="5" transform="rotate(4 402 522)" />
+        <ellipse cx="326" cy="488" rx="21" ry="13" fill="#ffffff" />
+        <polygon points="307,488 292,476 292,500" fill="#ffffff" />
+        <circle cx="336" cy="484" r="3.6" fill="#1673e6" />
+        <circle cx="308" cy="442" r="8" fill="#0f5cc4" stroke="#1b2250" strokeWidth="4" />
+        {/* bit kecil rapat: tekstur mulus wajah + topi */}
+        {Array.from({ length: 80 }, (_, i) => (
+          <rect key={`fb${i}`} x={228 + (i % 10) * 16} y={524 + Math.floor(i / 10) * 17}
+            width="8" height="8" rx="4"
             fill={i % 2 ? "#ffffff" : "#d98a4e"} opacity="0.07" />
         ))}
-        {Array.from({ length: 28 }, (_, i) => (
-          <rect key={`jb${i}`} x={238 + (i % 7) * 20} y={692 + Math.floor(i / 7) * 26}
-            width="12" height="12" rx="5"
-            fill={i % 2 ? "#ffffff" : "#0f5f68"} opacity="0.2" />
-        ))}
-        {Array.from({ length: 18 }, (_, i) => (
-          <rect key={`cb${i}`} x={254 + (i % 6) * 19} y={458 + Math.floor(i / 6) * 19}
-            width="11" height="11" rx="5"
-            fill={i % 2 ? "#ffffff" : "#1d5fc4"} opacity="0.22" />
+        {Array.from({ length: 24 }, (_, i) => (
+          <rect key={`cb${i}`} x={258 + (i % 6) * 17} y={462 + Math.floor(i / 6) * 15}
+            width="8" height="8" rx="4"
+            fill={i % 2 ? "#ffffff" : "#1d5fc4"} opacity="0.2" />
         ))}
         {castStage === "pamer" && !reduced && (
           <g fill="#ffd23c" stroke="#1b2250" strokeWidth="3" strokeLinejoin="round">
@@ -439,52 +397,195 @@ export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,17
       </g>
       {pet && (
         <g>
-          <ellipse cx="402" cy="848" rx="34" ry="8" fill="rgba(10,16,52,0.4)" />
-          <foreignObject x="362" y="768" width="80" height="80">
-            <PetShape petId={pet.id} level={pet.level} size={76}
+          <ellipse cx="252" cy="850" rx="24" ry="6" fill="rgba(10,16,52,0.4)" />
+          <foreignObject x="230" y="806" width="44" height="44">
+            <PetShape petId={pet.id} level={pet.level} size={42}
               label={`${pet.name} level ${pet.level}`} />
           </foreignObject>
         </g>
       )}
 
-      {/* Joran panjang melengkung, senar, pelampung
-          (ujung sekitar 49%/41%, pelampung 55%/54%) */}
+      {/* Joran melengkung dari genggaman character kecil,
+          senar, pelampung 55%/54% */}
       <g className={reduced ? undefined
         : castStage === "menyambar" || castStage === "menarik" || castStage === "naik"
           ? "anim-ph-rod-tension"
         : castStage === "ayun" || castStage === "lempar"
           ? "anim-ph-cast-swing" : undefined}>
-      <path d={`M338 842 Q505 ${768 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#3a2018" strokeWidth="13" fill="none" strokeLinecap="round" />
-      <path d={`M338 842 Q505 ${768 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#8a5a3a" strokeWidth="7" fill="none" strokeLinecap="round" />
-      <path d={`M338 842 Q505 ${768 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#ffb26b" strokeWidth="2.5" fill="none" strokeLinecap="round" opacity="0.8" />
+      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
+        stroke="#3a2018" strokeWidth="10" fill="none" strokeLinecap="round" />
+      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
+        stroke="#8a5a3a" strokeWidth="5.5" fill="none" strokeLinecap="round" />
+      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
+        stroke="#ffb26b" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
       {[0.32, 0.55, 0.78].map((t) => {
-        const x = 338 + (rodTip.x - 338) * t;
-        const y = 842 + (rodTip.y - 842) * t - Math.sin(t * Math.PI) * 20;
-        return <circle key={t} cx={x} cy={y + 9} r="6" fill="none" stroke="#313788" strokeWidth="3.5" />;
+        const x = 341 + (rodTip.x - 341) * t;
+        const y = 852 + (rodTip.y - 852) * t - Math.sin(t * Math.PI) * 18;
+        return <circle key={t} cx={x} cy={y + 8} r="5" fill="none" stroke="#313788" strokeWidth="3" />;
       })}
-      <circle cx="352" cy="850" r="13" fill="#aab4d8" stroke="#1b2250" strokeWidth="4.5" />
-      <circle cx="352" cy="850" r="5.5" fill="#ffc52e" stroke="#1b2250" strokeWidth="3" />
-      {/* tangan menggenggam di atas joran */}
-      <circle cx="388" cy="818" r="11.5" fill="#ffcf9e" stroke="#1b2250" strokeWidth="4" />
-      <circle cx="352" cy="832" r="11" fill="#f2b98a" stroke="#1b2250" strokeWidth="4" />
+      <circle cx="356" cy="858" r="10" fill="#aab4d8" stroke="#1b2250" strokeWidth="4" />
+      <circle cx="356" cy="858" r="4.5" fill="#ffc52e" stroke="#1b2250" strokeWidth="2.5" />
+      {/* tangan kecil menggenggam di atas joran */}
+      <circle cx="370" cy="841" r="9" fill="#ffcf9e" stroke="#1b2250" strokeWidth="3.5" />
+      <circle cx="341" cy="852" r="8.5" fill="#f2b98a" stroke="#1b2250" strokeWidth="3.5" />
       <path d={`M${rodTip.x} ${rodTip.y} C ${rodTip.x + 26} ${rodTip.y + sag + 60}, ${BOBBER.x - 8} ${BOBBER.y - 90}, ${BOBBER.x} ${BOBBER.y - 12}`}
-        stroke="#ffffff" strokeWidth="3.5" fill="none" opacity="0.95" />
+        stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.95" />
       </g>
       <g className={reduced ? undefined : "anim-ph-bobber"}>
-        <ellipse cx={BOBBER.x} cy={BOBBER.y + 14} rx="34" ry="8"
-          fill="none" stroke="#eaf7ff" strokeWidth="4" opacity="0.75"
+        <ellipse cx={BOBBER.x} cy={BOBBER.y + 13} rx="30" ry="7"
+          fill="none" stroke="#eaf7ff" strokeWidth="3.5" opacity="0.75"
           className={reduced ? undefined : "anim-ph-ripple"} />
-        <ellipse cx={BOBBER.x} cy={BOBBER.y + 16} rx="56" ry="12"
-          fill="none" stroke="#bfe9ff" strokeWidth="3" opacity="0.45"
+        <ellipse cx={BOBBER.x} cy={BOBBER.y + 15} rx="50" ry="10"
+          fill="none" stroke="#bfe9ff" strokeWidth="2.5" opacity="0.45"
           className={reduced ? undefined : "anim-ph-ripple"}
           style={{ animationDelay: "1.2s" }} />
-        <circle cx={BOBBER.x} cy={BOBBER.y} r="17" fill="#e83a3a" stroke="#1b2250" strokeWidth="3.5" />
-        <path d={`M${BOBBER.x - 17} ${BOBBER.y} a17 17 0 0 0 34 0 z`} fill="#fff" />
-        <rect x={BOBBER.x - 3} y={BOBBER.y - 30} width="6" height="16" fill="#ffd23c" />
-        <circle cx={BOBBER.x - 6} cy={BOBBER.y - 7} r="5" fill="#ffb59e" />
+        <circle cx={BOBBER.x} cy={BOBBER.y} r="15" fill="#e83a3a" stroke="#1b2250" strokeWidth="3.5" />
+        <path d={`M${BOBBER.x - 15} ${BOBBER.y} a15 15 0 0 0 30 0 z`} fill="#fff" />
+        <rect x={BOBBER.x - 2.5} y={BOBBER.y - 27} width="5" height="14" fill="#ffd23c" />
+        <circle cx={BOBBER.x - 5} cy={BOBBER.y - 6} r="4.5" fill="#ffb59e" />
+      </g>
+    </g>
+  );
+}
+
+
+/* Rumah kayu voxel bit rapat (gambar ulang total 31 Des,
+   koreksi pemilik "rumah di belakang jelek banget"):
+   proporsi rapi di kanvas lokal 190x360 — atap pelana
+   bersirap per baris + bubungan + cerobong, dinding papan
+   vertikal rapat + balok horizontal, jendela menyala
+   berbingkai silang + kotak bunga, pintu lengkung, teras
+   berpagar, lentera, bayangan kontak. Dipakai rumah zona 1
+   dan pondok panggung zona 4 (stilts) supaya bangunan
+   setemplate tidak ada yang kotak kasar lagi. Ukuran di
+   adegan ~186px kanvas: tidak menempel character/sampan. */
+export function PixelHouse({ x, y, scale = 1, wall = "#a96246",
+  roof = "#6b3d22", trim = "#5b3a1a", glowId, stilts = false, reduced = false }: {
+  x: number; y: number; scale?: number;
+  wall?: string; roof?: string; trim?: string;
+  glowId: string; stilts?: boolean; reduced?: boolean;
+}) {
+  const win = (wx: number) => (
+    <g key={wx}>
+      <circle cx={wx + 19} cy={166} r={40} fill={`url(#${glowId})`} opacity="0.75" />
+      <rect x={wx - 4} y={136} width={46} height={60} rx={5} fill={trim} />
+      <rect x={wx} y={140} width={38} height={52} rx={3} fill="#ffd23c" />
+      <rect x={wx} y={140} width={38} height={16} fill="#ffe9a8" />
+      <line x1={wx + 19} y1={140} x2={wx + 19} y2={192} stroke={trim} strokeWidth="5" />
+      <line x1={wx} y1={166} x2={wx + 38} y2={166} stroke={trim} strokeWidth="5" />
+      <rect x={wx - 6} y={196} width={50} height={8} rx={3} fill={trim} />
+      <rect x={wx - 2} y={204} width={42} height={12} rx={4} fill="#7a4a2c" />
+      {[0, 1, 2, 3, 4].map((i) => (
+        <circle key={i} cx={wx + 5 + i * 8} cy={203} r={4.5}
+          fill={i % 2 ? "#ff8fab" : "#e85fd0"} />
+      ))}
+      {[0, 1, 2].map((i) => (
+        <circle key={`l${i}`} cx={wx + 9 + i * 11} cy={208} r={4} fill="#2e9e4f" />
+      ))}
+    </g>
+  );
+  return (
+    <g transform={`translate(${x} ${y}) scale(${scale})`}>
+      {/* bayangan kontak di tanah/dermaga */}
+      <ellipse cx={98} cy={stilts ? 398 : 348} rx={104} ry={13}
+        fill="rgba(10,16,52,0.4)" />
+      {stilts && [34, 92, 150].map((sx) => (
+        <g key={sx}>
+          <rect x={sx} y={330} width={15} height={68} fill={trim} />
+          <rect x={sx} y={368} width={15} height={30} fill="rgba(10,40,50,0.45)" />
+        </g>
+      ))}
+      {/* sisi kanan voxel (kedalaman) */}
+      <polygon points="170,112 188,98 188,316 170,330" fill={shade(wall, -0.32)} />
+      <polygon points="170,112 188,98 188,128 170,140" fill={shade(roof, -0.25)} />
+      {/* dinding papan vertikal rapat */}
+      <rect x={20} y={112} width={150} height={218} fill={wall} />
+      {Array.from({ length: 12 }, (_, i) => (
+        <rect key={i} x={22 + i * 12.5} y={112} width={10} height={218}
+          fill={shade(wall, vary(i * 3))} />
+      ))}
+      {/* bit kecil rapat di dinding */}
+      {Array.from({ length: 96 }, (_, i) => (
+        <rect key={`wb${i}`} x={26 + (i % 12) * 12} y={120 + Math.floor(i / 12) * 26}
+          width={7} height={7} rx={3}
+          fill={i % 2 ? "#ffffff" : "#3a2018"} opacity="0.08" />
+      ))}
+      {/* balok horizontal + tiang sudut */}
+      {[112, 222, 318].map((by) => (
+        <rect key={by} x={18} y={by} width={154} height={11} fill={trim} opacity="0.9" />
+      ))}
+      <rect x={20} y={112} width={11} height={218} fill={trim} />
+      <rect x={159} y={112} width={11} height={218} fill={trim} />
+      {/* segitiga gable + jendela loteng bulat menyala */}
+      <polygon points="20,114 95,44 170,114" fill={shade(wall, 0.12)} />
+      {Array.from({ length: 24 }, (_, i) => (
+        <rect key={`gb${i}`} x={44 + (i % 6) * 18} y={62 + Math.floor(i / 6) * 13}
+          width={8} height={8} rx={3}
+          fill={i % 2 ? "#ffffff" : "#3a2018"} opacity="0.1" />
+      ))}
+      <circle cx={95} cy={88} r={17} fill={trim} />
+      <circle cx={95} cy={88} r={12.5} fill="#ffd23c" />
+      <line x1={95} y1={76} x2={95} y2={100} stroke={trim} strokeWidth="4" />
+      <line x1={83} y1={88} x2={107} y2={88} stroke={trim} strokeWidth="4" />
+      <circle cx={95} cy={88} r={34} fill={`url(#${glowId})`} opacity="0.8" />
+      {/* cerobong + asap tipis */}
+      <rect x={138} y={40} width={22} height={48} fill="#8a5a3a" stroke={trim} strokeWidth="4" />
+      <rect x={134} y={34} width={30} height={11} rx={3} fill={trim} />
+      {!reduced && [0, 1, 2].map((i) => (
+        <circle key={i} cx={152 + i * 9} cy={24 - i * 13} r={8 + i * 3.5}
+          fill="#ffffff" opacity={0.5 - i * 0.13}
+          className="anim-ph-foam" style={{ animationDelay: `${i * 0.5}s` }} />
+      ))}
+      {/* atap pelana: dua bidang + sirap per baris rapat */}
+      <polygon points="2,120 95,26 104,26 22,120" fill={shade(roof, 0.14)} />
+      <polygon points="86,26 95,26 188,120 168,120" fill={roof} />
+      {[0, 1, 2, 3, 4, 5].map((r) => (
+        <g key={r} stroke="rgba(30,16,8,0.45)" strokeWidth="4" fill="none">
+          <line x1={14 + r * 13} y1={112 - r * 14} x2={94} y2={34 + r * 2} />
+          <line x1={96} y1={34 + r * 2} x2={178 - r * 13} y2={112 - r * 14} />
+        </g>
+      ))}
+      {Array.from({ length: 42 }, (_, i) => {
+        const r = Math.floor(i / 7), c = i % 7;
+        return (
+          <rect key={`rb${i}`}
+            x={c < 3 ? 26 + c * 20 + r * 9 : 104 + (c - 3) * 19 - r * 4}
+            y={104 - r * 13} width={11} height={7} rx={3}
+            fill={shade(roof, vary(i * 3) + (i % 4 === 0 ? 0.3 : 0.05))}
+            opacity="0.8" />
+        );
+      })}
+      <rect x={86} y={18} width={19} height={13} rx={5} fill={trim} />
+      <line x1={2} y1={120} x2={188} y2={120} stroke={trim} strokeWidth="7" strokeLinecap="round" />
+      {/* jendela menyala kiri-kanan */}
+      {win(36)}
+      {win(116)}
+      {/* pintu lengkung tengah + anak tangga */}
+      <path d="M76 330 L76 258 Q76 232 95 232 Q114 232 114 258 L114 330 Z"
+        fill={trim} />
+      <path d="M82 330 L82 260 Q82 240 95 240 Q108 240 108 260 L108 330 Z"
+        fill="#7d4a28" />
+      <rect x={88} y={252} width={14} height={20} rx={6} fill="#ffd23c" opacity="0.95" />
+      <circle cx={107} cy={292} r={4} fill="#ffd23c" />
+      <rect x={70} y={330} width={50} height={9} rx={4} fill={trim} />
+      {/* teras: lantai + pagar dua sisi (celah pintu) */}
+      <rect x={8} y={330} width={176} height={13} rx={4} fill="#8a5a3a" />
+      <rect x={8} y={330} width={176} height={5} fill="#c98a52" />
+      {[14, 34, 54].map((px) => (
+        <rect key={px} x={px} y={292} width={7} height={40} fill="#8a5a3a" />
+      ))}
+      {[130, 150, 170].map((px) => (
+        <rect key={px} x={px} y={292} width={7} height={40} fill="#8a5a3a" />
+      ))}
+      <rect x={10} y={288} width={60} height={8} rx={4} fill={trim} />
+      <rect x={124} y={288} width={60} height={8} rx={4} fill={trim} />
+      {/* lentera teras kanan */}
+      <g className={reduced ? undefined : "anim-ph-lantern"}>
+        <line x1={178} y1={196} x2={178} y2={222} stroke="#2b2350" strokeWidth="4" />
+        <rect x={166} y={220} width={24} height={30} rx={6} fill="#ffd23c"
+          stroke={trim} strokeWidth="4" />
+        <circle cx={178} cy={235} r={34} fill={`url(#${glowId})`}
+          className={reduced ? undefined : "anim-ph-glow"} />
       </g>
     </g>
   );

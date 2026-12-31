@@ -227,7 +227,7 @@ function stateAt(zones: number, patch: Partial<GameState> = {}): GameState {
     !controller.includes("clockOffsetRef"));
   check("UI menyebut fallback jam perangkat dengan jujur",
     read("src/screens/MissionsScreen.tsx")
-      .includes("mengikuti jam perangkatmu (versi publik tanpa server)"));
+      .includes("jam perangkatmu (versi publik tanpa server)"));
 }
 
 /* ---------- 3: ekspedisi ---------- */

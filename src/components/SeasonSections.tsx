@@ -200,7 +200,7 @@ export function AutomationPanel({ controller }: { controller: GameController }) 
         <span className="font-game block font-bold">Auto-beli</span>
         <span className="block text-xs leading-snug text-[var(--dim)]">
           {buyUnlocked
-            ? `Memeriksa tiap ${(buyInterval / 1000).toFixed(1).replace(".", ",")} detik dan membeli ${buyUpgrades ? "pembantu atau upgrade" : "pembantu saja"} mengikuti mode beli (×1/×10/×100/Max) di tab Upgrade. Tidak pernah membeli zona, prestige, atau skill. Sudah ${fmtFull(autoBuys)} pembelian otomatis${lastAutoBuy ? `; terakhir: ${lastAutoBuy}` : ""}.`
+            ? `Memeriksa tiap ${(buyInterval / 1000).toFixed(1).replace(".", ",")} detik dan membeli ${buyUpgrades ? "pembantu atau upgrade" : "pembantu saja"} mengikuti mode beli (×1/×10/×100/Max) di menu Kru/Talenta. Tidak pernah membeli zona, prestige, atau skill. Sudah ${fmtFull(autoBuys)} pembelian otomatis${lastAutoBuy ? `; terakhir: ${lastAutoBuy}` : ""}.`
             : `Terkunci. Buka skill Jadwal Dermaga (cabang Nelayan, pohon Musim) atau Mandor Abadi (pohon Pelayaran).${autoBuyMode !== "off" ? " Aturanmu tersimpan dan akan jalan lagi begitu terbuka." : ""}`}
         </span>
         <ChoiceRow label="Aturan auto-beli" disabled={!buyUnlocked}

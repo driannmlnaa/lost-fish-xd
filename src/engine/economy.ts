@@ -481,12 +481,20 @@ export const petCatchValue = (s: GameState): number =>
 export const generatorUnlocked = (s: GameState, g: GeneratorDef): boolean =>
   unlockedCount(s) >= g.unlockZone;
 
+/* Badge menu Kru/Talenta terpisah: Kru = pembantu terjangkau,
+   Talenta = upgrade level terjangkau. */
+export function anyGeneratorAffordable(s: GameState, amt: BuyAmt): boolean {
+  return GENERATORS.some((g) => generatorUnlocked(s, g) &&
+    generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, amt).afford);
+}
+
+export function anyUpgradeAffordable(s: GameState): boolean {
+  return UPGRADES.some((u) =>
+    s.coins >= upgradeCost(u.cost, u.growth, up(s, u.id)));
+}
+
 export function anyAffordable(s: GameState, amt: BuyAmt): boolean {
-  return (
-    GENERATORS.some((g) => generatorUnlocked(s, g) &&
-      generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, amt).afford) ||
-    UPGRADES.some((u) => s.coins >= upgradeCost(u.cost, u.growth, up(s, u.id)))
-  );
+  return anyGeneratorAffordable(s, amt) || anyUpgradeAffordable(s);
 }
 
 export const genTotal = (s: GameState): number =>

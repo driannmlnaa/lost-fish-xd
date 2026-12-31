@@ -133,11 +133,15 @@ export function useGameController() {
 
   const [ready, setReady] = useState(false);
   const [tab, setTabState] = useState<Tab>("mancing");
-  /* Tab utama terakhir: tombol Kembali di layar Misi/
-     Pengaturan (bukan tab, Giliran B) pulang ke sini. */
+  /* Tab di belakang popup terakhir (home/panel bawah lima
+     menu): tombol Kembali di popup Misi/Pengaturan pulang
+     ke sini. Popup Peta tidak dicatat supaya Kembali tidak
+     membuka popup lagi. */
   const lastMainTabRef = useRef<Tab>("mancing");
   const setTab = useCallback((next: Tab) => {
-    if (next !== "misi" && next !== "pengaturan") {
+    if (next === "mancing" || next === "item" ||
+        next === "kru" || next === "talenta" ||
+        next === "koleksi" || next === "dermaga") {
       lastMainTabRef.current = next;
     }
     setTabState(next);
@@ -640,7 +644,7 @@ export function useGameController() {
     }
   }, [refreshBackups, save, showNotice, syncClock]);
 
-  /* Ambil daftar cadangan saat tab Misi (Pengaturan & Save) dibuka. */
+  /* Ambil daftar cadangan saat popup Pengaturan dibuka. */
   useEffect(() => {
     if (tab !== "pengaturan" || backups !== undefined) return;
     void refreshBackups();

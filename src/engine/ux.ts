@@ -66,7 +66,7 @@ export type NextGoal = {
   progress: number; // 0..1
   etaSec: number | null;
   affordable: boolean;
-  tab: "mancing" | "peta" | "upgrade";
+  tab: "mancing" | "peta" | "kru" | "talenta";
 };
 
 /* Tujuan berikutnya buat HUD: pembelian berarti terdekat
@@ -110,13 +110,13 @@ export function nextGoal(s: GameState): NextGoal {
     const purchase = generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, 1);
     candidates.push({
       kind: "pembantu", label: `Beli ${g.name}`, cost: purchase.cost,
-      tab: "upgrade",
+      tab: "kru",
     });
   }
   for (const u of UPGRADES) {
     candidates.push({
       kind: "upgrade", label: `Naikkan ${u.name}`,
-      cost: upgradeCost(u.cost, u.growth, up(s, u.id)), tab: "upgrade",
+      cost: upgradeCost(u.cost, u.growth, up(s, u.id)), tab: "talenta",
     });
   }
   if (candidates.length === 0) {
@@ -223,13 +223,13 @@ export const pelayaranTreeUnlocked = (s: GameState): boolean =>
    (FEATURE_MAP di bawah, dites sim/ux-nav-test.ts). */
 /* "mancing" = home default tanpa panel (bukan menu bawah);
    "peta" = popup dari ikon di atas Auto (bukan menu bawah).
-   Menu bawah hanya empat: item, upgrade, koleksi, dermaga. */
+   Menu bawah lima: item, kru, talenta, koleksi, dermaga. */
 export type MainTab =
-  | "mancing" | "peta" | "item" | "upgrade" | "koleksi" | "dermaga";
+  | "mancing" | "peta" | "item" | "kru" | "talenta" | "koleksi" | "dermaga";
 export type ScreenId = MainTab | "misi" | "pengaturan";
 
 export const MAIN_TABS: readonly MainTab[] = [
-  "mancing", "peta", "item", "upgrade", "koleksi", "dermaga",
+  "mancing", "peta", "item", "kru", "talenta", "koleksi", "dermaga",
 ];
 
 export type UnlockState = { unlocked: boolean; reason: string };
@@ -246,7 +246,7 @@ export const highestZoneReached = (s: GameState): number =>
 const zoneNameAt = (zoneNumber: number): string =>
   ZONES[zoneNumber - 1]?.name ?? `zona ${zoneNumber}`;
 
-/* Tab terbuka bertahap: Mancing/Peta/Upgrade selalu terbuka
+/* Tab terbuka bertahap: Mancing/Peta/Item/Kru/Talenta selalu terbuka
    (inti menit pertama + tutorial). Koleksi relevan sesudah
    tangkapan pertama; Dermaga relevan saat sistem pertamanya
    (Akuarium, zona 3) mendekat. Tab terkunci tetap terlihat
@@ -332,7 +332,8 @@ export function scenePanelUnlock(
    diketuk buat pindah. */
 export function goalHint(goal: NextGoal, current: ScreenId): string {
   const tabName = goal.tab === "mancing" ? "Mancing"
-    : goal.tab === "peta" ? "Peta" : "Upgrade";
+    : goal.tab === "peta" ? "Peta"
+    : goal.tab === "kru" ? "Kru" : "Talenta";
   const onGoalScreen = current === goal.tab;
   if (goal.kind === "lempar") {
     return onGoalScreen
@@ -378,9 +379,9 @@ export const FEATURE_MAP: readonly FeatureRoute[] = [
   { feature: "Pasar ikan (ringkasan + buff/keranjang/pet)", from: "Mancing", path: "ikon Pasar di adegan, lalu Buka Pasar di Dermaga", taps: 2 },
   { feature: "Mekanik khusus zona 9-16", from: "Mancing", path: "strip mekanik di bawah statistik", taps: 0 },
   { feature: "Buka/pindah zona", from: "Peta", path: "tab Peta", taps: 1 },
-  { feature: "Pembantu otomatis + sinergi", from: "Upgrade", path: "tab Upgrade", taps: 1 },
-  { feature: "Upgrade tanpa batas", from: "Upgrade", path: "tab Upgrade, gulir ke Upgrade Tanpa Batas", taps: 1 },
-  { feature: "Peralatan pilihan", from: "Upgrade", path: "tab Upgrade, bagian Peralatan Pilihan", taps: 1 },
+  { feature: "Pembantu otomatis + sinergi", from: "Kru", path: "menu Kru", taps: 1 },
+  { feature: "Talenta tanpa batas", from: "Talenta", path: "menu Talenta", taps: 1 },
+  { feature: "Peralatan pilihan", from: "Item", path: "menu Item", taps: 1 },
   { feature: "Koleksi ikan + rarity/mutasi/rekor", from: "Koleksi", path: "tab Koleksi", taps: 1 },
   { feature: "Ikan rahasia legenda", from: "Koleksi", path: "tab Koleksi, bagian Ikan Rahasia Legenda", taps: 1 },
   { feature: "Keranjang spesimen", from: "Dermaga", path: "tab Dermaga, bagian atas", taps: 1 },

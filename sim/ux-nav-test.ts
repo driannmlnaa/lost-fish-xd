@@ -43,13 +43,15 @@ const settings = read("src/screens/SettingsScreen.tsx");
 const app = read("src/App.tsx");
 const season = read("src/components/SeasonSections.tsx");
 
-/* 1: empat menu bawah Item/Upgrade/Koleksi/Dermaga;
+/* 1: lima menu bawah Item/Kru/Talenta/Koleksi/Dermaga;
    mancing=home default & peta=popup bukan menu bawah */
 check("MAIN_TABS memuat item, tanpa menu Beranda",
-  MAIN_TABS.includes("item") && MAIN_TABS.includes("upgrade") &&
-  MAIN_TABS.length === 6, MAIN_TABS.join(","));
-check("tab bar grid-cols-5, bukan 6",
-  tabBar.includes("grid-cols-4") && !tabBar.includes("grid-cols-6"));
+  MAIN_TABS.includes("item") && MAIN_TABS.includes("kru") &&
+  MAIN_TABS.includes("talenta") && !MAIN_TABS.includes("upgrade" as never) &&
+  MAIN_TABS.length === 7, MAIN_TABS.join(","));
+check("tab bar grid-cols-5, bukan 4/6",
+  tabBar.includes("grid-cols-5") && !tabBar.includes("grid-cols-4") &&
+  !tabBar.includes("grid-cols-6"));
 check("Misi bukan tab di bilah bawah",
   !tabBar.includes('"misi"') || tabBar.includes('type Tab = ScreenId'));
 check("ikon trofi Misi + gerigi Pengaturan di HUD",
@@ -71,10 +73,11 @@ check("popup Pengaturan dirender App + X/ketuk luar menutup",
 
 /* 2: unlock bertahap */
 const fresh = freshState(0);
-check("pemain baru: Mancing/Peta/Upgrade terbuka",
+check("pemain baru: Mancing/Peta/Kru/Talenta terbuka",
   tabUnlock(fresh, "mancing").unlocked &&
   tabUnlock(fresh, "peta").unlocked &&
-  tabUnlock(fresh, "upgrade").unlocked);
+  tabUnlock(fresh, "kru").unlocked &&
+  tabUnlock(fresh, "talenta").unlocked);
 check("pemain baru: Koleksi terkunci dengan alasan tangkapan pertama",
   !tabUnlock(fresh, "koleksi").unlocked &&
   tabUnlock(fresh, "koleksi").reason.includes("tangkapan pertamamu"));
@@ -158,14 +161,14 @@ for (const [needle, src] of featureSources) {
 
 /* 4: petunjuk tujuan per layar */
 const screens: ScreenId[] = [
-  "mancing", "peta", "item", "upgrade", "koleksi", "dermaga",
+  "mancing", "peta", "item", "kru", "talenta", "koleksi", "dermaga",
   "misi", "pengaturan",
 ];
 const goals: NextGoal[] = [
   { kind: "lempar", label: "Lempar", cost: 0, progress: 0, etaSec: null, affordable: true, tab: "mancing" },
   { kind: "zona", label: "Buka Sungai", cost: 100, progress: 1, etaSec: 0, affordable: true, tab: "peta" },
-  { kind: "upgrade", label: "Naikkan Reel", cost: 200, progress: 1, etaSec: 0, affordable: true, tab: "upgrade" },
-  { kind: "pembantu", label: "Beli Pembantu", cost: 500, progress: 0.5, etaSec: 600, affordable: false, tab: "upgrade" },
+  { kind: "upgrade", label: "Naikkan Reel", cost: 200, progress: 1, etaSec: 0, affordable: true, tab: "talenta" },
+  { kind: "pembantu", label: "Beli Pembantu", cost: 500, progress: 0.5, etaSec: 600, affordable: false, tab: "kru" },
   { kind: "selesai", label: "Semua zona", cost: 0, progress: 1, etaSec: null, affordable: false, tab: "peta" },
 ];
 let hintOk = true;
@@ -190,8 +193,11 @@ check("petunjuk tujuan tidak menyuruh tombol di layar lain",
   hintOk, hintDetail);
 check("tujuan lempar di Misi menyuruh ketuk kartu ke Mancing",
   goalHint(goals[0]!, "misi").includes("ketuk kartu ini buat kembali ke home"));
-check("tujuan upgrade mampu di Pengaturan menyuruh ke menu Upgrade",
-  goalHint(goals[2]!, "pengaturan").includes("ketuk buat ke menu Upgrade"));
+check("tujuan talenta mampu di Pengaturan menyuruh ke menu Talenta",
+  goalHint(goals[2]!, "pengaturan").includes("ketuk buat ke menu Talenta"));
+check("tujuan pembantu mampu menyuruh ke menu Kru",
+  goalHint({ ...goals[3]!, affordable: true, etaSec: 0 }, "pengaturan")
+    .includes("ketuk buat ke menu Kru"));
 
 /* 5: ikon adegan + panel */
 check("strip cuaca/event/bos tidak lagi bertumpuk di layar mancing",
@@ -212,10 +218,10 @@ check("ikon aria-expanded + aria-label keadaan terkunci/badge",
   panels.includes("aria-expanded={open}") &&
   panels.includes("terkunci, ketuk untuk melihat syaratnya") &&
   panels.includes("butuh perhatian"));
-check("panel di dalam adegan, bisa ditutup, dialog berlabel",
-  panels.includes('role="dialog"') &&
-  panels.includes("absolute inset-x-2 bottom-2") &&
-  panels.includes("Tutup panel"));
+check("popup tengah bos/event/cuaca/pasar, bisa ditutup, dialog berlabel",
+  panels.includes("<PopupCard") &&
+  !panels.includes("absolute inset-x-2 bottom-") &&
+  read("src/components/PopupCard.tsx").includes('role="dialog"'));
 check("panel pasar jalan pintas ke subtab Pasar Dermaga",
   panels.includes('controller.openDermaga("pasar")'));
 

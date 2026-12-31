@@ -43,6 +43,13 @@ Catatan tanda tangan APK:
   harus uninstall dulu karena tanda tangannya beda. **Ekspor save
   dulu** sebelum uninstall supaya progres tidak hilang.
 
+Cek update: versi 1.1.0 ke atas mengecek Release GitHub terbaru
+sekali saat game dibuka dan lewat tombol **Cek Update** di
+Pengaturan. Bila ada versi lebih baru, popup menawarkan download
+APK-nya; install menimpa versi lama, save lokal tetap tersimpan.
+APK 1.0.0 belum punya fitur ini, jadi naik ke 1.1.0 perlu install
+manual sekali dari Release.
+
 ## Save lokal (penting dibaca)
 
 - Save utama dan semua cadangan tersimpan di **penyimpanan lokal

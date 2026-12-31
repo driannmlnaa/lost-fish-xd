@@ -9,6 +9,7 @@ import {
 } from "./components/Modals";
 import { Tutorial } from "./components/Tutorial";
 import { ReelMinigame } from "./components/ReelMinigame";
+import { PopupCard } from "./components/PopupCard";
 import { TabBar } from "./components/TabBar";
 import {
   mutationById, rarityById, rarityIndex, zoneById, zoneIndexById,
@@ -23,13 +24,17 @@ import { patternForFish } from "./engine/reel";
 import { fmt } from "./engine/format";
 import { useGameController, type GameController } from "./hooks/useGameController";
 import { useGameSelector } from "./hooks/useGameStore";
+import { useUpdateCheck } from "./hooks/useUpdateCheck";
+import { GAME_VERSION } from "./data/version";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { FishingScreen } from "./screens/FishingScreen";
 import { DermagaScreen } from "./screens/DermagaScreen";
 import { MissionsScreen } from "./screens/MissionsScreen";
 import { RecoveryScreen } from "./screens/RecoveryScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
-import { ItemScreen, UpgradeScreen } from "./screens/UpgradeScreen";
+import {
+  ItemScreen, KruScreen, TalentaScreen,
+} from "./screens/UpgradeScreen";
 
 /* Kerangka aplikasi (Giliran 3): data di data/, logika murni di
    engine/, efek samping + state UI di hooks/, tampilan di
@@ -233,42 +238,47 @@ export function App() {
   );
 }
 
-/* Panel bawah persisten: adegan pemancing tidak pernah
-   diganti page penuh. Beranda = adegan penuh; menu lain =
-   adegan menyusut jadi strip di atas (pemancing, joran,
-   pelampung, air, ikan tetap terlihat dan animasi/auto
-   tetap jalan), menu setara di tengah, panel daftar
-   bergulir sendiri di bawah menu. Peta panelnya lebih
-   tinggi; Misi lembar yang sama. Ketuk Beranda atau tab
-   aktif lagi menutup panel. Pengaturan pengecualian: popup
-   card di tengah layar di atas adegan/panel yang digelapkan,
-   panel sebelumnya tetap terpasang di belakangnya dan
-   kembali persis saat popup ditutup. */
+/* Lima menu bawah — Item, Kru, Talenta, Koleksi, Dermaga —
+   membuka panel keluar dari bawah: adegan menyusut jadi
+   strip di atas (pemancing, joran, pelampung, air, ikan
+   tetap terlihat dan animasi/auto tetap jalan), menu
+   setara di tengah, panel daftar bergulir sendiri di bawah
+   menu. Ketuk menu aktif lagi atau X menutup panel kembali
+   ke home penuh. Menu di luar menu bawah — Misi,
+   Pengaturan, Peta, Bos/Hadiah/Event — popup card di tengah
+   layar di atas adegan/panel yang digelapkan, bukan panel
+   bawah; tab di belakang popup tetap terpasang dan kembali
+   persis saat popup ditutup. */
 const PANEL_TITLES: Record<string, string> = {
   item: "Item",
-  upgrade: "Upgrade",
+  kru: "Kru",
+  talenta: "Talenta",
   koleksi: "Koleksi Ikan",
   dermaga: "Dermaga",
-  misi: "Misi & Musim",
 };
+const BOTTOM_PANELS: readonly string[] = [
+  "item", "kru", "talenta", "koleksi", "dermaga",
+];
 
 function FxShell({ controller }: { controller: GameController }) {
+  const updateCheck = useUpdateCheck(true);
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
   const reduced = useGameSelector((s) => s.fxReducedMotion, false);
   const tab = controller.tab;
-  /* Popup Pengaturan: tab/panel sebelumnya dipertahankan di
-     belakang popup supaya menutupnya kembali persis ke sana. */
+  /* Popup (Misi/Pengaturan/Peta): tab di belakangnya (home
+     atau panel bawah lima menu) dipertahankan supaya
+     menutup popup kembali persis ke sana. */
   const [prevTab, setPrevTab] = useState(tab);
   useEffect(() => {
-    if (tab !== "pengaturan" && tab !== "peta") setPrevTab(tab);
+    if (tab === "mancing" || BOTTOM_PANELS.includes(tab)) setPrevTab(tab);
   }, [tab]);
   const settingsOpen = tab === "pengaturan";
   const mapOpen = tab === "peta";
-  const panelTab = settingsOpen || mapOpen ? prevTab : tab;
+  const popupTab = tab === "misi" ? tab : null;
+  const underTab = popupTab || settingsOpen || mapOpen ? prevTab : tab;
+  const panelTab = BOTTOM_PANELS.includes(underTab) ? underTab : "mancing";
   const panelOpen = panelTab !== "mancing";
-  const sceneRow = !panelOpen ? "1fr"
-    : panelTab === "misi" ? "32dvh"
-    : "33dvh";
+  const sceneRow = panelOpen ? "33dvh" : "1fr";
   /* V6: tab tersembunyi menghentikan animasi dekoratif
      (kelas ph-tab-hidden di theme.css). */
   const [tabHidden, setTabHidden] = useState(
@@ -278,11 +288,9 @@ function FxShell({ controller }: { controller: GameController }) {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
-  const closePanel = () => {
-    if (panelTab === "misi") controller.goBack();
-    else controller.setTab("mancing");
-  };
-  const closeSettings = () => controller.setTab(prevTab);
+  const closePanel = () => controller.setTab("mancing");
+  const closePopup = () => controller.setTab(prevTab);
+  const closeSettings = closePopup;
   return (
     <div className={`ph-screen flex h-dvh justify-center text-[var(--text)] fx-${quality} ${reduced ? "fx-reduced" : ""} ${tabHidden ? "ph-tab-hidden" : ""}`}>
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
@@ -296,26 +304,27 @@ function FxShell({ controller }: { controller: GameController }) {
         <main className="min-h-0 overflow-hidden">
           <FishingScreen controller={controller} compact={panelOpen} mapOpen={mapOpen} onCloseMap={() => controller.setTab(prevTab)} />
         </main>
-        <TabBar tab={panelTab} buyAmt={controller.buyAmt}
+        <TabBar tab={panelTab}
+          buyAmt={controller.buyAmt}
           atBottom={!panelOpen}
           onSelect={(id) => controller.setTab(
-            id === panelTab ? "mancing" : id)}
+            id === panelTab && !popupTab ? "mancing" : id)}
           onLocked={controller.showNotice} />
         <section aria-label={panelOpen ? `Panel ${PANEL_TITLES[panelTab] ?? ""}` : undefined}
           aria-hidden={!panelOpen}
           className="flex min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]">
           {panelOpen && (
             <>
-              <div className="relative flex shrink-0 items-center gap-2 px-3 pb-1 pt-2.5">
+              <div className="relative flex shrink-0 items-center gap-2 px-3 pb-0.5 pt-2">
                 <span className="absolute left-1/2 top-1 h-1.5 w-14 -translate-x-1/2 rounded-full bg-[#7ea6e8]/60"
                   aria-hidden="true" />
-                <h2 className="font-game min-w-0 flex-1 truncate text-lg font-bold leading-tight text-[#1b2250]">
+                <h2 className="font-game min-w-0 flex-1 truncate text-[16px] font-bold leading-tight text-[#1b2250]">
                   {PANEL_TITLES[panelTab]}
                 </h2>
                 <button type="button" onClick={closePanel}
                   aria-label={`Tutup panel ${PANEL_TITLES[panelTab] ?? ""}, kembali melihat pemancing penuh`}
-                  className="ph-panel-soft ph-btn grid h-11 w-11 shrink-0 place-items-center rounded-full">
-                  <X size={20} />
+                  className="ph-panel-soft ph-btn grid h-10 w-10 shrink-0 place-items-center rounded-full">
+                  <X size={18} />
                 </button>
               </div>
               <div className="shrink-0 px-3">
@@ -324,21 +333,66 @@ function FxShell({ controller }: { controller: GameController }) {
               </div>
               <div className="min-h-0 flex-1">
                 {panelTab === "item" && <ItemScreen controller={controller} />}
-                {panelTab === "upgrade" && <UpgradeScreen controller={controller} />}
+                {panelTab === "kru" && <KruScreen controller={controller} />}
+                {panelTab === "talenta" && <TalentaScreen controller={controller} />}
                 {panelTab === "koleksi" && <CollectionScreen />}
                 {panelTab === "dermaga" && <DermagaScreen controller={controller} />}
-                {panelTab === "misi" && <MissionsScreen controller={controller} />}
               </div>
             </>
           )}
         </section>
       </div>
+      {popupTab && (
+        <PopupCard
+          title="Misi & Musim"
+          onClose={closePopup}
+          headerExtra={(
+            <>
+              <GoalBar controller={controller} compact />
+              <SaveAlert controller={controller} />
+            </>
+          )}>
+          <MissionsScreen controller={controller} />
+        </PopupCard>
+      )}
       {settingsOpen && (
-        <SettingsScreen controller={controller} onClose={closeSettings} />
+        <SettingsScreen controller={controller} onClose={closeSettings}
+          onCheckUpdate={updateCheck.checkManually}
+          updateChecking={updateCheck.checking}
+          updateMessage={updateCheck.message} />
+      )}
+      {updateCheck.update && (
+        <PopupCard title="Update Tersedia" zClass="z-[65]"
+          onClose={updateCheck.dismissUpdate} scroll>
+          <p className="font-game text-center text-lg font-bold">
+            Versi {updateCheck.update.version} sudah keluar
+          </p>
+          <p className="pt-1 text-center text-sm text-[var(--dim)]">
+            Kamu memakai versi {GAME_VERSION}.
+          </p>
+          {updateCheck.update.notes && (
+            <p className="pt-3 text-sm leading-relaxed">
+              {updateCheck.update.notes}
+            </p>
+          )}
+          <div className="flex flex-col gap-2 pt-4">
+            <a href={updateCheck.update.downloadUrl}
+              target="_blank" rel="noreferrer"
+              aria-label={`Download APK versi ${updateCheck.update.version}`}
+              className="btn-sambal font-game flex min-h-12 items-center justify-center whitespace-nowrap rounded-full px-6 text-base font-bold">
+              Download APK
+            </a>
+            <button type="button" onClick={updateCheck.dismissUpdate}
+              aria-label="Nanti saja, tutup pemberitahuan update"
+              className="ph-panel-soft ph-btn font-game min-h-11 whitespace-nowrap rounded-full px-6 text-sm font-bold">
+              Nanti
+            </button>
+          </div>
+        </PopupCard>
       )}
       <NoticeStack controller={controller} />
       <Tutorial controller={controller}
-        hidden={settingsOpen || controller.staleSession || controller.offlineGain > 0 ||
+        hidden={settingsOpen || !!popupTab || mapOpen || controller.staleSession || controller.offlineGain > 0 ||
           !!controller.pendingReel ||
           !!controller.pendingBoss || controller.practiceOpen} />
       <CoinFly fxKey={controller.coinFxKey} />

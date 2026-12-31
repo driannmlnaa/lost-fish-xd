@@ -2,7 +2,7 @@ import {
   Suspense, lazy, memo, useEffect, useRef, useState,
   type ComponentType,
 } from "react";
-import { ChevronRight, Cloud, Lock, Store, X } from "lucide-react";
+import { ChevronRight, Cloud, Lock, MapPin, Store, X } from "lucide-react";
 import { BAITS, baitById } from "../data/baits";
 import { G6, G7, GF } from "../data/balance";
 import { gearById } from "../data/gear";
@@ -12,12 +12,12 @@ import {
 import { dailyKeyAt, missionTemplateById, weatherAt } from "../data/world";
 import { missionProgress } from "../engine/actions";
 import {
-  autoCastUnlocked, bossStatus, claimableAchievements, collectionCount,
+  autoCastUnlocked, bossStatus, claimableAchievements,
   cpsOf, nextZone, pelayaranGain, prestigeGain,
 } from "../engine/economy";
 import { fmt, fmtFull } from "../engine/format";
 import { aimMarkerXPct, aimTargetXPct } from "../engine/skillCast";
-import { tabUnlock, type ScenePanelId } from "../engine/ux";
+import type { ScenePanelId } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 import { petById, type PetRoleId } from "../data/systems";
@@ -27,9 +27,10 @@ import {
   IconRod, IconSettings, IconTopEvent, IconTopPrestige, IconTopRewards,
   IconTopTournament, type PixelIconProps,
 } from "./PixelIcons";
+import { PopupCard } from "./PopupCard";
 import { SceneOverlays } from "./ScenePanels";
 import {
-  Cluster, FisherRig, HORIZON, PixelFish, SPLIT, Tree,
+  Cluster, FisherRig, HORIZON, PixelFish, PixelHouse, SPLIT, Tree,
   Voxel, WeatherLayer, shade, vary,
 } from "./PixelSceneParts";
 import { ZoneMiniScene, hasZoneMini } from "./ZoneMiniScene";
@@ -295,71 +296,12 @@ const PixelScene = memo(function PixelScene({ waiting, castStage, weather, quali
           opacity={0.42 - i * 0.08} />
       ))}
 
-      {/* Lapisan 5: rumah kayu 0-22% / 25-48% */}
-      <g>
-        <polygon points="0,820 210,820 240,880 0,880" fill="rgba(10,16,52,0.35)" />
-        <rect x="18" y="560" width="178" height="252" fill="#a96246" />
-        {Array.from({ length: 9 }, (_, i) => (
-          <rect key={i} x={18 + i * 20} y="560" width="17" height="252"
-            fill={shade("#a96246", vary(i * 3))} />
-        ))}
-        <rect x="176" y="560" width="20" height="252" fill="rgba(20,24,70,0.28)" />
-        <polygon points="-8,566 104,452 224,566 196,566 104,486 20,566" fill="#6b3d22" />
-        <polygon points="104,452 224,566 196,566 104,486" fill="#7d4a28" />
-        <polyline points="104,452 224,566" stroke="#ffb26b" strokeWidth="6" fill="none" />
-        {[0, 1, 2, 3].map((i) => (
-          <polyline key={i} points={`${28 + i * 8},${548 - i * 22} 104,${470 + i * 4} ${196 - i * 6},${548 - i * 22}`}
-            stroke="rgba(30,16,8,0.45)" strokeWidth="5" fill="none" />
-        ))}
-        {/* sirap atap per blok + serat dinding kayu */}
-        {Array.from({ length: 22 }, (_, i) => (
-          <rect key={`sh${i}`} x={30 + (i % 6) * 28} y={500 + Math.floor(i / 6) * 20}
-            width="20" height="9"
-            fill={shade("#6b3d22", vary(i * 3) + (i % 4 === 0 ? 0.16 : -0.06))}
-            opacity="0.75" />
-        ))}
-        {Array.from({ length: 16 }, (_, i) => (
-          <rect key={`gr${i}`} x={26 + ((i * 37) % 158)} y={574 + ((i * 53) % 226)}
-            width="16" height="4" fill="rgba(60,32,14,0.4)" />
-        ))}
-        {[0, 1, 2, 3, 4].map((i) => (
-          <line key={i} x1="18" y1={600 + i * 44} x2="196" y2={600 + i * 44}
-            stroke="rgba(60,32,14,0.35)" strokeWidth="4" />
-        ))}
-        {Array.from({ length: 14 }, (_, i) => (
-          <rect key={`kn${i}`} x={28 + ((i * 47) % 150)} y={576 + ((i * 59) % 220)}
-            width="9" height="7" fill={shade("#a96246", vary(i * 7) - 0.22)} />
-        ))}
-        <rect x="150" y="470" width="26" height="52" fill="#8a5a3a" />
-        <rect x="44" y="600" width="44" height="52" fill="#ffd23c"
-          stroke="#5b3a1a" strokeWidth="6" />
-        <line x1="66" y1="600" x2="66" y2="652" stroke="#5b3a1a" strokeWidth="5" />
-        <rect x="118" y="600" width="44" height="52" fill="#ffd23c"
-          stroke="#5b3a1a" strokeWidth="6" />
-        <line x1="140" y1="600" x2="140" y2="652" stroke="#5b3a1a" strokeWidth="5" />
-        <circle cx="66" cy="626" r="52" fill="url(#ph-lamp)" opacity="0.8" />
-        <circle cx="140" cy="626" r="52" fill="url(#ph-lamp)" opacity="0.8" />
-        <rect x="82" y="716" width="50" height="96" fill="#5b3a1a" />
-        <rect x="90" y="726" width="34" height="40" fill="#ffd23c" opacity="0.9" />
-        {/* balkon + AO bawahnya */}
-        <rect x="8" y="688" width="198" height="14" fill="#7d4a28" />
-        {Array.from({ length: 10 }, (_, i) => (
-          <rect key={i} x={14 + i * 20} y="652" width="7" height="38" fill="#8a5a3a" />
-        ))}
-        <rect x="8" y="702" width="198" height="20" fill="rgba(10,16,52,0.3)" />
-        {/* lentera gantung bergoyang dari titik gantung */}
-        <g className={reduced ? undefined : "anim-ph-lantern"}>
-          <line x1="206" y1="640" x2="206" y2="676" stroke="#2b2350" strokeWidth="4" />
-          <rect x="190" y="672" width="32" height="42" rx="6" fill="#ffd23c"
-            stroke="#5b3a1a" strokeWidth="4.5" />
-          <line x1="206" y1="672" x2="206" y2="714" stroke="#5b3a1a" strokeWidth="4" />
-          <polygon points="186,672 226,672 216,658 196,658" fill="#6b3d22" />
-          <circle cx="206" cy="694" r="46" fill="url(#ph-lamp)"
-            className={reduced ? undefined : "anim-ph-glow"} />
-        </g>
-      </g>
-      <Tree x={-16} y={600} s={22} />
-      <Tree x={150} y={640} s={18} dark />
+      {/* Lapisan 5: rumah kayu kecil rapi di kiri belakang
+          (gambar ulang total, PixelHouse bit rapat), berjarak
+          dari sampan character; pohon mengintip di belakang */}
+      <Tree x={-26} y={516} s={18} />
+      <PixelHouse x={2} y={476} scale={0.98} glowId="ph-lamp" reduced={reduced} />
+      <Tree x={188} y={612} s={12} dark />
 
       {/* Lapisan 6: dermaga 0-43% / 48-58% + tiang ke bawah air */}
       <polygon points="0,900 405,852 405,900 0,952" fill="rgba(6,24,66,0.4)" />
@@ -399,6 +341,19 @@ const PixelScene = memo(function PixelScene({ waiting, castStage, weather, quali
       <ellipse cx="356" cy="820" rx="34" ry="8" fill="rgba(10,16,52,0.4)" />
       <polygon points="330,782 382,782 374,818 338,818" fill="#313788" />
       <ellipse cx="356" cy="782" rx="26" ry="8" fill="#6472c1" />
+
+      {/* pantulan jendela rumah di permukaan air */}
+      <g className={reduced ? undefined : "anim-ph-shimmer"}>
+        {[0, 1, 2, 3, 4, 5].map((i) => (
+          <rect key={`hr${i}`} x={34 + (i % 2) * 74 + (i % 3) * 7}
+            y={894 + i * 7} width={44 - i * 4} height="5" rx="2.5"
+            fill="#ffc93c" opacity={0.42 - i * 0.055} />
+        ))}
+        {[0, 1, 2].map((i) => (
+          <rect key={`hw${i}`} x={52 + i * 16} y={900 + i * 11}
+            width="30" height="4" rx="2" fill="#a96246" opacity={0.3 - i * 0.07} />
+        ))}
+      </g>
 
       <FisherRig waiting={waiting} castStage={castStage}
         reduced={reduced} pet={pet} />
@@ -443,25 +398,24 @@ const PixelScene = memo(function PixelScene({ waiting, castStage, weather, quali
             fill="#1d8a5f" opacity="0.85" />
         ))}
       </g>
-      {/* ikan: koi dekat senar + penghuni zona 1 */}
-      <PixelFish x={500} y={1030} s={21} color="#f4f6ff" accent="#f97316"
+      {/* ikan penghuni: menempel tepi/dasar, jalur bidik
+          tengah bawah air (y~1100) bersih tidak bertumpuk */}
+      <PixelFish x={700} y={1024} s={15} color="#f4f6ff" accent="#f97316"
         cls={reduced ? "" : "anim-ph-fish"} />
-      <PixelFish x={320} y={1110} s={16} color="#4cc9f0" accent="#1d5fc4" flip
+      <PixelFish x={238} y={1252} s={14} color="#4cc9f0" accent="#1d5fc4" flip
         cls={reduced ? "" : "anim-ph-fish-rev"} delay="-2s" />
-      <PixelFish x={450} y={1240} s={17} color="#ffc93c" accent="#f28c04"
+      <PixelFish x={520} y={1290} s={15} color="#ffc93c" accent="#f28c04"
         cls={reduced ? "" : "anim-ph-fish"} delay="-4s" />
-      <PixelFish x={600} y={1350} s={15} color="#fb923c" accent="#ffffff" flip
+      <PixelFish x={706} y={1380} s={14} color="#fb923c" accent="#ffffff" flip
         cls={reduced ? "" : "anim-ph-fish-rev"} delay="-1s" />
-      <PixelFish x={690} y={1130} s={14} color="#9b5de5" accent="#5a2ea6"
+      <PixelFish x={772} y={1150} s={13} color="#9b5de5" accent="#5a2ea6"
         cls={reduced ? "" : "anim-ph-fish"} delay="-6s" />
-      <PixelFish x={760} y={1010} s={15} color="#2f6fd0" accent="#1b4a8a" flip shadow={false} />
-      <PixelFish x={240} y={1370} s={15} color="#ff8fab" accent="#e85fd0"
+      <PixelFish x={806} y={1006} s={13} color="#2f6fd0" accent="#1b4a8a" flip shadow={false} />
+      <PixelFish x={236} y={1400} s={13} color="#ff8fab" accent="#e85fd0"
         cls={reduced ? "" : "anim-ph-fish"} delay="-3s" />
-      <PixelFish x={420} y={1080} s={12} color="#7ee787" accent="#1d8a5f" flip
-        cls={reduced ? "" : "anim-ph-fish-rev"} delay="-5s" />
-      <PixelFish x={660} y={1460} s={14} color="#4cc9f0" accent="#ffffff"
+      <PixelFish x={640} y={1500} s={13} color="#4cc9f0" accent="#ffffff"
         cls={reduced ? "" : "anim-ph-fish"} delay="-2.5s" />
-      <PixelFish x={380} y={1500} s={13} color="#f97316" accent="#ffffff" flip
+      <PixelFish x={372} y={1530} s={12} color="#f97316" accent="#ffffff" flip
         cls={reduced ? "" : "anim-ph-fish-rev"} delay="-4.5s" />
       {!reduced && [0, 1, 2, 3, 4, 5].slice(0, quality === "rendah" ? 2 : 6).map((i) => (
         <circle key={i} cx={300 + i * 90} cy={1280 + (i % 3) * 90} r={5 + (i % 3) * 2}
@@ -484,88 +438,64 @@ const PixelScene = memo(function PixelScene({ waiting, castStage, weather, quali
 });
 
 
-/* Wajah avatar HUD: sama dengan pemancing di adegan (topi
-   biru-putih berlogo ikan, rambut hitam berlapis, dua mata,
-   pipi) supaya satu karakter yang sama. */
+/* ---------- HUD atas: profil nama+map, koin, permata, gerigi ----------
+   Pill profil kiri atas menampilkan nama dan map/zona
+   sekarang (bukan lagi avatar + koleksi x/100; jumlah
+   koleksi tetap tampil di menu Koleksi). Ketuk pill membuka
+   popup Peta. */
+
+/* Avatar HUD: orang yang sama persis dengan character
+   sampan dan minigame, mengikuti konsep logo — rambut
+   cokelat berponi, topi biru polos berlogo ikan putih,
+   hoodie biru, mata biru. */
 function FisherFace() {
-  /* Wajah voxel chibi yang sama dengan pemancing di adegan:
-     kepala kubus (atas terang, samping gelap), rambut hitam
-     berlapis, topi biru-putih berblok logo ikan, dua mata
-     besar berkilau, pipi kemerahan, jaket teal + kaos. */
   return (
     <svg viewBox="0 0 64 64" className="h-full w-full" aria-hidden="true">
-      <rect x="2" y="2" width="60" height="60" rx="9" fill="#8fc4ff" />
-      <polygon points="16,52 48,52 52,64 12,64" fill="#17808a" stroke="#1b2250" strokeWidth="2.5" strokeLinejoin="round" />
-      <rect x="26" y="52" width="12" height="12" fill="#f4f6ff" />
-      <rect x="26" y="52" width="12" height="5" fill="#2f7ee8" />
-      <polygon points="15,20 20,15 54,15 49,20" fill="#ffe3c2" stroke="#1b2250" strokeWidth="2.5" strokeLinejoin="round" />
-      <polygon points="49,20 54,15 54,45 49,50" fill="#e8a878" stroke="#1b2250" strokeWidth="2.5" strokeLinejoin="round" />
-      <rect x="15" y="20" width="34" height="30" fill="#ffcf9e" stroke="#1b2250" strokeWidth="2.5" />
-      <rect x="15" y="20" width="7" height="30" fill="#3a2018" />
-      <polygon points="20,20 27,20 24,29 20,26" fill="#3a2018" />
-      <polygon points="27,20 34,20 32,30 28,27" fill="#3a2018" />
-      <polygon points="34,20 41,20 40,29 36,26" fill="#3a2018" />
-      <polygon points="41,20 49,20 48,28 43,25" fill="#3a2018" />
-      <rect x="17" y="12" width="30" height="9" fill="#2f7ee8" stroke="#1b2250" strokeWidth="2.5" />
-      <rect x="22" y="6" width="20" height="8" fill="#2f7ee8" stroke="#1b2250" strokeWidth="2.5" />
-      <rect x="22" y="6" width="10" height="15" fill="#f4f6ff" />
-      <rect x="44" y="18" width="15" height="5" fill="#1d5fc4" stroke="#1b2250" strokeWidth="2" />
-      <ellipse cx="27" cy="14" rx="4.6" ry="3.2" fill="#179cf1" stroke="#fff" strokeWidth="1.4" />
-      <circle cx="29" cy="13.4" r="0.9" fill="#fff" />
-      <path d="M22 33 q3.4 -2.2 6.8 0 M36 33 q3.4 -2.2 6.8 0" stroke="#3a2018" strokeWidth="2" fill="none" strokeLinecap="round" />
-      <rect x="24" y="35" width="5" height="7" rx="2.4" fill="#10163d" />
-      <rect x="38" y="35" width="5" height="7" rx="2.4" fill="#10163d" />
-      <circle cx="26" cy="37" r="1.3" fill="#fff" />
-      <circle cx="40" cy="37" r="1.3" fill="#fff" />
-      <ellipse cx="21" cy="44" rx="3.6" ry="2.2" fill="#ff9d8a" />
-      <ellipse cx="45" cy="44" rx="3.6" ry="2.2" fill="#ff9d8a" />
-      <path d="M29 45 q3.6 3 7.2 0" stroke="#b5632e" strokeWidth="2.2" fill="none" strokeLinecap="round" />
+      <rect x="2" y="2" width="60" height="60" rx="12" fill="#8fc4ff" />
+      <path d="M13 64 Q15 50 32 50 Q49 50 51 64 Z" fill="#1d6fe0" stroke="#1b2250" strokeWidth="2.5" strokeLinejoin="round" />
+      <rect x="30" y="52" width="4" height="12" fill="#eaf4ff" />
+      <rect x="14" y="18" width="36" height="34" rx="15" fill="#ffcf9e" stroke="#1b2250" strokeWidth="2.5" />
+      <rect x="13" y="26" width="6" height="18" rx="3" fill="#6b4028" />
+      <rect x="45" y="26" width="6" height="18" rx="3" fill="#6b4028" />
+      <path d="M14 32 Q15 16 32 15 Q49 16 50 32 L43 24 L38 33 L32 24 L26 33 L21 24 Z" fill="#6b4028" stroke="#1b2250" strokeWidth="2" strokeLinejoin="round" />
+      <path d="M17 20 Q19 6 32 6 Q45 6 47 20 Z" fill="#1673e6" stroke="#1b2250" strokeWidth="2.5" strokeLinejoin="round" />
+      <ellipse cx="50" cy="21" rx="9" ry="3.2" fill="#0f5cc4" stroke="#1b2250" strokeWidth="2" />
+      <ellipse cx="36" cy="14" rx="6" ry="3.8" fill="#ffffff" />
+      <polygon points="31,14 27,11 27,17" fill="#ffffff" />
+      <circle cx="38.5" cy="13" r="1.1" fill="#1673e6" />
+      <ellipse cx="25" cy="38" rx="3" ry="4.4" fill="#1450b4" />
+      <ellipse cx="39" cy="38" rx="3" ry="4.4" fill="#1450b4" />
+      <circle cx="26" cy="36.4" r="1.2" fill="#fff" />
+      <circle cx="40" cy="36.4" r="1.2" fill="#fff" />
+      <ellipse cx="20" cy="45" rx="3.6" ry="2.2" fill="#ff9d8a" />
+      <ellipse cx="44" cy="45" rx="3.6" ry="2.2" fill="#ff9d8a" />
+      <path d="M28 46 q4 3.4 8 0" stroke="#b5632e" strokeWidth="2.2" fill="none" strokeLinecap="round" />
     </svg>
   );
 }
 
-/* ---------- HUD atas: avatar+koleksi, koin, permata, gerigi ---------- */
-
-function CollectionBadge({ controller, compact = false }: {
+function ProfileBadge({ controller, zone, compact = false }: {
   controller: GameController;
+  zone: Zone;
   compact?: boolean;
 }) {
-  const count = useGameSelector((s) => collectionCount(s), 0);
-  const unlockKey = useGameSelector((s) => {
-    const u = tabUnlock(s, "koleksi");
-    return u.unlocked ? "1|" : `0|${u.reason}`;
-  }, "1|");
-  const locked = unlockKey.startsWith("0|");
-  const pct = Math.min(100, count);
+  const zoneNumber = ZONES.findIndex((z) => z.id === zone.id) + 1;
   return (
     <button type="button"
-      aria-label={locked
-        ? `Koleksi ikan ${count} dari 100. ${unlockKey.slice(2)}`
-        : `Koleksi ikan ${count} dari 100. Ketuk untuk membuka Koleksi.`}
-      onClick={() => locked
-        ? controller.showNotice(unlockKey.slice(2))
-        : controller.setTab("koleksi")}
-      className="ph-btn flex w-full min-w-0 items-center gap-1.5 text-left">
-      <span className={`ph-panel block shrink-0 overflow-hidden p-0.5 ${compact ? "h-10 w-10" : "h-11 w-11"}`}>
+      aria-label={`Profil Galatamax Abyss, map sekarang ${zone.name}, zona ${zoneNumber}. Ketuk untuk membuka Peta.`}
+      onClick={() => controller.setTab("peta")}
+      className="ph-panel-soft ph-btn flex max-w-[162px] shrink-0 items-center gap-1.5 px-1.5 py-1 text-left">
+      <span className="block h-6 w-6 shrink-0 overflow-hidden rounded-[8px]">
         <FisherFace />
       </span>
-      <span className="min-w-0 flex-1">
-        {!compact && (
-          <span className="ph-text-sm font-game block text-[10px] font-bold uppercase leading-tight tracking-wide text-[#3d4a7d]">
-            Koleksi
-          </span>
-        )}
-        <span className="ph-text font-game block whitespace-nowrap text-[17px] font-bold leading-tight">
-          {count}/100
+      <span className="min-w-0">
+        <span className={`font-game block truncate whitespace-nowrap font-bold leading-tight text-[#1b2250] ${compact ? "text-[11px]" : "text-[12px]"}`}>
+          Galatamax Abyss
         </span>
-        {!compact && (
-        <span className="mt-0.5 block h-3 overflow-hidden rounded-full border-2 border-[#12163d] bg-[#12163d]/80"
-          role="progressbar" aria-label={`Progres koleksi ${count} dari 100`}
-          aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
-          <span className="block h-full rounded-full bg-gradient-to-r from-[#179cf1] to-[#4cc9f0]"
-            style={{ width: `${pct}%` }} />
+        <span className={`flex items-center gap-0.5 truncate whitespace-nowrap font-semibold leading-tight text-[#1d5fc4] ${compact ? "text-[10px]" : "text-[11px]"}`}>
+          <MapPin size={11} className="shrink-0" aria-hidden="true" />
+          <span className="truncate">{zone.name}</span>
         </span>
-        )}
       </span>
     </button>
   );
@@ -586,12 +516,13 @@ function CoinPill({ controller }: { controller: GameController }) {
     : saveStatus === "gagal" || saveStatus === "konflik" ? "!"
     : lastSavedAt ? "✓" : "•";
   return (
-    <div className="ph-panel-soft relative flex min-w-0 items-center gap-1 px-1.5 py-1.5"
+    <div className="ph-panel-soft relative flex h-full min-w-0 items-center gap-1 px-2 py-1"
       role="status"
       aria-label={`Koin ${fmt(coins, notation)}, penghasilan otomatis ${fmt(cps, notation)} per detik, ${saveText}`}>
-      <IconCoin className="h-7 w-7 shrink-0" />
-      <span className="ph-text-sm font-game min-w-0 truncate text-[16px] font-bold leading-tight">
+      <IconCoin className="h-[22px] w-[22px] shrink-0" />
+      <span className="font-game min-w-0 truncate text-[14px] font-bold leading-tight text-[#1b2250]">
         {fmt(coins, notation)}
+        <span className="pl-1 text-[10px] font-semibold text-[#46538a]">+{fmt(cps, notation)}/dtk</span>
       </span>
       <span aria-hidden="true"
         className={`absolute -right-1 -top-1 grid h-4 w-4 place-items-center rounded-full border border-[#12163d] text-[10px] font-bold ${
@@ -607,15 +538,15 @@ function GemPill() {
   const pearls = useGameSelector((s) => s.pearls, 0);
   const showPearls = useGameSelector((s) => s.pearlsTotal > 0, false);
   return (
-    <div className="ph-panel-soft flex min-w-0 items-center gap-1 px-1.5 py-1"
+    <div className="ph-panel-soft flex h-full shrink-0 items-center gap-0.5 px-1.5 py-1"
       aria-label={`Permata ${fmtFull(gems)}${showPearls ? `, mutiara ${fmtFull(pearls)}` : ""}`}>
-      <IconGem className="h-7 w-7 shrink-0" />
+      <IconGem className="h-5 w-5 shrink-0" />
       <span className="min-w-0 leading-tight">
-        <span className="ph-text-sm font-game block truncate text-[15px] font-bold">
+        <span className="font-game block truncate text-[14px] font-bold text-[#1b2250]">
           {fmtFull(gems)}
         </span>
         {showPearls && (
-          <span className="block truncate text-[10px] font-semibold text-[#ffd6f2]">
+          <span className="block truncate text-[10px] font-semibold text-[#a21caf]">
             mutiara {fmtFull(pearls)}
           </span>
         )}
@@ -648,32 +579,23 @@ function QuestCard({ controller }: { controller: GameController }) {
     <button type="button" data-tutorial="hud-misi"
       onClick={() => controller.setTab("misi")}
       aria-label={mission
-        ? `Misi harian: ${mission.name}, progres ${mission.current} dari ${mission.target}. Ketuk untuk membuka Misi.`
+        ? `Misi harian: ${mission.name}, progres ${mission.current} dari ${mission.target}, hadiah ${fmt(mission.reward, notation)} koin. Ketuk untuk membuka Misi.`
         : `Misi harian terkunci, terbuka di zona ${G7.missions.unlockZone} ${ZONES[G7.missions.unlockZone - 1]?.name ?? ""}. Ketuk untuk membuka Misi.`}
-      className="ph-panel ph-btn relative w-[42%] max-w-[184px] p-1.5 text-left">
-      <span className="flex items-start gap-1.5">
-        <IconQuest className="h-7 w-7 shrink-0" />
-        <span className="min-w-0 flex-1">
-          <span className="ph-text-sm font-game block whitespace-nowrap text-[13px] font-bold leading-tight text-[#ffd23c]">
-            Misi Harian
-          </span>
-          <span className="block text-[12px] font-semibold leading-tight">
-            {mission ? mission.name
-              : `Zona ${G7.missions.unlockZone} • ${ZONES[G7.missions.unlockZone - 1]?.name ?? ""}`}
-          </span>
+      className="ph-panel ph-btn relative flex min-w-0 flex-1 items-center gap-1.5 p-1 text-left">
+      <IconQuest className="h-6 w-6 shrink-0" />
+      <span className="min-w-0 flex-1">
+        <span className="font-game block truncate text-[13px] font-bold leading-tight text-[#9a6200]">
+          Misi Harian
         </span>
-        <ChevronRight size={16} className="mt-1 shrink-0 text-[#bfe9ff]" />
+        <span className="block truncate text-[11px] font-semibold leading-tight text-[#1b2250]">
+          {mission
+            ? `${mission.name} • ${mission.claimed ? "Selesai ✓" : `${fmt(mission.current, notation)}/${fmt(mission.target, notation)}`}`
+            : `Zona ${G7.missions.unlockZone} • ${ZONES[G7.missions.unlockZone - 1]?.name ?? ""}`}
+        </span>
       </span>
-      {mission && (
-        <span className="mt-1 flex items-center gap-2 pl-1 text-[12px] font-bold">
-          <span>{mission.claimed ? "Selesai ✓" : `${fmt(mission.current, notation)} / ${fmt(mission.target, notation)}`}</span>
-          <span className="flex items-center gap-0.5 text-[#ffd23c]">
-            <IconCoin className="h-4 w-4" /> {fmt(mission.reward, notation)}
-          </span>
-        </span>
-      )}
+      <ChevronRight size={15} className="shrink-0 text-[#46538a]" />
       {claimable > 0 && (
-        <span className="ph-badge font-game absolute -right-1.5 -top-1.5 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-bold">
+        <span className="ph-badge font-game absolute -right-1.5 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
           {claimable}
         </span>
       )}
@@ -692,13 +614,13 @@ function CompactQuestButton({ controller }: { controller: GameController }) {
     <button type="button" data-tutorial="hud-misi"
       aria-pressed={onMisi}
       aria-label={onMisi
-        ? "Tutup panel Misi"
+        ? "Tutup popup Misi"
         : claimable > 0
-          ? `Buka panel Misi, ${claimable} hadiah siap diklaim`
-          : "Buka panel Misi"}
+          ? `Buka popup Misi, ${claimable} hadiah siap diklaim`
+          : "Buka popup Misi"}
       onClick={() => onMisi ? controller.goBack() : controller.setTab("misi")}
-      className="ph-btn relative grid h-11 w-11 shrink-0 place-items-center">
-      <IconQuest className="h-10 w-10 drop-shadow-[0_3px_0_rgba(9,11,38,0.55)]" />
+      className="ph-panel-soft ph-btn relative grid h-10 w-10 shrink-0 place-items-center rounded-full">
+      <IconQuest className="h-7 w-7" />
       {claimable > 0 && (
         <span className="ph-badge font-game absolute -right-1 -top-1 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-bold">
           {claimable}
@@ -720,13 +642,13 @@ function TopIcon({ label, Icon, badge, dim, onClick, ariaLabel }: {
 }) {
   return (
     <button type="button" onClick={onClick} aria-label={ariaLabel}
-      className={`ph-btn relative flex w-[13.5vw] min-w-11 max-w-[60px] flex-col items-center ${dim ? "opacity-55 saturate-50" : ""}`}>
-      <Icon className="h-11 w-11 drop-shadow-[0_3px_0_rgba(9,11,38,0.55)]" />
-      <span className="ph-text-sm font-game -mt-0.5 text-[11px] font-bold leading-tight">
+      className={`ph-panel-soft ph-btn relative flex w-11 shrink-0 flex-col items-center px-0.5 py-1 ${dim ? "opacity-70 saturate-50" : ""}`}>
+      <Icon className="h-6 w-6" />
+      <span className="font-game text-[10px] font-bold leading-tight text-[#1b2250]">
         {label}
       </span>
       {!!badge && badge > 0 && (
-        <span className="ph-badge font-game absolute -right-0.5 -top-1 grid h-6 min-w-6 place-items-center rounded-full px-1 text-[13px] font-bold">
+        <span className="ph-badge font-game absolute -right-1 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
           {badge}
         </span>
       )}
@@ -754,12 +676,12 @@ function TopIcons({ controller, onOpenPanel }: {
   }), { offer: false, active: false });
   const hasEvent = eventState.offer || eventState.active;
   return (
-    <div className="flex items-start justify-end gap-0.5" role="group"
+    <div className="flex shrink-0 items-start justify-end gap-1" role="group"
       aria-label="Bos, Hadiah, Musim, dan Event">
       <TopIcon label="Bos" Icon={IconTopTournament} badge={bossReady ? 1 : 0}
         ariaLabel={bossReady
-          ? `Bos zona ${bossName} bisa ditantang. Ketuk untuk membuka panel Bos.`
-          : `Buka panel Bos zona ${bossName}`}
+          ? `Bos zona ${bossName} bisa ditantang. Ketuk untuk membuka popup Bos.`
+          : `Buka popup Bos zona ${bossName}`}
         onClick={() => onOpenPanel("bos")} />
       <TopIcon label="Hadiah" Icon={IconTopRewards} badge={rewards}
         ariaLabel={rewards > 0
@@ -777,31 +699,16 @@ function TopIcons({ controller, onOpenPanel }: {
       <TopIcon label="Event" Icon={IconTopEvent} dim={!hasEvent}
         badge={eventState.offer ? 1 : 0}
         ariaLabel={eventState.offer
-          ? "Event menunggu keputusanmu. Ketuk untuk membuka panel Event."
+          ? "Event menunggu keputusanmu. Ketuk untuk membuka popup Event."
           : hasEvent
-            ? "Event sedang berjalan. Ketuk untuk membuka panel Event."
-            : "Belum ada event. Ketuk untuk membuka panel Event."}
+            ? "Event sedang berjalan. Ketuk untuk membuka popup Event."
+            : "Belum ada event. Ketuk untuk membuka popup Event."}
         onClick={() => onOpenPanel("event")} />
     </div>
   );
 }
 
 /* ---------- kartu +koin dan zona berikutnya ---------- */
-
-function CoinGainCard({ controller }: { controller: GameController }) {
-  const notation = useGameSelector((s) => s.notation, "suffix");
-  const cps = useGameSelector((s) => cpsOf(s), 0);
-  const last = controller.lastCatch;
-  return (
-    <div className="ph-panel-soft pointer-events-none absolute right-[2%] top-[45.5%] z-20 flex items-center gap-1 px-2 py-1 opacity-90"
-      aria-hidden="true">
-      <IconCoin className="h-5 w-5" />
-      <span className="ph-text-sm font-game text-[13px] font-bold leading-tight">
-        {last ? `+${fmt(last.value, notation)} koin` : `+${fmt(cps, notation)}/dtk`}
-      </span>
-    </div>
-  );
-}
 
 function MapIconButton({ controller, compact = false }: { controller: GameController; compact?: boolean }) {
   const notation = useGameSelector((s) => s.notation, "suffix");
@@ -816,13 +723,13 @@ function MapIconButton({ controller, compact = false }: { controller: GameContro
       aria-label={next
         ? `Zona berikutnya ${next.name}, terkunci, harga ${fmt(next.cost, notation)} koin. Ketuk untuk membuka Peta.`
         : "Semua zona terbuka. Ekspedisi Akhir Langit tersedia di Peta. Ketuk untuk membuka Peta."}
-      className={`ph-panel ph-btn absolute right-[2%] z-20 w-[76px] p-1 text-center ${compact ? "bottom-[56px]" : "bottom-[80px]"}`}>
-      <span className="font-game block text-[11px] font-bold leading-tight text-[#1b2250]">
+      className={`ph-panel ph-btn absolute right-[2%] z-20 w-[60px] p-1 text-center ${compact ? "bottom-[52px]" : "bottom-[60px]"}`}>
+      <span className="font-game block text-[10px] font-bold leading-tight text-[#1b2250]">
         Peta{next ? "" : " • Tamat"}
       </span>
       {next ? (
         <>
-          <span className="relative mt-0.5 block h-9 overflow-hidden rounded-lg border-2 border-[#4a74b8]"
+          <span className="relative mt-0.5 block h-6 overflow-hidden rounded-lg border-2 border-[#4a74b8]"
             style={{ background: `linear-gradient(180deg, ${next.sky[0]} 0%, ${next.sky[1]} 52%, ${next.water[0]} 53%, ${next.water[1]} 100%)` }}>
             {hasZoneMini(next.id) ? (
               <ZoneMiniScene zoneId={next.id}
@@ -836,19 +743,19 @@ function MapIconButton({ controller, compact = false }: { controller: GameContro
               </svg>
             )}
             <span className="absolute inset-0 grid place-items-center">
-              <Lock size={20} className="text-white drop-shadow-[0_2px_0_rgba(18,22,61,0.9)]" />
+              <Lock size={15} className="text-white drop-shadow-[0_2px_0_rgba(18,22,61,0.9)]" />
             </span>
           </span>
-          <span className="font-game block truncate pt-0.5 text-[11px] font-bold leading-tight text-[#1b2250]">
+          <span className="font-game block pt-0.5 text-[10px] font-bold leading-[1.05] text-[#1b2250]">
             {next.name}
           </span>
-          <span className={`flex items-center justify-center gap-0.5 text-[11px] font-bold ${next.afford ? "text-[#1d7a16]" : "text-[#9a6200]"}`}>
-            <IconCoin className="h-4 w-4" /> {fmt(next.cost, notation)}
+          <span className={`flex items-center justify-center gap-0.5 text-[10px] font-bold ${next.afford ? "text-[#1d7a16]" : "text-[#9a6200]"}`}>
+            <IconCoin className="h-3.5 w-3.5" /> {fmt(next.cost, notation)}
           </span>
         </>
       ) : (
         <>
-          <span className="relative mt-1 block h-12 overflow-hidden rounded-lg border-2 border-[#12163d] [@media(max-height:700px)]:h-8">
+          <span className="relative mt-1 block h-8 overflow-hidden rounded-lg border-2 border-[#12163d]">
             <ZoneMiniScene zoneId="inti-samudra-semesta"
               className="absolute inset-0 h-full w-full" />
           </span>
@@ -903,9 +810,9 @@ function PixelAim({ controller, compact = false }: { controller: GameController;
   return (
     <div className="pointer-events-none absolute inset-0 z-[12]" aria-hidden="true">
       <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${targetX}%`, top: compact ? "86%" : "66%" }}>
-        <span className="absolute left-1/2 top-1/2 h-12 w-20 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/80" />
-        <div className="opacity-70" style={{ transform: "scaleX(-1)" }}>
-          <FishShape color="#10222e" size={compact ? 38 : 58} />
+        <span className="absolute left-1/2 top-1/2 h-9 w-14 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/70" />
+        <div className="opacity-60" style={{ transform: "scaleX(-1)" }}>
+          <FishShape color="#10222e" size={compact ? 32 : 44} />
         </div>
         <span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[#ffe082]" />
       </div>
@@ -928,16 +835,16 @@ function SidePanelIcons({ onOpenPanel }: {
   onOpenPanel: (id: ScenePanelId) => void;
 }) {
   return (
-    <div className="absolute left-[2%] top-[57%] z-20 flex flex-col gap-1.5"
-      role="group" aria-label="Panel cuaca dan pasar">
+    <div className="absolute left-[2%] top-[58%] z-20 flex flex-col gap-1"
+      role="group" aria-label="Popup cuaca dan pasar">
       <button type="button" onClick={() => onOpenPanel("cuaca")}
-        aria-label="Buka panel Cuaca" title="Cuaca"
-        className="ph-panel-soft ph-btn grid h-10 w-10 place-items-center opacity-90">
+        aria-label="Buka popup Cuaca" title="Cuaca"
+        className="ph-panel-soft ph-btn grid h-9 w-9 place-items-center opacity-95">
         <Cloud size={18} />
       </button>
       <button type="button" onClick={() => onOpenPanel("pasar")}
-        aria-label="Buka panel Pasar" title="Pasar"
-        className="ph-panel-soft ph-btn grid h-10 w-10 place-items-center opacity-90">
+        aria-label="Buka popup Pasar" title="Pasar"
+        className="ph-panel-soft ph-btn grid h-9 w-9 place-items-center opacity-95">
         <Store size={18} />
       </button>
     </div>
@@ -954,9 +861,9 @@ function BaitChip({ open, onToggle }: {
   return (
     <button type="button" onClick={onToggle} aria-expanded={open}
       aria-label={`Umpan aktif ${baitById(baitId).name}, rentetan sempurna ${streak} dari ${GF.bite.streakCap}. Ketuk untuk mengganti umpan atau latihan.`}
-      className="ph-panel-soft ph-btn font-game flex h-11 shrink-0 items-center gap-1.5 px-2.5 text-[12px] font-bold opacity-95">
+      className="ph-panel-soft ph-btn font-game flex h-9 shrink-0 items-center gap-1 px-2 text-[11px] font-bold text-[#1b2250]">
       Umpan: {baitById(baitId).short}
-      <span className="text-[#ffd23c]">★{streak}/{GF.bite.streakCap}</span>
+      <span className="text-[#9a6200]">★{streak}/{GF.bite.streakCap}</span>
     </button>
   );
 }
@@ -994,35 +901,25 @@ function MechanicChip({ controller, zone }: {
       onClick={() => controller.showNotice(
         `${mechanic.name}: ${mechanic.desc}`)}
       aria-label={`Mekanik zona ${mechanic.name}, ${status}. Ketuk untuk rincian.`}
-      className="ph-panel-soft ph-btn font-game flex h-10 min-w-0 items-center px-2.5 text-[12px] font-bold opacity-95">
-      <span className="truncate text-[#7ef0c1]">{status}</span>
+      className="ph-panel-soft ph-btn font-game flex h-9 min-w-0 items-center px-2 text-[11px] font-bold">
+      <span className="truncate text-[#1d7a16]">{status}</span>
     </button>
   );
 }
 
-function BaitSheet({ controller, onClose, compact = false }: {
+function BaitSheet({ controller, onClose }: {
   controller: GameController;
   onClose: () => void;
-  compact?: boolean;
 }) {
   const baitId = useGameSelector((s) => s.baitId, "dasar");
   const streak = useGameSelector((s) => s.perfectStreak, 0);
   const best = useGameSelector((s) => s.skillStats.bestStreak, 0);
   return (
-    <section role="dialog" aria-label="Pilihan umpan dan latihan"
-      className={compact
-        ? "anim-pop-in ph-sheet fixed inset-x-2 bottom-2 z-50 mx-auto max-h-[72dvh] w-auto max-w-[544px] overflow-y-auto p-3"
-        : "anim-pop-in ph-sheet absolute inset-x-2 bottom-[84px] z-30 max-h-[calc(100%-220px)] overflow-y-auto p-3"}>
-      <div className="flex items-center justify-between gap-2 pb-1">
-        <h3 className="ph-text-sm font-game text-base font-bold">
-          Umpan • Rentetan sempurna {streak}/{GF.bite.streakCap}
-          <span className="text-[#bfe9ff]"> (terbaik {best})</span>
-        </h3>
-        <button type="button" onClick={onClose} aria-label="Tutup pilihan umpan"
-          className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-black/25 ring-1 ring-white/30">
-          ×
-        </button>
-      </div>
+    <PopupCard title="Pilihan Umpan dan Latihan" onClose={onClose} scroll>
+      <p className="font-game pb-2 text-center text-sm font-bold">
+        Rentetan sempurna {streak}/{GF.bite.streakCap}
+        <span className="text-[#46538a]"> (terbaik {best})</span>
+      </p>
       <div className="flex flex-col gap-1.5" role="group" aria-label="Pilihan umpan">
         {BAITS.map((bait) => (
           <button key={bait.id} type="button" aria-pressed={baitId === bait.id}
@@ -1039,7 +936,7 @@ function BaitSheet({ controller, onClose, compact = false }: {
           </button>
         ))}
       </div>
-      <p className="pt-2 text-[12px] leading-snug text-[#bfe9ff]">
+      <p className="pt-2 text-[12px] leading-snug text-[#46538a]">
         Tahan tombol Lempar! lalu lepas saat penanda merah pas di bayangan
         ikan untuk bonus bidik. Auto-cast memakai umpan ini tanpa bonus
         bidik/sambaran sempurna dan memutus rentetan.
@@ -1049,7 +946,7 @@ function BaitSheet({ controller, onClose, compact = false }: {
         className="ph-btn font-game mt-2 min-h-11 rounded-full border-2 border-[#12163d] bg-[#179cf1] px-4 py-2 text-[14px] font-bold text-white shadow-[0_3px_0_#12163d]">
         Latihan Tarik Ikan
       </button>
-    </section>
+    </PopupCard>
   );
 }
 
@@ -1079,13 +976,13 @@ function RodCard({ controller }: { controller: GameController }) {
   return (
     <button type="button" onClick={() => controller.setTab("item")}
       aria-label={`Joran terpasang ${rod.name}, efek ${rod.effect}. Ketuk untuk membuka menu Item peralatan.`}
-      className="ph-panel ph-btn flex w-[28%] min-w-[94px] items-center gap-1 p-1.5 text-left">
-      <IconRod className="h-9 w-9 shrink-0" />
+      className="ph-panel ph-btn flex w-[30%] min-w-[100px] items-center gap-1 p-1.5 text-left">
+      <IconRod className="h-6 w-6 shrink-0" />
       <span className="min-w-0">
-        <span className="ph-text-sm font-game block text-[11px] font-bold leading-tight">
+        <span className="font-game block truncate whitespace-nowrap text-[11px] font-bold leading-tight text-[#1b2250]">
           {rod.name.replace(/^Joran /, "")}
         </span>
-        <span className="block whitespace-nowrap text-[10px] font-semibold leading-tight tracking-tight text-[#7ef0c1]">
+        <span className="block whitespace-nowrap text-[10px] font-semibold leading-tight tracking-tight text-[#1d7a16]">
           {rod.effect}
         </span>
       </span>
@@ -1101,7 +998,7 @@ function AutoCard({ controller, compact = false }: {
   const on = useGameSelector((s) => s.automation.autoCast, false);
   const box = compact
     ? "ph-panel ph-btn flex h-11 shrink-0 flex-col items-center justify-center gap-0 px-2"
-    : "ph-panel ph-btn flex w-[20%] min-w-[68px] flex-col items-center justify-center gap-1 p-1.5";
+    : "ph-panel ph-btn flex w-[18%] min-w-[60px] flex-col items-center justify-center gap-0.5 p-1";
   if (!unlocked) {
     return (
       <button type="button"
@@ -1109,8 +1006,8 @@ function AutoCard({ controller, compact = false }: {
         onClick={() => controller.showNotice(
           "Auto-cast terkunci: buka skill Lempar Otomatis di pohon Musim (layar Misi).")}
         className={`${box} opacity-75 saturate-50`}>
-        <span className="ph-text-sm font-game text-[12px] font-bold leading-tight">Auto</span>
-        <Lock size={compact ? 14 : 18} />
+        <span className="font-game text-[12px] font-bold leading-tight text-[#1b2250]">Auto</span>
+        <Lock size={compact ? 13 : 15} />
       </button>
     );
   }
@@ -1119,12 +1016,12 @@ function AutoCard({ controller, compact = false }: {
       aria-label={on ? "Matikan auto-cast" : "Nyalakan auto-cast"}
       onClick={() => controller.setAutomation({ autoCast: !on })}
       className={box}>
-      <span className="ph-text-sm font-game text-[12px] font-bold leading-tight">
+      <span className="font-game text-[12px] font-bold leading-tight text-[#1b2250]">
         Auto{compact ? "" : on ? " NYALA" : " MATI"}
       </span>
-      <span className={`relative block h-6 w-11 rounded-full border-2 border-[#12163d] transition-colors ${on ? "bg-[#08b322]" : "bg-[#12163d]/70"}`}
+      <span className={`relative block h-5 w-10 rounded-full border-2 border-[#12163d] transition-colors ${on ? "bg-[#08b322]" : "bg-[#12163d]/70"}`}
         aria-hidden="true">
-        <span className={`absolute top-1/2 h-5 w-5 -translate-y-1/2 rounded-full bg-white shadow transition-all ${on ? "left-[22px]" : "left-[1px]"}`} />
+        <span className={`absolute top-1/2 h-4 w-4 -translate-y-1/2 rounded-full bg-white shadow transition-all ${on ? "left-[20px]" : "left-[1px]"}`} />
       </span>
     </button>
   );
@@ -1160,9 +1057,9 @@ function CastButton({ controller, compact = false }: {
           ? "Lepas untuk melempar ke bayangan ikan"
           : "Lempar umpan. Ketuk untuk lempar biasa, tahan lalu lepas untuk membidik bayangan ikan"}
       data-tutorial="cast"
-      className={`ph-cast font-game flex min-w-0 flex-1 touch-none select-none items-center justify-center gap-1.5 px-2 ${compact ? "h-11 py-1" : "py-2"}`}>
-      <IconCastAnchor className={`${compact ? "h-7 w-7" : "h-9 w-9"} shrink-0`} />
-      <span className={`ph-text truncate font-bold leading-tight ${compact ? "text-[17px]" : controller.waiting ? "text-[15px]" : "text-[26px]"}`}>
+      className={`ph-cast font-game flex min-w-0 flex-1 touch-none select-none items-center justify-center gap-1.5 px-2 ${compact ? "h-11 py-1" : "py-1"}`}>
+      <IconCastAnchor className={`${compact ? "h-6 w-6" : "h-8 w-8"} shrink-0`} />
+      <span className={`ph-text truncate font-bold leading-tight ${compact ? "text-[16px]" : controller.waiting ? "text-[14px]" : "text-[22px]"}`}>
         {controller.waiting
           ? (controller.castStageLabel ?? "Menunggu ikan menyambar…")
           : controller.aiming
@@ -1307,24 +1204,18 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
         onClick={() => controller.cast()}
         className={compact
           ? "absolute inset-x-0 bottom-[54px] top-[34%] z-[5] cursor-pointer"
-          : "absolute inset-x-0 bottom-[150px] top-[42%] z-[5] cursor-pointer"} />
+          : "absolute inset-x-0 bottom-[128px] top-[42%] z-[5] cursor-pointer"} />
       <PixelAim controller={controller} compact={compact} />
 
       {/* HUD atas menempel, hormati safe area */}
       <div className="absolute inset-x-[2%] top-0 z-20"
         style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 6px)" }}>
-        <div className="flex items-center gap-1.5">
-          <div className={compact ? "w-[26%] shrink-0" : "w-[34%] shrink-0"}>
-            <CollectionBadge controller={controller} compact={compact} />
-          </div>
+        <div className="flex items-stretch gap-1">
+          <ProfileBadge controller={controller} zone={zone} compact={compact} />
           <div className="min-w-0 flex-1">
             <CoinPill controller={controller} />
           </div>
-          {!compact && (
-            <div className="w-[20%] shrink-0">
-              <GemPill />
-            </div>
-          )}
+          {!compact && <GemPill />}
           {compact && <CompactQuestButton controller={controller} />}
           <button type="button"
             aria-label={controller.tab === "pengaturan"
@@ -1334,30 +1225,29 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
             onClick={() => controller.tab === "pengaturan"
               ? controller.goBack()
               : controller.setTab("pengaturan")}
-            className="ph-btn grid h-11 w-11 shrink-0 place-items-center">
-            <IconSettings className="h-10 w-10 drop-shadow-[0_3px_0_rgba(9,11,38,0.55)]" />
+            className="ph-panel-soft ph-btn grid h-10 w-9 shrink-0 place-items-center rounded-full">
+            <IconSettings className="h-6 w-6" />
           </button>
         </div>
         {!compact && (
-          <div className="mt-1.5 flex items-start justify-between gap-2">
+          <div className="mt-1.5 flex items-stretch gap-1.5">
             <QuestCard controller={controller} />
             <TopIcons controller={controller} onOpenPanel={setPanel} />
           </div>
         )}
       </div>
 
-      {!compact && <CoinGainCard controller={controller} />}
       <MapIconButton controller={controller} compact={compact} />
       {!compact && <SidePanelIcons onOpenPanel={setPanel} />}
       {!compact && (
-        <div className="absolute bottom-[84px] left-[2%] z-20 flex max-w-[92%] items-center gap-1.5">
+        <div className="absolute bottom-[60px] left-[2%] z-20 flex max-w-[72%] items-center gap-1.5">
           <BaitChip controller={controller} open={baitOpen}
             onToggle={() => setBaitOpen(!baitOpen)} />
           <MechanicChip controller={controller} zone={zone} />
         </div>
       )}
       {baitOpen && (
-        <BaitSheet controller={controller} compact={compact}
+        <BaitSheet controller={controller}
           onClose={() => setBaitOpen(false)} />
       )}
 
@@ -1424,7 +1314,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
           tidak menimpa tombol Lempar/nav */}
       {!compact && (
         <SceneOverlays controller={controller} hideIcons
-          open={panel} onOpenChange={setPanel} variant="pixel" />
+          open={panel} onOpenChange={setPanel} />
       )}
 
       {/* kontrol bawah menempel. Penuh: joran, Lempar!, Auto.
@@ -1438,7 +1328,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
           <AutoCard controller={controller} compact />
         </div>
       ) : (
-        <div className="absolute inset-x-[2%] bottom-2 z-20 flex items-stretch gap-2">
+        <div className="absolute inset-x-[2%] bottom-2 z-20 flex h-[50px] items-stretch gap-1.5">
           <RodCard controller={controller} />
           <CastButton controller={controller} />
           <AutoCard controller={controller} />

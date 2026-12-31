@@ -1,0 +1,48 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { GAME_VERSION, fetchUpdate, type UpdateInfo } from "../data/version";
+
+/* Cek update sekali saat game dibuka + manual dari
+   Pengaturan. Otomatis: diam saja bila sudah terbaru,
+   offline, atau gagal. Manual: hasil selalu dilaporkan
+   lewat pesan status. Tidak pernah cek berulang tiap
+   render — penjaga ref sekali per sesi buka. */
+export function useUpdateCheck(enabled: boolean) {
+  const [update, setUpdate] = useState<UpdateInfo | null>(null);
+  const [checking, setChecking] = useState(false);
+  const [message, setMessage] = useState<string | null>(null);
+  const checkedRef = useRef(false);
+
+  const check = useCallback(async (manual: boolean) => {
+    setChecking(true);
+    if (manual) setMessage(null);
+    try {
+      const info = await fetchUpdate();
+      if (info) {
+        setUpdate(info);
+        if (manual) setMessage(`Versi ${info.version} tersedia.`);
+      } else if (manual) {
+        setMessage(`Sudah versi terbaru (${GAME_VERSION}).`);
+      }
+    } catch {
+      if (manual) {
+        setMessage("Gagal cek update. Periksa koneksi, lalu coba lagi.");
+      }
+    } finally {
+      setChecking(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!enabled || checkedRef.current) return;
+    checkedRef.current = true;
+    void check(false);
+  }, [enabled, check]);
+
+  return {
+    update,
+    dismissUpdate: () => setUpdate(null),
+    checking,
+    message,
+    checkManually: () => void check(true),
+  };
+}

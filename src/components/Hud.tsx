@@ -115,7 +115,7 @@ export function GoalBar({ controller, compact = false }: {
     ].join("|");
   }, "");
   if (!goalKey) return null;
-  const [kind = "", label = "", tab = "upgrade", pct = "0",
+  const [kind = "", label = "", tab = "kru", pct = "0",
     eta = "?", affordable = "0", coins = "0", cost = "0"] = goalKey.split("|");
   const progress = Math.min(100, Math.max(0, Number(pct) || 0));
   /* Petunjuk menyebut tempat yang benar-benar ada di layar
@@ -128,13 +128,13 @@ export function GoalBar({ controller, compact = false }: {
       label, cost: Number(cost), progress: progress / 100,
       etaSec: eta === "?" ? null : Number(eta),
       affordable: affordable === "1",
-      tab: tab as "mancing" | "peta" | "upgrade",
+      tab: tab as "mancing" | "peta" | "kru" | "talenta",
     },
     controller.tab,
   );
   return (
     <button type="button"
-      onClick={() => controller.setTab(tab as "mancing" | "peta" | "upgrade")}
+      onClick={() => controller.setTab(tab as "mancing" | "peta" | "kru" | "talenta")}
       aria-label={`Tujuan berikutnya: ${label}. ${etaLabel}. Ketuk untuk membuka tab terkait.`}
       className={`anyaman block w-full rounded-2xl px-3 text-left ${compact ? "min-h-11 py-1" : "mt-1.5 py-1.5"}`}>
       <span className="flex items-start gap-2 text-xs font-semibold leading-tight">
@@ -150,14 +150,14 @@ export function GoalBar({ controller, compact = false }: {
               </span>
             )}
           </span>
-          {(!compact || affordable === "1") && (
+          {!compact && (
             <span className={`block truncate pt-0.5 ${affordable === "1" ? "font-bold text-[#1d7a16]" : "text-[var(--tinta-redup)]"}`}>
               {etaLabel}
             </span>
           )}
         </span>
       </span>
-      <span className="mt-1 block h-1.5 overflow-hidden rounded-full border border-[#12163d] bg-[#12163d]/80"
+      <span className="mt-0.5 block h-1 overflow-hidden rounded-full border border-[#12163d] bg-[#12163d]/80"
         role="progressbar" aria-label={`Progress tujuan ${label}`}
         aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
         <span className="block h-full rounded-full bg-gradient-to-r from-[#179cf1] to-[#4cc9f0] transition-all"

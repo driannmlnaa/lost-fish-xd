@@ -1,7 +1,7 @@
 /* Peralatan pilihan (Giliran 7): 6 slot — joran, reel, senar,
    umpan, kail, perahu. Tiap slot punya starter gratis dan dua
    alternatif yang dibeli sekali dengan koin, dimiliki selamanya,
-   dan bisa diganti kapan pun di tab Upgrade. Peralatan TIDAK
+   dan bisa diganti kapan pun di menu Item. Peralatan TIDAK
    hilang saat Pindah Musim maupun Pelayaran (aturan dinyatakan
    di UI dan dites).
    Hubungan dengan upgrade lama: upgrade Joran/Umpan/Reel adalah

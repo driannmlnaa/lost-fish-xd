@@ -1,12 +1,14 @@
 import { Lock } from "lucide-react";
 import {
-  IconMenuCollection, IconMenuDock, IconMenuItem,
+  IconMenuCollection, IconMenuCrew, IconMenuDock, IconMenuItem,
   IconMenuUpgrade, type PixelIconProps,
 } from "./PixelIcons";
 import type { ComponentType } from "react";
 import { G8, aquariumSlotsFor } from "../data/balance";
 import { systemUnlocked } from "../engine/systemEconomy";
-import { anyAffordable, nextZone } from "../engine/economy";
+import {
+  anyGeneratorAffordable, anyUpgradeAffordable, nextZone,
+} from "../engine/economy";
 import { GEAR_OPTIONS, gearCost } from "../data/gear";
 import {
   tabUnlock, type MainTab, type ScreenId,
@@ -14,8 +16,8 @@ import {
 import type { BuyAmt } from "../engine/types";
 import { useGameSelector } from "../hooks/useGameStore";
 
-/* Navigasi utama: empat menu bawah tersendiri yang setara —
-   Item, Upgrade, Koleksi, Dermaga. Beranda/Home tidak ada di
+/* Navigasi utama: lima menu bawah tersendiri yang setara —
+   Item, Kru, Talenta, Koleksi, Dermaga. Beranda/Home tidak ada di
    menu karena tampilan default tanpa panel memang home;
    ketuk menu aktif lagi atau X panel kembali ke home penuh.
    Misi dan Pengaturan dari ikon HUD, Peta dari ikon di atas
@@ -26,12 +28,14 @@ import { useGameSelector } from "../hooks/useGameStore";
 
 export type Tab = ScreenId;
 
-/* Item dan Upgrade menu terpisah, bukan tab dalam satu
-   panel: Item = pilihan peralatan, Upgrade = pembantu +
-   upgrade level (ikon satu panah ke atas). */
+/* Semua menu terpisah, bukan tab dalam satu panel:
+   Item = pilihan peralatan, Kru = pembantu otomatis
+   (ikon armada layar), Talenta = upgrade level
+   (ikon satu panah ke atas). */
 const TABS: { id: MainTab; label: string; Icon: ComponentType<PixelIconProps> }[] = [
   { id: "item", label: "Item", Icon: IconMenuItem },
-  { id: "upgrade", label: "Upgrade", Icon: IconMenuUpgrade },
+  { id: "kru", label: "Kru", Icon: IconMenuCrew },
+  { id: "talenta", label: "Talenta", Icon: IconMenuUpgrade },
   { id: "koleksi", label: "Koleksi", Icon: IconMenuCollection },
   { id: "dermaga", label: "Dermaga", Icon: IconMenuDock },
 ];
@@ -46,7 +50,8 @@ function TabBadge({ tab, buyAmt }: { tab: MainTab; buyAmt: BuyAmt }) {
       const next = nextZone(s);
       return next && s.coins >= next.cost ? 1 : 0;
     }
-    if (tab === "upgrade") return anyAffordable(s, buyAmt) ? 1 : 0;
+    if (tab === "kru") return anyGeneratorAffordable(s, buyAmt) ? 1 : 0;
+    if (tab === "talenta") return anyUpgradeAffordable(s) ? 1 : 0;
     if (tab === "item") {
       return GEAR_OPTIONS.some((o) =>
         !s.gear.owned.includes(o.id) &&
@@ -102,12 +107,12 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
           ? `Tutup panel ${label}, kembali ke home penuh`
           : `Buka panel ${label}, pemancing tetap terlihat di atas`}
       data-tutorial={`tab-${id}`}
-      className={`ph-btn relative flex h-[56px] flex-col items-center justify-center gap-0 rounded-2xl px-1 text-[11px] font-bold ${
+      className={`ph-btn relative flex h-[48px] flex-col items-center justify-center gap-0 rounded-2xl px-1 text-[11px] font-bold ${
         active ? "ph-nav-active"
         : locked ? "ph-tab-blue opacity-70 saturate-50"
         : "ph-tab-blue"}`}>
       <span className="relative">
-        <Icon className="h-7 w-7" />
+        <Icon className="h-6 w-6" />
         {locked && (
           <Lock size={13} aria-hidden="true"
             className="absolute -bottom-1 -right-2 rounded-full bg-[#12163d] p-0.5 text-[#ffd23c]" />
@@ -120,7 +125,7 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
 }
 
 /* Menu setara semua: lebar, tinggi, ikon, label, dan garis
-   dasar sama persis untuk keempatnya, tidak ada yang menonjol.
+   dasar sama persis untuk kelimanya, tidak ada yang menonjol.
    Menu aktif/dipencet hanya latarnya kuning (ph-nav-active)
    dengan teks gelap — tidak lebih tinggi, tidak terangkat,
    ikon tidak keluar kotak. Saat panel terbuka menu ini di
@@ -134,9 +139,9 @@ export function TabBar({ tab, buyAmt, onSelect, onLocked, atBottom = true }: {
   atBottom?: boolean;
 }) {
   return (
-    <nav className={`${atBottom ? "pb-safe" : "pb-2"} shrink-0 bg-gradient-to-b from-[#fffdf4] to-[#ffefcf] border-t-2 border-[#7ea6e8] px-2 pt-2`}
+    <nav className={`${atBottom ? "pb-safe" : "pb-1.5"} shrink-0 bg-gradient-to-b from-[#fffdf4] to-[#ffefcf] border-t-2 border-[#7ea6e8] px-2 pt-1.5`}
       aria-label="Menu game">
-      <div className="relative grid grid-cols-4 items-stretch gap-1.5">
+      <div className="relative grid grid-cols-5 items-stretch gap-1.5">
         {TABS.map(({ id, label, Icon }) => (
           <TabButton key={id} id={id} label={label} Icon={Icon}
             active={tab === id} buyAmt={buyAmt}

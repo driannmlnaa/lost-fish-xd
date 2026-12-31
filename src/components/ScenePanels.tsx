@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Cloud, Lock, Sparkles, Store, Swords, X, type LucideIcon,
+  Cloud, Lock, Sparkles, Store, Swords, type LucideIcon,
 } from "lucide-react";
 import { petById } from "../data/systems";
 import { dailyKeyAt, eventById } from "../data/world";
@@ -8,6 +8,7 @@ import { bossStatus } from "../engine/economy";
 import { scenePanelUnlock, type ScenePanelId } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
+import { PopupCard } from "./PopupCard";
 import { BossCard, EventPanel, WeatherStrip } from "./WorldSections";
 
 /* Ikon adegan (Giliran B): cuaca, event, bos, dan pasar tidak
@@ -69,8 +70,8 @@ function PanelIcon({ id, label, Icon, open, onToggle }: {
       aria-label={locked
         ? `${label} terkunci, ketuk untuk melihat syaratnya`
         : badge > 0
-          ? `${label}, ada yang butuh perhatian, ketuk untuk membuka panel`
-          : `Buka panel ${label}`}
+          ? `${label}, ada yang butuh perhatian, ketuk untuk membuka popup`
+          : `Buka popup ${label}`}
       className={`ph-btn relative flex h-[52px] w-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-bold ${
         open
           ? "ph-nav-active ring-[#8a5a00]"
@@ -186,15 +187,14 @@ function EventBody({ controller }: { controller: GameController }) {
 }
 
 export function SceneOverlays({ controller, hideIcons = false,
-  open: controlledOpen, onOpenChange, variant = "anyaman" }: {
+  open: controlledOpen, onOpenChange }: {
   controller: GameController;
   /* Pixel Harbor V1: ikon cuaca/pasar/bos/event ada di HUD
-     Beranda, jadi di sini hanya lembar panelnya yang dirender
+     Beranda, jadi di sini hanya popup-nya yang dirender
      dan status buka dikendalikan Beranda. Default lama utuh. */
   hideIcons?: boolean;
   open?: ScenePanelId | null;
   onOpenChange?: (id: ScenePanelId | null) => void;
-  variant?: "anyaman" | "pixel";
 }) {
   const [internalOpen, setInternalOpen] = useState<ScenePanelId | null>(null);
   const open = controlledOpen !== undefined ? controlledOpen : internalOpen;
@@ -231,22 +231,10 @@ export function SceneOverlays({ controller, hideIcons = false,
         </div>
       )}
       {open && (
-        <section role="dialog" aria-label={`Panel ${PANEL_TITLES[open]}`}
-          className={variant === "pixel"
-            ? "anim-pop-in ph-sheet absolute inset-x-2 bottom-[150px] z-30 max-h-[calc(100%-240px)] overflow-y-auto p-3"
-            : "anim-pop-in ph-sheet absolute inset-x-2 bottom-2 z-30 max-h-[calc(100%-16px)] overflow-y-auto rounded-3xl p-3"}>
-          <div className="flex items-center justify-between gap-2 pb-2">
-            <h3 className="font-game text-base font-bold">
-              {PANEL_TITLES[open]}
-            </h3>
-            <button type="button" onClick={() => setOpen(null)}
-              aria-label={`Tutup panel ${PANEL_TITLES[open]}`}
-              className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-black/25 ring-1 ring-[var(--border)]">
-              <X size={18} />
-            </button>
-          </div>
+        <PopupCard title={PANEL_TITLES[open]}
+          onClose={() => setOpen(null)} scroll>
           <PanelBody id={open} controller={controller} />
-        </section>
+        </PopupCard>
       )}
     </>
   );
