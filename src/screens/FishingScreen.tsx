@@ -1,0 +1,21 @@
+import { zoneById } from "../data/gameData";
+import { PixelHarborHome } from "../components/PixelHarborHome";
+import type { GameController } from "../hooks/useGameController";
+import { useGameSelector } from "../hooks/useGameStore";
+
+/* Adegan Beranda/Mancing yang selalu terpasang (panel bawah
+   persisten): penuh saat Beranda, menyusut jadi strip atas
+   saat panel menu terbuka (compact) supaya pemancing tetap
+   terlihat selagi upgrade. Ke-16 zona memakai Beranda voxel
+   Pixel Harbor; mekanik lempar/bidik/umpan yang sama persis
+   di semua zona ada di PixelHarborHome. */
+
+export function FishingScreen({ controller, compact = false, mapOpen = false, onCloseMap }: {
+  controller: GameController;
+  compact?: boolean;
+  mapOpen?: boolean;
+  onCloseMap?: () => void;
+}) {
+  const zone = useGameSelector((s) => zoneById(s.zoneId), zoneById("kolam-desa"));
+  return <PixelHarborHome controller={controller} zone={zone} compact={compact} mapOpen={mapOpen} onCloseMap={onCloseMap} />;
+}
