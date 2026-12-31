@@ -3,7 +3,9 @@
 // - logo + 16 gambar joran WebP didekode dari base64 teks di
 //   scripts/webp-sources/ (manifest.json memuat SHA-256 tiap berkas;
 //   hasil decode diverifikasi hash-nya, jadi byte-nya persis sama).
-// - ikon PWA, ikon launcher Android, dan splash digambar dari SVG.
+// - ikon PWA + ikon launcher Android dibuat dari logo Lost Fish
+//   pilihan pemilik (background putih, stroke biru pastel);
+//   splash digambar dari SVG.
 // Semua hasil generate masuk .gitignore dan dibuat ulang otomatis
 // oleh script build/test/dev (Pages maupun Android).
 import { createHash } from "node:crypto";
@@ -76,23 +78,6 @@ function fishGroup(scale, tx, ty) {
   </g>`;
 }
 
-function iconSvg(size, { maskable = false, transparent = false } = {}) {
-  const pad = maskable ? 0.2 : 0.08;
-  const inner = size * (1 - pad * 2);
-  const s = inner / 104;
-  const off = (size - 104 * s) / 2;
-  const bg = transparent
-    ? ""
-    : `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
-         <stop offset="0" stop-color="#2f4ad9"/><stop offset="0.55" stop-color="#222964"/>
-         <stop offset="1" stop-color="#024c96"/></linearGradient></defs>
-       <rect width="${size}" height="${size}" fill="url(#g)"/>
-       <circle cx="${size * 0.78}" cy="${size * 0.2}" r="${size * 0.09}" fill="#fefbcc"/>
-       <path d="M0 ${size * 0.82} Q ${size * 0.25} ${size * 0.74} ${size * 0.5} ${size * 0.82}
-                T ${size} ${size * 0.82} V ${size} H 0 Z" fill="#179cf1" opacity="0.55"/>`;
-  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-    ${bg}${fishGroup(s, off, off + size * 0.02)}</svg>`;
-}
 
 function splashSvg(w, h) {
   const s = Math.min(w, h) / 260;
@@ -116,22 +101,56 @@ async function writePng(rel, svg) {
   await sharp(Buffer.from(svg)).png().toFile(out);
 }
 
+// Ikon aplikasi = logo Lost Fish pilihan pemilik: huruf putih
+// stroke biru pastel di background putih. Logo sumber punya
+// margin putih besar, jadi di-trim dulu lalu ditaruh di tengah
+// kanvas persegi putih dengan padding aman.
+let trimmedLogo = null;
+async function writeLogoIcon(rel, size, pad, transparent = false) {
+  if (!trimmedLogo) {
+    trimmedLogo = await sharp(join(root, "src/assets/logo-lost-fish.webp"))
+      .trim({ threshold: 10 }).png().toBuffer();
+  }
+  const inner = Math.max(1, Math.round(size * (1 - pad * 2)));
+  const { data, info } = await sharp(trimmedLogo)
+    .resize(inner, inner, { fit: "inside" })
+    .png().toBuffer({ resolveWithObject: true });
+  const out = join(root, rel);
+  await mkdir(dirname(out), { recursive: true });
+  await sharp({
+    create: {
+      width: size, height: size, channels: 4,
+      background: { r: 255, g: 255, b: 255, alpha: transparent ? 0 : 1 },
+    },
+  }).composite([{
+    input: data,
+    left: Math.round((size - info.width) / 2),
+    top: Math.round((size - info.height) / 2),
+  }]).png().toFile(out);
+}
+
+// Logo harus ter-decode dulu sebelum ikon dibuat darinya.
+const webpCount = await writeWebpAssets();
+const audioCount = await writeAudioAssets();
+
 const jobs = [];
 // Ikon PWA / web
-jobs.push(writePng("public/icons/icon-192.png", iconSvg(192)));
-jobs.push(writePng("public/icons/icon-512.png", iconSvg(512)));
-jobs.push(writePng("public/icons/icon-maskable-512.png", iconSvg(512, { maskable: true })));
-jobs.push(writePng("public/icons/apple-touch-icon.png", iconSvg(180)));
-// Ikon launcher Android per densitas
+jobs.push(writeLogoIcon("public/icons/icon-192.png", 192, 0.07));
+jobs.push(writeLogoIcon("public/icons/icon-512.png", 512, 0.07));
+jobs.push(writeLogoIcon("public/icons/icon-maskable-512.png", 512, 0.2));
+jobs.push(writeLogoIcon("public/icons/apple-touch-icon.png", 180, 0.07));
+// Ikon launcher Android per densitas. Foreground adaptif
+// transparan dengan padding besar (zona aman lingkaran),
+// background adaptif putih dari values/ic_launcher_background.
 const densities = [
   ["mdpi", 48, 108], ["hdpi", 72, 162], ["xhdpi", 96, 216],
   ["xxhdpi", 144, 324], ["xxxhdpi", 192, 432],
 ];
 for (const [name, size, fg] of densities) {
   const dir = `android/app/src/main/res/mipmap-${name}`;
-  jobs.push(writePng(`${dir}/ic_launcher.png`, iconSvg(size)));
-  jobs.push(writePng(`${dir}/ic_launcher_round.png`, iconSvg(size)));
-  jobs.push(writePng(`${dir}/ic_launcher_foreground.png`, iconSvg(fg, { maskable: true, transparent: true })));
+  jobs.push(writeLogoIcon(`${dir}/ic_launcher.png`, size, 0.07));
+  jobs.push(writeLogoIcon(`${dir}/ic_launcher_round.png`, size, 0.07));
+  jobs.push(writeLogoIcon(`${dir}/ic_launcher_foreground.png`, fg, 0.2, true));
 }
 // Splash Android
 const splashes = [
@@ -151,9 +170,8 @@ for (const [rel, w, h] of splashes) {
   jobs.push(writePng(`android/app/src/main/res/${rel}`, splashSvg(w, h)));
 }
 
-const webpCount = await writeWebpAssets();
-const audioCount = await writeAudioAssets();
 await Promise.all(jobs);
 console.log(
   `generate-assets: ${webpCount} WebP + ${audioCount} MP3 didekode dari ` +
-  `base64 teks (SHA-256 cocok), ${jobs.length} PNG dibuat dari SVG teks`);
+  `base64 teks (SHA-256 cocok), ${jobs.length} PNG ikon/splash dibuat ` +
+  `(ikon dari logo Lost Fish)`);
