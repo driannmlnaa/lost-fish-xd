@@ -1,0 +1,166 @@
+/* Tes panel bawah persisten + nama Galatamax Abyss.
+   Jalankan: bun sim/panel-test.ts
+   Membuktikan statis: adegan tidak pernah diganti page
+   penuh (selalu terpasang, menyusut jadi strip), menu
+   setara di tengah dengan aktif kuning saja, panel
+   bergulir sendiri di bawah menu, kontrol ringkas saat
+   panel terbuka, kartu upgrade ringkas Beli/Tingkatkan,
+   dan nama game tampil tanpa memenuhi HUD.
+   Ini BUKAN bukti visual HP asli — itu BELUM DITES. */
+import { readFileSync } from "node:fs";
+
+let passed = 0;
+let failed = 0;
+function check(label: string, ok: boolean, detail = "") {
+  if (ok) passed++;
+  else {
+    failed++;
+    console.log(`GAGAL ${label}${detail ? `: ${detail}` : ""}`);
+  }
+}
+const read = (path: string) => readFileSync(path, "utf8");
+const app = read("src/App.tsx");
+const home = read("src/components/PixelHarborHome.tsx");
+const tabbar = read("src/components/TabBar.tsx");
+const upgrade = read("src/screens/UpgradeScreen.tsx");
+const theme = read("src/theme.css");
+const settings = read("src/screens/SettingsScreen.tsx");
+const indexHtml = read("index.html");
+const spaceJson = read("package.json");
+
+/* Adegan persisten: satu FishingScreen selalu dirender,
+   compact saat panel terbuka; layar lain hanya di panel. */
+check("adegan selalu terpasang, menyusut bukan unmount",
+  (app.match(/<FishingScreen/g) ?? []).length === 1 &&
+  app.includes("compact={panelOpen}") &&
+  app.includes('panelTab !== "mancing"'));
+check("urutan adegan -> menu -> panel",
+  app.indexOf("<FishingScreen") < app.indexOf("<TabBar") &&
+  app.indexOf("<TabBar") < app.indexOf("Panel ${PANEL_TITLES") &&
+  app.includes("gridTemplateRows"));
+check("peta panel lebih tinggi, misi lembar sama",
+  app.includes("mapOpen") && app.includes('"32dvh"') &&
+  app.includes('"33dvh"'));
+check("pengaturan popup card tengah, bukan panel bawah",
+  app.includes("settingsOpen") &&
+  app.includes("<SettingsScreen controller={controller} onClose={closeSettings} />") &&
+  !app.includes('panelTab === "pengaturan"') &&
+  settings.includes("ph-settings-card") &&
+  settings.includes("PENGATURAN") &&
+  settings.includes("ph-settings-close") &&
+  settings.includes("bg-black/65"));
+check("popup pengaturan: pita Suara/Lainnya/Save + stepper volume",
+  settings.includes("<Ribbon>Suara</Ribbon>") &&
+  settings.includes("<Ribbon>Lainnya</Ribbon>") &&
+  settings.includes("<Ribbon>Save</Ribbon>") &&
+  settings.includes("Suara Latar") &&
+  settings.includes("ph-stepper-minus") &&
+  settings.includes("ph-stepper-plus") &&
+  settings.includes("setVolumes({ musicVolume: next })") &&
+  settings.includes("setVolumes({ sfxVolume: next })"));
+check("popup pengaturan: isi digulir, X + ketuk luar menutup",
+  settings.includes("overflow-y-auto") &&
+  settings.includes("max-h-[calc(100dvh-2rem)]") &&
+  settings.includes('aria-label="Tutup Pengaturan"') &&
+  settings.includes("Escape"));
+check("kepala panel: pegangan + judul + tombol tutup >=44",
+  app.includes("Tutup panel") && app.includes("h-11 w-11") &&
+  app.includes("PANEL_TITLES"));
+check("ketuk menu aktif lagi/X menutup panel ke home penuh",
+  app.includes('id === panelTab ? "mancing" : id') &&
+  tabbar.includes("Tutup panel ${label}") &&
+  app.includes("Tutup panel ${PANEL_TITLES[panelTab]"));
+check("panel bergulir sendiri (layar h-full overflow-y-auto)",
+  ["MapScreen", "UpgradeScreen", "CollectionScreen",
+   "DermagaScreen", "MissionsScreen"]
+    .every((name) =>
+      read(`src/screens/${name}.tsx`)
+        .includes("h-full") &&
+      read(`src/screens/${name}.tsx`)
+        .includes("overflow-y-auto")));
+
+/* Menu setara, aktif kuning saja (koreksi pemilik). */
+check("empat menu setara Item/Upgrade/Koleksi/Dermaga, tanpa Beranda",
+  tabbar.includes('id: "item", label: "Item"') &&
+  tabbar.includes('id: "upgrade", label: "Upgrade"') &&
+  tabbar.includes('id: "koleksi", label: "Koleksi"') &&
+  tabbar.includes('id: "dermaga", label: "Dermaga"') &&
+  !tabbar.includes('label: "Beranda"') &&
+  !tabbar.includes('id: "mancing"') &&
+  tabbar.indexOf('id: "item"') < tabbar.indexOf('id: "upgrade"') &&
+  tabbar.indexOf('id: "upgrade"') < tabbar.indexOf('id: "koleksi"') &&
+  tabbar.indexOf('id: "koleksi"') < tabbar.indexOf('id: "dermaga"'));
+check("menu setara: grid 4, tinggi/ikon/label sama",
+  tabbar.includes("grid-cols-4") &&
+  tabbar.includes("h-[56px]") &&
+  tabbar.includes('<Icon className="h-7 w-7" />') &&
+  tabbar.includes('text-[11px] font-bold') &&
+  !tabbar.includes("-mt-") && !tabbar.includes("h-[84px]"));
+check("aktif kuning teks gelap, tepi setara panel lain",
+  theme.includes(".ph-nav-active") &&
+  theme.includes("#fec52b") &&
+  theme.includes("border: 2px solid #8a4d00") &&
+  theme.includes("color: #5c3d00") &&
+  tabbar.includes('active ? "ph-nav-active"'));
+
+/* Strip compact: kontrol ringkas, HUD koin tetap. */
+check("compact: Umpan+Lempar+Auto sebaris ringkas",
+  home.includes("<BaitChip controller={controller} open={baitOpen}") &&
+  home.includes("<CastButton controller={controller} compact />") &&
+  home.includes("<AutoCard controller={controller} compact />"));
+check("compact: HUD koin + misi + pengaturan tetap ada",
+  home.includes("<CoinPill controller={controller} />") &&
+  home.includes("CompactQuestButton") &&
+  home.includes("IconSettings"));
+check("compact: kartu besar disembunyikan, strip lega",
+  home.includes("<MapIconButton") &&
+  home.includes("{!compact && <CoinGainCard") &&
+  home.includes("scale(0.94)"));
+check("minigame/reveal tetap fokus penuh saat panel terbuka",
+  app.includes("<ReelOverlays") &&
+  home.includes('"fixed inset-0 z-50"'));
+
+/* Kartu upgrade ringkas seperti acuan. */
+check("kartu pembantu: nama+jumlah, efek, harga, tombol Beli",
+  upgrade.includes("Beli{buyAmount > 1") &&
+  upgrade.includes("/detik tiap satu") &&
+  upgrade.includes("ph-price-col") || upgrade.includes("RibbonCard"));
+check("kartu upgrade: nama+level, efek, harga, Tingkatkan",
+  upgrade.includes("[${level}]") &&
+  upgrade.includes("Tingkatkan") &&
+  upgrade.includes("BeforeAfter"));
+check("Item & Upgrade panel terpisah, bukan tab dalam satu menu",
+  upgrade.includes("export function ItemScreen") &&
+  upgrade.includes("export function UpgradeScreen") &&
+  !upgrade.includes('role="tablist"') &&
+  !upgrade.includes("subTab") &&
+  app.includes('panelTab === "item"') &&
+  app.includes('panelTab === "upgrade"') &&
+  app.includes('item: "Item"') &&
+  upgrade.indexOf("export function ItemScreen") <
+    upgrade.indexOf("export function UpgradeScreen"));
+check("panel Item hanya peralatan, panel Upgrade tanpa peralatan",
+  upgrade.slice(upgrade.indexOf("export function ItemScreen"),
+    upgrade.indexOf("export function UpgradeScreen"))
+    .includes("<GearSection controller={controller} />") &&
+  !upgrade.slice(upgrade.indexOf("export function UpgradeScreen"))
+    .includes("GearSection"));
+check("ikon menu Upgrade satu panah ke atas",
+  read("src/assets/pixel-harbor/menu-upgrade.svg")
+    .match(/<path/g)?.length === 2 &&
+  read("src/components/PixelIcons.tsx")
+    .includes("M32 5l21 21h-11v31h-20v-31h-11Z"));
+
+/* Nama game Galatamax Abyss, slug/save tidak berubah. */
+check("nama Galatamax Abyss di judul, muat, pengaturan",
+  indexHtml.includes("<title>Galatamax Abyss</title>") &&
+  app.includes("Galatamax Abyss") &&
+  settings.includes("Galatamax Abyss") &&
+  spaceJson.includes('"name": "galatamax-abyss"'));
+check("base path GitHub Pages /galatamax-abyss/",
+  read("vite.config.ts").includes('"/galatamax-abyss/"'));
+check("HUD Beranda tidak dipenuhi judul besar",
+  !home.includes('text-2xl font-bold">Galatamax'));
+
+console.log(`panel-test: ${passed} lolos, ${failed} gagal`);
+if (failed > 0) process.exit(1);
