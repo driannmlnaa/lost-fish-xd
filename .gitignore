@@ -1,0 +1,43 @@
+# Dependensi & hasil build
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Android / Capacitor
+android/app/build/
+android/build/
+android/.gradle/
+android/local.properties
+android/app/src/main/assets/public/
+android/app/src/main/assets/capacitor.config.json
+android/app/src/main/assets/capacitor.plugins.json
+android/capacitor-cordova-android-plugins/
+*.apk
+*.aab
+
+# Kunci penandatangan & rahasia — JANGAN pernah commit
+*.keystore
+*.jks
+keystore.properties
+.env
+.env.*
+!.env.example
+
+# Save / database pemain tidak pernah masuk repo
+*.db
+*.sqlite
+*.sqlite3
+save-*.json
+
+# Sistem & editor
+.DS_Store
+.idea/
+.vscode/
+*.log
+
+# Aset binary hasil generate dari SVG teks (scripts/generate-assets.mjs)
+public/icons/*.png
+android/app/src/main/res/mipmap-*/ic_launcher*.png
+android/app/src/main/res/drawable*/splash.png
+src/assets/fonts/
+android/gradle/wrapper/gradle-wrapper.jar
