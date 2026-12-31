@@ -54,13 +54,13 @@ check("tombol Lempar! di adegan, menu+panel di bawah adegan",
 check("tidak ada spacer pb-28 bekas sticky",
   !fishing.includes("pb-28"));
 
-/* 3: petunjuk tujuan menyebut tempat yang ada di tab ini */
+/* 3: banner notifikasi upgrade/tujuan sudah dihapus dari UI
+   (pemilik: tidak perlu); engine nextGoal tetap ada. */
 const ux = read("src/engine/ux.ts");
-check("petunjuk lempar sadar tab",
-  ux.includes("ketuk tombol oranye Lempar Umpan di bawah adegan") &&
-  ux.includes("ketuk kartu ini buat kembali ke home") &&
-  hud.includes("goalHint(") &&
-  !hud.includes('"ketuk tombol oranye di bawah"'));
+check("tanpa banner Siap dinaikkan/tujuan di HUD",
+  ux.includes("export function nextGoal") &&
+  !hud.includes("GoalBar") &&
+  !hud.includes("Siap dinaikkan"));
 
 /* 4: koin 280 + casts/catches 0 bukan lemparan pertama */
 const fresh = freshState(1_700_000_000_000);

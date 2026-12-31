@@ -1,7 +1,7 @@
 /* Versi game: satu sumber kebenaran buat tampilan
    Pengaturan dan cek update. Naikkan versi ini bersamaan
    dengan tag Release GitHub (mis. v1.1.0) tiap rilis APK. */
-export const GAME_VERSION = "1.1.0";
+export const GAME_VERSION = "1.1.1";
 
 /* Release publik tempat APK dibagikan. Cek update membaca
    Release terbaru lewat API publik GitHub, tanpa token. */

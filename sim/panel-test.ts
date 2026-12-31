@@ -68,13 +68,15 @@ check("popup pengaturan: isi digulir, X + ketuk luar menutup",
   settings.includes("max-h-[calc(100dvh-2rem)]") &&
   settings.includes('aria-label="Tutup Pengaturan"') &&
   settings.includes("Escape"));
-check("kepala panel: pegangan + judul + tombol tutup ringkas",
-  app.includes("Tutup panel") && app.includes("h-10 w-10") &&
-  app.includes("PANEL_TITLES"));
-check("ketuk menu aktif lagi/X menutup panel ke home penuh",
+check("kepala panel: pegangan saja, tanpa judul menu/X/banner upgrade",
+  app.includes('h-1.5 w-14 rounded-full bg-[#7ea6e8]/60') &&
+  !app.includes("Tutup panel ${PANEL_TITLES") &&
+  !app.includes("{PANEL_TITLES[panelTab]}") &&
+  !app.includes("GoalBar") &&
+  !read("src/components/Hud.tsx").includes("Siap dinaikkan"));
+check("ketuk menu aktif lagi menutup panel ke home penuh",
   app.includes('id === panelTab && !popupTab ? "mancing" : id') &&
-  tabbar.includes("Tutup panel ${label}") &&
-  app.includes("Tutup panel ${PANEL_TITLES[panelTab]"));
+  tabbar.includes("Tutup panel ${label}"));
 check("panel bergulir sendiri (layar h-full overflow-y-auto)",
   ["MapScreen", "UpgradeScreen", "CollectionScreen",
    "DermagaScreen", "MissionsScreen"]
@@ -176,8 +178,8 @@ check("nama Galatamax Abyss di judul, muat, pengaturan",
   app.includes("Galatamax Abyss") &&
   settings.includes("Galatamax Abyss") &&
   spaceJson.includes('"name": "galatamax-abyss"'));
-check("versi paket 1.1.0 selaras sumber versi",
-  spaceJson.includes('"version": "1.1.0"'));
+check("versi paket 1.1.1 selaras sumber versi",
+  spaceJson.includes('"version": "1.1.1"'));
 check("HUD Beranda tidak dipenuhi judul besar",
   !home.includes('text-2xl font-bold">Galatamax'));
 
@@ -215,7 +217,7 @@ check("minigame: info ramai pindah ke ringkasan + popup i",
 /* Cek update GitHub Release, versi satu sumber. */
 const version = read("src/data/version.ts");
 check("cek update: versi satu sumber + API release publik",
-  version.includes('export const GAME_VERSION = "1.1.0"') &&
+  version.includes('export const GAME_VERSION = "1.1.1"') &&
   version.includes("driannmlnaa/galatamax-abyss") &&
   version.includes("releases/latest") &&
   version.includes("compareVersions") &&

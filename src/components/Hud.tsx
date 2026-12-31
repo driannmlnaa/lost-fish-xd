@@ -1,12 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudOff, Sparkles, Target } from "lucide-react";
+import { CloudOff, Sparkles } from "lucide-react";
 import {
   IconCoin, IconGem, IconQuest, IconSettings,
 } from "./PixelIcons";
 import { claimableAchievements, cpsOf } from "../engine/economy";
 import { missionProgress } from "../engine/actions";
 import { fmt, fmtFull } from "../engine/format";
-import { goalHint, nextGoal } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
@@ -93,84 +92,10 @@ function GemDisplay() {
   );
 }
 
-/* Tujuan berikutnya (Giliran 10): pembelian berarti terdekat
-   dengan progress + perkiraan waktu dari penghasilan efektif
-   engine. Ketuk buat lompat ke tab-nya. Selector string
-   berkuantisasi supaya tick koin tidak me-render ulang HUD
-   tiap 100 ms — hanya saat persen/ETA berubah berarti. */
-export function GoalBar({ controller, compact = false }: {
-  controller: GameController;
-  compact?: boolean;
-}) {
-  const notation = useGameSelector((s) => s.notation, "suffix");
-  const goalKey = useGameSelector((s) => {
-    const goal = nextGoal(s);
-    const eta = goal.etaSec === null ? "?"
-      : goal.etaSec === 0 ? "0"
-      : String(Math.round(goal.etaSec / 5) * 5);
-    return [
-      goal.kind, goal.label, goal.tab,
-      Math.floor(goal.progress * 100), eta,
-      goal.affordable ? 1 : 0, Math.floor(s.coins), goal.cost,
-    ].join("|");
-  }, "");
-  if (!goalKey) return null;
-  const [kind = "", label = "", tab = "kru", pct = "0",
-    eta = "?", affordable = "0", coins = "0", cost = "0"] = goalKey.split("|");
-  const progress = Math.min(100, Math.max(0, Number(pct) || 0));
-  /* Petunjuk menyebut tempat yang benar-benar ada di layar
-     ini (Giliran A): tombol Lempar Umpan hanya ada di tab
-     Mancing; di tab lain kartu tujuan ini sendiri yang
-     diketuk buat pindah tab. */
-  const etaLabel = goalHint(
-    {
-      kind: kind as "lempar" | "zona" | "pembantu" | "upgrade" | "selesai",
-      label, cost: Number(cost), progress: progress / 100,
-      etaSec: eta === "?" ? null : Number(eta),
-      affordable: affordable === "1",
-      tab: tab as "mancing" | "peta" | "kru" | "talenta",
-    },
-    controller.tab,
-  );
-  return (
-    <button type="button"
-      onClick={() => controller.setTab(tab as "mancing" | "peta" | "kru" | "talenta")}
-      aria-label={`Tujuan berikutnya: ${label}. ${etaLabel}. Ketuk untuk membuka tab terkait.`}
-      className={`anyaman block w-full rounded-2xl px-3 text-left ${compact ? "min-h-11 py-1" : "mt-1.5 py-1.5"}`}>
-      <span className="flex items-start gap-2 text-xs font-semibold leading-tight">
-        <Target size={15} className="mt-px shrink-0 text-[#ffd23c]" />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate">
-            {affordable === "1" && kind !== "lempar" && kind !== "selesai"
-              ? <>Siap dinaikkan: <b>{label}</b></>
-              : <>Tujuan: <b>{label}</b></>}
-            {kind !== "lempar" && kind !== "selesai" && affordable !== "1" && (
-              <span className="text-[var(--tinta-redup)]">
-                {" "}• {fmt(Number(coins), notation)}/{fmt(Number(cost), notation)} koin
-              </span>
-            )}
-          </span>
-          {!compact && (
-            <span className={`block truncate pt-0.5 ${affordable === "1" ? "font-bold text-[#1d7a16]" : "text-[var(--tinta-redup)]"}`}>
-              {etaLabel}
-            </span>
-          )}
-        </span>
-      </span>
-      <span className="mt-0.5 block h-1 overflow-hidden rounded-full border border-[#12163d] bg-[#12163d]/80"
-        role="progressbar" aria-label={`Progress tujuan ${label}`}
-        aria-valuemin={0} aria-valuemax={100} aria-valuenow={progress}>
-        <span className="block h-full rounded-full bg-gradient-to-r from-[#179cf1] to-[#4cc9f0] transition-all"
-          style={{ width: `${progress}%` }} />
-      </span>
-    </button>
-  );
-}
-
 /* Status simpan ringkas sebaris dengan penghasilan/detik
    (Giliran A: baris sendiri memakan tinggi HUD di semua tab).
    Keadaan gagal/konflik tetap tampil sebagai tombol/peringatan
-   tersendiri di bawah kartu tujuan karena butuh tindakan. */
+   tersendiri karena butuh tindakan. */
 function SaveInline({ controller }: { controller: GameController }) {
   const { saveStatus, lastSavedAt } = controller;
   if (saveStatus === "gagal" || saveStatus === "konflik") return null;
@@ -274,7 +199,6 @@ export function Hud({ controller, pulseKey = 0 }: {
           <GemDisplay />
           <HudNavButtons controller={controller} />
         </div>
-        <GoalBar controller={controller} />
         <SaveAlert controller={controller} />
       </div>
     </header>

@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { SafeAreaTopScrim } from "./components/SafeAreaTopScrim";
-import { Coins, X } from "lucide-react";
+import { Coins } from "lucide-react";
 import { QUALITY_BUDGET } from "./data/art";
 import { FishShape } from "./components/FishShape";
-import { GoalBar, SaveAlert } from "./components/Hud";
+import { SaveAlert } from "./components/Hud";
 import {
   NotationNoticeModal, NoticeStack, OfflineModal, SaveConflictModal,
 } from "./components/Modals";
@@ -243,8 +243,10 @@ export function App() {
    strip di atas (pemancing, joran, pelampung, air, ikan
    tetap terlihat dan animasi/auto tetap jalan), menu
    setara di tengah, panel daftar bergulir sendiri di bawah
-   menu. Ketuk menu aktif lagi atau X menutup panel kembali
-   ke home penuh. Menu di luar menu bawah — Misi,
+   menu. Ketuk menu aktif lagi menutup panel kembali ke home
+   penuh; di dalam panel tidak ada judul nama menu, tombol X,
+   atau banner notifikasi upgrade (badge angka di menu tetap).
+   Menu di luar menu bawah — Misi,
    Pengaturan, Peta, Bos/Hadiah/Event — popup card di tengah
    layar di atas adegan/panel yang digelapkan, bukan panel
    bawah; tab di belakang popup tetap terpasang dan kembali
@@ -288,7 +290,6 @@ function FxShell({ controller }: { controller: GameController }) {
     document.addEventListener("visibilitychange", onVis);
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
-  const closePanel = () => controller.setTab("mancing");
   const closePopup = () => controller.setTab(prevTab);
   const closeSettings = closePopup;
   return (
@@ -315,20 +316,11 @@ function FxShell({ controller }: { controller: GameController }) {
           className="flex min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]">
           {panelOpen && (
             <>
-              <div className="relative flex shrink-0 items-center gap-2 px-3 pb-0.5 pt-2">
-                <span className="absolute left-1/2 top-1 h-1.5 w-14 -translate-x-1/2 rounded-full bg-[#7ea6e8]/60"
+              <div className="flex shrink-0 justify-center pb-1 pt-2">
+                <span className="h-1.5 w-14 rounded-full bg-[#7ea6e8]/60"
                   aria-hidden="true" />
-                <h2 className="font-game min-w-0 flex-1 truncate text-[16px] font-bold leading-tight text-[#1b2250]">
-                  {PANEL_TITLES[panelTab]}
-                </h2>
-                <button type="button" onClick={closePanel}
-                  aria-label={`Tutup panel ${PANEL_TITLES[panelTab] ?? ""}, kembali melihat pemancing penuh`}
-                  className="ph-panel-soft ph-btn grid h-10 w-10 shrink-0 place-items-center rounded-full">
-                  <X size={18} />
-                </button>
               </div>
               <div className="shrink-0 px-3">
-                <GoalBar controller={controller} compact />
                 <SaveAlert controller={controller} />
               </div>
               <div className="min-h-0 flex-1">
@@ -346,12 +338,7 @@ function FxShell({ controller }: { controller: GameController }) {
         <PopupCard
           title="Misi & Musim"
           onClose={closePopup}
-          headerExtra={(
-            <>
-              <GoalBar controller={controller} compact />
-              <SaveAlert controller={controller} />
-            </>
-          )}>
+          headerExtra={<SaveAlert controller={controller} />}>
           <MissionsScreen controller={controller} />
         </PopupCard>
       )}
