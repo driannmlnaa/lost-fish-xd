@@ -2,10 +2,10 @@ name: Build APK Android
 
 # APK dibangun otomatis di GitHub Actions.
 # - Tanpa GitHub Secrets penandatangan: APK DEBUG
-#   (galatamax-abyss-debug.apk), bisa diinstall langsung
+#   (lost-fish.apk), bisa diinstall langsung
 #   untuk main/test, ditandatangani kunci debug bawaan.
 # - Dengan Secrets di bawah: APK RELEASE bertanda tangan
-#   kunci pemilik repo (galatamax-abyss-release.apk).
+#   kunci pemilik repo (lost-fish.apk).
 # Kunci TIDAK pernah ada di repo; hanya lewat Secrets:
 #   ANDROID_KEYSTORE_BASE64  isi file .keystore dalam base64
 #   ANDROID_KEYSTORE_PASSWORD
@@ -83,7 +83,7 @@ jobs:
         run: |
           gradle assembleRelease --no-daemon
           cp app/build/outputs/apk/release/app-release.apk \
-            "$GITHUB_WORKSPACE/galatamax-abyss-release.apk"
+            "$GITHUB_WORKSPACE/lost-fish.apk"
 
       - name: Build APK debug (tanpa Secrets penandatangan)
         if: env.HAS_SIGNING != 'true'
@@ -91,18 +91,26 @@ jobs:
         run: |
           gradle assembleDebug --no-daemon
           cp app/build/outputs/apk/debug/app-debug.apk \
-            "$GITHUB_WORKSPACE/galatamax-abyss-debug.apk"
+            "$GITHUB_WORKSPACE/lost-fish.apk"
 
       - name: Upload APK sebagai artifact
         uses: actions/upload-artifact@v4
         with:
-          name: galatamax-abyss-apk
-          path: galatamax-abyss-*.apk
+          name: lost-fish-apk
+          path: lost-fish.apk
           if-no-files-found: error
 
       - name: Lampirkan APK ke Release (tag v*)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: galatamax-abyss-*.apk
+          files: lost-fish.apk
           fail_on_unmatched_files: true
+
+      # Push ke main: perbarui hanya aset APK pada Release v1.1.1
+      # yang sudah ada; judul dan catatan release tidak diubah.
+      - name: Perbarui aset APK Release v1.1.1
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload v1.1.1 lost-fish.apk --clobber
