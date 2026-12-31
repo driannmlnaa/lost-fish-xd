@@ -20,7 +20,7 @@ Sesudah muat pertama, game bisa dimainkan **offline** (PWA).
 ## Download APK Android
 
 1. Buka tab **Releases** di repo ini, atau tab **Actions** →
-   workflow **Build APK Android** → artifact `galatamax-abyss-apk`.
+   workflow **Build APK Android** → artifact `lost-fish-apk`.
 2. Download file `.apk`-nya ke HP Android.
 3. Ketuk file APK untuk install. Android mungkin meminta izin
    "Install aplikasi tidak dikenal" untuk browser/file manager kamu;
@@ -31,13 +31,13 @@ Sesudah muat pertama, game bisa dimainkan **offline** (PWA).
 Catatan tanda tangan APK:
 
 - Bila repo belum punya GitHub Secrets penandatangan, APK yang
-  dibangun adalah **APK debug** (`galatamax-abyss-debug.apk`),
+  dibangun adalah **APK debug** (`lost-fish.apk`),
   ditandatangani kunci debug bawaan Android. Bisa diinstall dan
   dimainkan, tetapi bukan tanda tangan rilis resmi pemilik.
 - Bila Secrets `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`,
   `ANDROID_KEY_ALIAS`, dan `ANDROID_KEY_PASSWORD` sudah diisi pemilik
   repo, workflow membangun **APK release**
-  (`galatamax-abyss-release.apk`) bertanda tangan kunci pemilik.
+  (`lost-fish.apk`) bertanda tangan kunci pemilik.
   Kunci tidak pernah disimpan di repo.
 - Pindah dari APK debug ke APK release (atau sebaliknya) biasanya
   harus uninstall dulu karena tanda tangannya beda. **Ekspor save
