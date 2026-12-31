@@ -7,6 +7,7 @@ import { petRoleParams } from "../data/systems";
 import { systemsAfterPrestige } from "./systemEconomy";
 import { skillById, type SkillLayer } from "../data/skills";
 import { REEL_CONFIG } from "../data/reel";
+import { redeemCodeByHash } from "../data/redeem";
 import {
   GENERATORS, MUTATIONS, RARITIES, SECRET_FISH, UPGRADES, ZONES,
   fishById, mutationById, rarityIndex, zoneById, type MutationId,
@@ -26,7 +27,7 @@ import {
   missionMetricValue, mutationCounts, mutationExternalFactor,
   offlineCapSec, offlineGain, pelayaranGain, prestigeGain, rarityWeights, reelFailMult,
   reelSkipMult, reelWinMult, respecRefund, skillSpent, skillStatus,
-  tickGain, unlockedCount, up, upgradeCost,
+  tickGain, unlockedCount, up, upgradePurchase,
   secretProgress,
 } from "./economy";
 import {
@@ -620,22 +621,25 @@ export function buyGenerator(
 }
 
 export function buyUpgrade(
-  s: GameState, id: string,
-): { state: GameState; level: number; cost: number; afford: boolean; name: string } {
+  s: GameState, id: string, amt: BuyAmt = 1,
+): { state: GameState; level: number; amount: number; cost: number; afford: boolean; name: string } {
   const u = UPGRADES.find((x) => x.id === id);
-  if (!u) return { state: s, level: 0, cost: 0, afford: false, name: "" };
+  if (!u) return { state: s, level: 0, amount: 0, cost: 0, afford: false, name: "" };
   const level = up(s, id);
-  const cost = upgradeCost(u.cost, u.growth, level);
-  if (s.coins < cost) return { state: s, level, cost, afford: false, name: u.name };
+  const purchase = upgradePurchase(u, level, s.coins, amt);
+  if (!purchase.afford) {
+    return { state: s, level, amount: 0, cost: purchase.cost, afford: false, name: u.name };
+  }
   return {
-    level: level + 1,
-    cost,
+    level: level + purchase.amount,
+    amount: purchase.amount,
+    cost: purchase.cost,
     afford: true,
     name: u.name,
     state: {
       ...s,
-      coins: s.coins - cost,
-      upgrades: { ...s.upgrades, [id]: level + 1 },
+      coins: s.coins - purchase.cost,
+      upgrades: { ...s.upgrades, [id]: level + purchase.amount },
     },
   };
 }
@@ -833,6 +837,37 @@ export function claimAllAchievements(
       ...s,
       gems: s.gems + gems,
       claimed: [...s.claimed, ...claimable.map((a) => a.id)],
+    },
+  };
+}
+
+/* Code redeem dari Pengaturan: menerima HASH code (teks
+   code tidak pernah disimpan/ditampilkan). Code salah
+   ditolak tanpa mengubah state, code yang sama tidak bisa
+   diklaim dua kali (jejak hash di redeemedCodes save).
+   Hadiah koin = maks(lantai, menit cps penghasilan
+   otomatis sekarang). */
+export type RedeemResult = {
+  state: GameState;
+  ok: boolean;
+  reason: "ok" | "salah" | "sudah";
+  coins: number;
+  gems: number;
+};
+
+export function redeemCode(s: GameState, hash: string): RedeemResult {
+  const def = redeemCodeByHash(hash);
+  if (!def) return { state: s, ok: false, reason: "salah", coins: 0, gems: 0 };
+  if (s.redeemedCodes.includes(def.hash)) {
+    return { state: s, ok: false, reason: "sudah", coins: 0, gems: 0 };
+  }
+  const coins = Math.max(def.minCoins, def.cpsMinutes * 60 * cpsOf(s));
+  return {
+    ok: true, reason: "ok", coins, gems: def.gems,
+    state: {
+      ...earn(s, coins),
+      gems: s.gems + def.gems,
+      redeemedCodes: [...s.redeemedCodes, def.hash],
     },
   };
 }
@@ -1341,10 +1376,17 @@ export const setFxReducedMotion = (s: GameState, fxReducedMotion: boolean): Game
   ({ ...s, fxReducedMotion });
 export const setFxVibrate = (s: GameState, fxVibrate: boolean): GameState =>
   ({ ...s, fxVibrate });
+/* Mute utama tidak lagi ada di Pengaturan (dihapus atas
+   permintaan Andrian): tingkat volume 0 = mati. Menaikkan
+   volume di atas 0 menyalakan lagi flag sound, supaya save
+   lama yang sempat ter-mute utama tidak terkunci bisu. */
 export const setVolumes = (
   s: GameState, patch: { sfxVolume?: number; musicVolume?: number },
 ): GameState => ({
   ...s,
+  sound: (patch.sfxVolume ?? 0) > 0 || (patch.musicVolume ?? 0) > 0
+    ? true
+    : s.sound,
   sfxVolume: patch.sfxVolume === undefined ? s.sfxVolume
     : Math.min(1, Math.max(0, patch.sfxVolume)),
   musicVolume: patch.musicVolume === undefined ? s.musicVolume
@@ -1353,6 +1395,14 @@ export const setVolumes = (
 export const setNotation = (s: GameState, notation: Notation): GameState => ({ ...s, notation });
 export const markNotationNoticeSeen = (s: GameState): GameState =>
   s.notationNoticeSeen ? s : { ...s, notationNoticeSeen: true };
+
+/* Banner pembaruan ditutup: catat versinya supaya banner
+   yang sama tidak tampil lagi; versi catatan berikutnya
+   tampil sekali lagi. Murni penanda tampilan. */
+export const markWhatsNewSeen = (s: GameState, version: string): GameState =>
+  s.whatsNewSeenVersion === version
+    ? s
+    : { ...s, whatsNewSeenVersion: version };
 
 /* Onboarding Giliran 10: langkah 0..4, 99 = selesai/dilewati.
    Murni penanda tampilan, tidak menyentuh progres. */

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Copy, Download, Minus, Plus, ShieldAlert, X,
+  Copy, Copyright, Download, Gift, Minus, Plus, ShieldAlert, X,
 } from "lucide-react";
 import { ImportSaveBox } from "../components/ImportSaveBox";
+import { PopupCard } from "../components/PopupCard";
 import { ConfirmDialog } from "../components/Ui";
 import { ZONES } from "../data/gameData";
 import { fmt, fmtFull } from "../engine/format";
@@ -20,13 +21,6 @@ import { useGameSelector } from "../hooks/useGameStore";
 
 import { GAME_VERSION } from "../data/version";
 
-const BACKUP_KIND_TEXT: Record<BackupSlotInfo["kind"], string> = {
-  legacy: "Cadangan lama",
-  rotating: "Cadangan bergilir",
-  protected: "Cadangan terlindungi",
-  quarantine: "Karantina save rusak",
-};
-
 function Ribbon({ children }: { children: ReactNode }) {
   return (
     <h3 className="ph-settings-ribbon font-game mt-4 px-4 py-1.5 text-center text-lg font-bold leading-tight first:mt-0">
@@ -35,12 +29,13 @@ function Ribbon({ children }: { children: ReactNode }) {
   );
 }
 
-/* Baris volume: label kiri, tombol kurang merah bulat, angka
-   tingkat 0-10, tombol tambah hijau bulat. Tingkat langsung
-   mengubah volume tersimpan (0,0-1,0 per 0,1). */
-function VolumeRow({ label, sublabel, volume, onChange }: {
+/* Baris volume: label kiri saja tanpa deskripsi (permintaan
+   Andrian: bagian Suara bersih), tombol kurang merah bulat,
+   angka tingkat 0-10, tombol tambah hijau bulat. Tingkat
+   langsung mengubah volume tersimpan (0,0-1,0 per 0,1);
+   tingkat 0 = mati. */
+function VolumeRow({ label, volume, onChange }: {
   label: string;
-  sublabel: string;
   volume: number;
   onChange: (next: number) => void;
 }) {
@@ -49,7 +44,6 @@ function VolumeRow({ label, sublabel, volume, onChange }: {
     <div className="flex items-center gap-2 pt-3">
       <span className="min-w-0 flex-1">
         <span className="font-game block text-base font-bold leading-tight">{label}</span>
-        <span className="block text-xs text-[var(--dim)]">{sublabel}</span>
       </span>
       <button type="button" disabled={level <= 0}
         aria-label={`Kurangi ${label.toLowerCase()}, sekarang tingkat ${level}`}
@@ -97,115 +91,201 @@ function ToggleRow({ label, sublabel, on, onToggle, ariaLabel }: {
   );
 }
 
-function BackupRow({ info, controller }: { info: BackupSlotInfo; controller: GameController }) {
+/* Satu Slot Cadangan saja (permintaan Andrian: jangan
+   kebanyakan slot). Kosong: tombol Tambah Cadangan.
+   Terisi: ringkasan isi + Simpan (timpa dengan progres
+   sekarang, dikonfirmasi), Muat (ganti progres berjalan
+   dengan isi slot, dikonfirmasi), Hapus (permanen,
+   dikonfirmasi). Slot manual ini tidak pernah ditimpa
+   cadangan otomatis. */
+function BackupSlotCard({ info, loading, controller }: {
+  info: BackupSlotInfo | undefined;
+  loading: boolean;
+  controller: GameController;
+}) {
   const notation = useGameSelector((s) => s.notation, "suffix");
-  const summary = info.summary;
-  /* Hapus cadangan: konfirmasi menampilkan slot, jenis/alasan,
-     dan waktu. Cadangan terlindungi dan cadangan lama memakai
-     langkah kedua yang lebih tegas supaya tidak terhapus oleh
-     satu ketukan tidak sengaja. Batal di langkah mana pun
-     tidak menghapus apa pun. */
-  const [confirmStep, setConfirmStep] = useState<0 | 1 | 2>(0);
-  const [deleting, setDeleting] = useState(false);
-  const extraConfirm = info.kind === "protected" || info.kind === "legacy";
-  const whenText = info.updatedAt
+  const summary = info?.summary ?? null;
+  const filled = !!info?.updatedAt;
+  const [confirm, setConfirm] = useState<"simpan" | "muat" | "hapus" | null>(null);
+  const [busy, setBusy] = useState(false);
+  const whenText = info?.updatedAt
     ? new Date(info.updatedAt).toLocaleString("id-ID")
     : "";
+  const summaryText = summary
+    ? `${fmt(summary.coins, notation)} koin \u2022 ${fmtFull(summary.gems)} permata \u2022 ${fmtFull(summary.catches)} ikan \u2022 ${summary.unlockedZoneIds.length}/${ZONES.length} zona`
+    : "";
+  const doSave = () => {
+    setConfirm(null);
+    setBusy(true);
+    void controller.saveManualBackup().finally(() => setBusy(false));
+  };
   const doDelete = () => {
-    setConfirmStep(0);
-    setDeleting(true);
-    void controller.deleteBackup(info)
-      .finally(() => setDeleting(false));
+    if (!info) return;
+    setConfirm(null);
+    setBusy(true);
+    void controller.deleteBackup(info).finally(() => setBusy(false));
+  };
+  const doLoad = () => {
+    if (!summary) return;
+    setConfirm(null);
+    setBusy(true);
+    void controller.applyImported(summary, "Slot Cadangan")
+      .finally(() => setBusy(false));
   };
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-2xl bg-black/20 px-3 py-2 ring-1 ring-[var(--border)]">
-      <span className="min-w-0 flex-1">
-        <span className="font-game block text-sm font-bold leading-tight">{info.label}</span>
-        <span className="block text-xs text-[var(--dim)]">
-          {!info.updatedAt
-            ? `Slot ${info.slot} • Masih kosong`
-            : summary
-              ? `Slot ${info.slot} • ${whenText} • ${fmt(summary.coins, notation)} koin • ${fmtFull(summary.gems)} permata • ${fmtFull(summary.catches)} ikan • ${summary.unlockedZoneIds.length}/${ZONES.length} zona`
-              : `Slot ${info.slot} • ${whenText} • isi tidak bisa dibaca`}
-        </span>
+    <div className="rounded-2xl bg-black/20 px-3 py-3 ring-1 ring-[var(--border)]">
+      <span className="font-game block text-base font-bold leading-tight">
+        Slot Cadangan
       </span>
-      {summary && (
-        <button type="button" disabled={deleting}
-          onClick={() => controller.restoreBackup(info)}
-          aria-label={`Pulihkan ${info.label}`}
-          className="font-game min-h-11 shrink-0 ph-panel-soft ph-btn rounded-full px-3.5 py-1.5 text-sm font-bold ring-1 ring-[var(--border)] disabled:opacity-50">
-          Pulihkan
-        </button>
-      )}
-      {info.updatedAt && (
-        <button type="button" disabled={deleting}
-          onClick={() => setConfirmStep(1)}
-          aria-label={`Hapus ${info.label} slot ${info.slot}`}
-          className="font-game min-h-11 shrink-0 rounded-full bg-red-100 px-3.5 py-1.5 text-sm font-bold text-red-700 ring-1 ring-red-400 disabled:opacity-50">
-          {deleting ? "Menghapus…" : "Hapus"}
-        </button>
-      )}
-      {confirmStep === 1 && (
+      <span className="block pt-0.5 text-xs text-[var(--dim)]" role="status">
+        {loading
+          ? "Memuat slot cadangan\u2026"
+          : !filled
+            ? "Masih kosong"
+            : summary
+              ? `${whenText} \u2022 ${summaryText}`
+              : `${whenText} \u2022 isi tidak bisa dibaca`}
+      </span>
+      <div className="flex flex-wrap gap-2 pt-3">
+        {!filled ? (
+          <button type="button" disabled={busy || loading} onClick={doSave}
+            aria-label="Tambah cadangan, simpan progres sekarang ke Slot Cadangan"
+            className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
+            {busy ? "Menyimpan\u2026" : "Tambah Cadangan"}
+          </button>
+        ) : (
+          <>
+            <button type="button" disabled={busy}
+              onClick={() => setConfirm("simpan")}
+              aria-label="Simpan progres sekarang ke Slot Cadangan, menimpa isi slot"
+              className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
+              Simpan
+            </button>
+            <button type="button" disabled={busy || !summary}
+              onClick={() => setConfirm("muat")}
+              aria-label="Muat Slot Cadangan, ganti progres berjalan dengan isi slot"
+              className="font-game min-h-11 shrink-0 whitespace-nowrap ph-panel-soft ph-btn rounded-full px-4 py-2 text-sm font-bold ring-1 ring-[var(--border)] disabled:opacity-50">
+              Muat
+            </button>
+            <button type="button" disabled={busy}
+              onClick={() => setConfirm("hapus")}
+              aria-label="Hapus isi Slot Cadangan"
+              className="font-game min-h-11 shrink-0 whitespace-nowrap rounded-full bg-red-100 px-4 py-2 text-sm font-bold text-red-700 ring-1 ring-red-400 disabled:opacity-50">
+              Hapus
+            </button>
+          </>
+        )}
+      </div>
+      {confirm === "simpan" && (
         <ConfirmDialog
-          title={`Hapus ${info.label}?`}
+          title="Timpa Slot Cadangan?"
           body={(
             <>
-              <p>
-                Slot {info.slot} • {BACKUP_KIND_TEXT[info.kind]} • {info.label}
-              </p>
-              <p className="pt-1">Dibuat {whenText}.</p>
-              <p className="pt-2 font-semibold text-red-200">
-                Cadangan ini dihapus permanen dan tidak bisa dibatalkan
-                atau dipulihkan lagi.
-              </p>
-              <p className="pt-2">
-                Save utama yang sedang berjalan dan cadangan lain
-                tidak ikut terhapus dan tidak berubah.
-              </p>
-              {extraConfirm && (
-                <p className="pt-2">
-                  Ini {info.kind === "legacy"
-                    ? "cadangan lama yang tidak pernah ditimpa otomatis"
-                    : "cadangan terlindungi pengaman sebelum reset/impor"},
-                  jadi ada satu konfirmasi lagi sesudah ini.
-                </p>
-              )}
+              <p>Isi slot sekarang ({whenText}
+                {summaryText ? ` \u2022 ${summaryText}` : ""})
+                diganti progres yang sedang berjalan.</p>
+              <p className="pt-2">Isi lama tidak bisa dimuat lagi
+                sesudah ditimpa.</p>
             </>
           )}
-          confirmLabel={extraConfirm ? "Lanjut hapus" : "Ya, hapus cadangan"}
-          cancelLabel="Batal, simpan cadangan"
-          onCancel={() => setConfirmStep(0)}
-          onConfirm={() => {
-            if (extraConfirm) setConfirmStep(2);
-            else doDelete();
-          }}
+          confirmLabel="Ya, simpan ke slot"
+          cancelLabel="Batal"
+          onCancel={() => setConfirm(null)}
+          onConfirm={doSave}
         />
       )}
-      {confirmStep === 2 && (
+      {confirm === "muat" && summary && (
         <ConfirmDialog
-          title={`Yakin hapus ${info.label}?`}
+          title="Muat Slot Cadangan?"
           body={(
             <>
-              <p>
-                Slot {info.slot} • {BACKUP_KIND_TEXT[info.kind]} • {info.label},
-                dibuat {whenText}.
-              </p>
-              <p className="pt-2 font-semibold text-red-200">
-                {info.kind === "legacy"
-                  ? "Cadangan lama ini satu-satunya salinan dari versi lama dan tidak akan dibuat lagi otomatis."
-                  : "Cadangan terlindungi ini pengamanmu sebelum reset/impor; sesudah dihapus, progres di dalamnya tidak bisa dipulihkan lagi."}
-              </p>
-              <p className="pt-2">
-                Penghapusan permanen dan tidak bisa dibatalkan. Save
-                utama dan cadangan lain tetap utuh.
-              </p>
+              <p>Isi slot: {whenText} \u2022 {summaryText}.</p>
+              <p className="pt-2">Progres yang sedang berjalan
+                diganti isi slot ini. Progres sekarang dicadangkan
+                dulu sebagai pengaman sebelum diganti.</p>
             </>
           )}
-          confirmLabel="Ya, hapus permanen"
+          confirmLabel="Ya, muat slot ini"
+          cancelLabel="Batal"
+          onCancel={() => setConfirm(null)}
+          onConfirm={doLoad}
+        />
+      )}
+      {confirm === "hapus" && (
+        <ConfirmDialog
+          title="Hapus Slot Cadangan?"
+          body={(
+            <>
+              <p>Isi slot ({whenText}
+                {summaryText ? ` \u2022 ${summaryText}` : ""})
+                dihapus permanen dan tidak bisa dimuat lagi.</p>
+              <p className="pt-2">Save utama yang sedang berjalan
+                tidak ikut terhapus dan tidak berubah. Slot yang
+                kosong bisa diisi lagi dengan Tambah Cadangan.</p>
+            </>
+          )}
+          confirmLabel="Ya, hapus cadangan"
           cancelLabel="Batal, simpan cadangan"
-          onCancel={() => setConfirmStep(0)}
+          onCancel={() => setConfirm(null)}
           onConfirm={doDelete}
         />
+      )}
+    </div>
+  );
+}
+
+/* Kolom code redeem: gambar kado + kolom "Masukkan Code" +
+   tombol Klaim, di atas credit. Code tidak ditampilkan di
+   mana pun; hasil klaim (sukses/salah/sudah diklaim) tampil
+   rapi di bawah kolom. Enter di kolom = Klaim. */
+function RedeemRow({ controller }: { controller: GameController }) {
+  const [code, setCode] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [feedback, setFeedback] = useState<{ ok: boolean; message: string } | null>(null);
+  const claim = () => {
+    if (busy) return;
+    setBusy(true);
+    void controller.redeemCode(code)
+      .then((result) => {
+        setFeedback(result);
+        if (result.ok) setCode("");
+      })
+      .finally(() => setBusy(false));
+  };
+  return (
+    <div className="mt-4 border-t border-[var(--border)] pt-4">
+      <div className="flex items-center gap-3">
+        <span aria-hidden="true"
+          className="grid h-14 w-14 shrink-0 place-items-center rounded-2xl bg-gradient-to-b from-[#ff8fab] to-[#e83a6e] text-white shadow-[0_3px_0_rgba(27,34,80,0.35)] ring-2 ring-[#b81f52]">
+          <Gift size={32} strokeWidth={2.2} />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="font-game block text-base font-bold leading-tight">Code Redeem</span>
+          <span className="block text-xs text-[var(--dim)]">
+            Punya code hadiah? Masukkan di sini, tiap code hanya bisa diklaim sekali.
+          </span>
+        </span>
+      </div>
+      <form className="flex gap-2 pt-3"
+        onSubmit={(e) => { e.preventDefault(); claim(); }}>
+        <label htmlFor="redeem-code" className="sr-only">Masukkan Code</label>
+        <input id="redeem-code" type="text" value={code}
+          onChange={(e) => { setCode(e.target.value); setFeedback(null); }}
+          placeholder="Masukkan Code"
+          autoComplete="off" autoCorrect="off" autoCapitalize="characters"
+          spellCheck={false} maxLength={32}
+          className="font-game min-h-11 min-w-0 flex-1 rounded-full bg-white/80 px-4 py-2 text-base font-bold uppercase tracking-wide text-[#1b2250] ring-1 ring-[var(--border)] placeholder:font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:text-[#8a94b8]" />
+        <button type="submit" disabled={busy}
+          aria-label="Klaim code redeem"
+          className="ph-toggle-on font-game min-h-11 min-w-[96px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
+          {busy ? "Mengecek…" : "Klaim"}
+        </button>
+      </form>
+      {feedback && (
+        <p role="status"
+          className={`pt-2 text-sm font-semibold ${feedback.ok ? "text-[#1d7a16]" : "text-red-700"}`}>
+          {feedback.message}
+        </p>
       )}
     </div>
   );
@@ -227,10 +307,10 @@ function ResetRow({ controller }: { controller: GameController }) {
             <>
               <p>Seluruh progres diganti game baru dan tutorial mulai lagi
                 dari awal.</p>
-              <p className="pt-2">Save lama dicadangkan dulu ke cadangan
-                terlindungi sebelum reset dan bisa dipulihkan kapan pun
+              <p className="pt-2">Save lama disimpan dulu ke Slot
+                Cadangan sebelum reset dan bisa dimuat lagi kapan pun
                 dari Pengaturan, jadi ini bisa dibatalkan
-                lewat pemulihan cadangan.</p>
+                lewat Muat Slot Cadangan.</p>
             </>
           )}
           confirmLabel="Ya, hapus semua"
@@ -250,31 +330,73 @@ export function SettingsScreen({ controller, onClose,
   updateChecking?: boolean;
   updateMessage?: string | null;
 }) {
-  const notation = useGameSelector((s) => s.notation, "suffix");
   const fxQuality = useGameSelector((s) => s.fxQuality, "sedang");
   const fxReduced = useGameSelector((s) => s.fxReducedMotion, false);
   const sfxVolume = useGameSelector((s) => s.sfxVolume, 0.8);
   const musicVolume = useGameSelector((s) => s.musicVolume, 0.35);
-  const soundOn = useGameSelector((s) => s.sound, true);
   const vibrateOn = useGameSelector((s) => s.fxVibrate, true);
+  const [copyrightOpen, setCopyrightOpen] = useState(false);
   const exportRef = useRef<HTMLTextAreaElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
+  const cardRef = useRef<HTMLDivElement | null>(null);
   const backups = controller.backups;
   const close = onClose ?? controller.goBack;
 
-  /* Popup selalu dibuka dari atas (bagian Suara), bukan
-     posisi gulir terakhir. */
-  useEffect(() => {
+  /* Box text (impor/ekspor save) tidak boleh merebut fokus
+     sendiri saat popup dibuka: di WebView HP fokus itu
+     membuat tampilan lompat ke box text di bawah dan
+     keyboard muncul sendiri. Fokus ke textarea/input hanya
+     diterima bila memang diketuk langsung (atau labelnya),
+     dicapai tombol Tab, atau diminta kode sendiri lewat
+     allowFocusRef (salin manual kode ekspor). */
+  const tapRef = useRef<{ target: EventTarget | null; at: number }>({
+    target: null, at: 0,
+  });
+  const tabKeyAtRef = useRef(0);
+  const allowFocusRef = useRef(false);
+  const interactedRef = useRef(false);
+
+  const resetToTop = () => {
     if (scrollRef.current) scrollRef.current.scrollTop = 0;
+    const active = document.activeElement;
+    if (active instanceof HTMLElement &&
+      (active.tagName === "TEXTAREA" || active.tagName === "INPUT") &&
+      cardRef.current?.contains(active)) {
+      active.blur();
+    }
+  };
+
+  /* Popup selalu dibuka dari atas (bagian Suara), bukan
+     posisi gulir terakhir dan bukan lompat ke box text.
+     Ditegaskan lagi sesudah daftar cadangan selesai dimuat
+     dan sesaat sesudah popup tampil, selama pemain belum
+     menyentuh isi popup. */
+  useEffect(() => {
+    resetToTop();
+    const raf = requestAnimationFrame(() => {
+      if (!interactedRef.current) resetToTop();
+    });
+    const timer = window.setTimeout(() => {
+      if (!interactedRef.current) resetToTop();
+    }, 400);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [backups === undefined]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") close();
+      if (e.key !== "Escape") return;
+      /* Popup copyright di atas Pengaturan: Escape menutup
+         popup itu dulu, Pengaturan tetap terbuka. */
+      if (copyrightOpen) setCopyrightOpen(false);
+      else close();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
+  }, [close, copyrightOpen]);
 
   return (
     <div className="anim-fade-in fixed inset-0 z-[55] grid place-items-center px-3 py-4"
@@ -283,7 +405,36 @@ export function SettingsScreen({ controller, onClose,
       <button type="button" aria-label="Tutup Pengaturan"
         onClick={close}
         className="absolute inset-0 h-full w-full bg-black/65" />
-      <div className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col">
+      <div ref={cardRef}
+        onPointerDownCapture={(e) => {
+          tapRef.current = { target: e.target, at: Date.now() };
+          interactedRef.current = true;
+        }}
+        onKeyDownCapture={(e) => {
+          if (e.key === "Tab") tabKeyAtRef.current = Date.now();
+        }}
+        onFocusCapture={(e) => {
+          const el = e.target;
+          if (!(el instanceof HTMLElement) ||
+            (el.tagName !== "TEXTAREA" && el.tagName !== "INPUT")) return;
+          const now = Date.now();
+          const tapped = tapRef.current;
+          const tapIsForEl = now - tapped.at < 1000 &&
+            (tapped.target === el ||
+              (tapped.target instanceof HTMLLabelElement &&
+                tapped.target.htmlFor === el.id));
+          if (allowFocusRef.current || tapIsForEl ||
+            now - tabKeyAtRef.current < 1000) {
+            allowFocusRef.current = false;
+            return;
+          }
+          /* Fokus bukan dari ketukan pemain: lepas lagi dan
+             kembali ke atas, keyboard tidak muncul sendiri. */
+          el.blur();
+          resetToTop();
+          requestAnimationFrame(resetToTop);
+        }}
+        className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col">
         {/* Cincin spiral buku catatan di tepi atas card. */}
         <div className="pointer-events-none absolute inset-x-0 -top-4 flex justify-between px-9"
           aria-hidden="true">
@@ -304,27 +455,16 @@ export function SettingsScreen({ controller, onClose,
           <Ribbon>Suara</Ribbon>
           <VolumeRow
             label="Suara Latar"
-            sublabel="Ambience air & pad lembut, mulai sesudah ketukan pertama"
             volume={musicVolume}
             onChange={(next) => controller.setVolumes({ musicVolume: next })}
           />
           <VolumeRow
             label="SFX"
-            sublabel="Efek cipratan, sambaran, dan hadiah"
             volume={sfxVolume}
             onChange={(next) => {
               controller.setVolumes({ sfxVolume: next });
               window.setTimeout(() => controller.sfx.splash(false), 0);
             }}
-          />
-          <ToggleRow
-            label="Suara"
-            sublabel={soundOn
-              ? "Mute utama untuk Suara Latar dan SFX"
-              : "Sedang mati (mute utama), tingkat volume tetap tersimpan"}
-            on={soundOn}
-            onToggle={controller.toggleSound}
-            ariaLabel={soundOn ? "Matikan suara" : "Nyalakan suara"}
           />
 
           <Ribbon>Lainnya</Ribbon>
@@ -361,27 +501,6 @@ export function SettingsScreen({ controller, onClose,
             onToggle={() => controller.setFxVibrate(!vibrateOn)}
             ariaLabel={vibrateOn ? "Matikan getar" : "Nyalakan getar"}
           />
-          <div className="pt-3">
-            <p className="font-game text-base font-bold leading-tight">Format angka</p>
-            <p className="pt-0.5 text-xs text-[var(--dim)]">
-              Singkatan: K ribu, M juta, B miliar, T triliun, dan seterusnya.
-              Notasi ilmiah: contoh 1,23e6 untuk 1.230.000.
-            </p>
-            <div className="flex gap-2 pt-2" role="group" aria-label="Pilih format angka">
-              <button type="button" aria-pressed={notation === "suffix"}
-                aria-label="Pakai format singkatan K M B"
-                onClick={() => controller.setNotation("suffix")}
-                className={`font-game min-h-11 flex-1 rounded-xl px-3 py-2 font-bold ${notation === "suffix" ? "ph-toggle-on" : "ph-panel-soft ph-btn"}`}>
-                Singkatan (K, M, B…)
-              </button>
-              <button type="button" aria-pressed={notation === "scientific"}
-                aria-label="Pakai format notasi ilmiah"
-                onClick={() => controller.setNotation("scientific")}
-                className={`font-game min-h-11 flex-1 rounded-xl px-3 py-2 font-bold ${notation === "scientific" ? "ph-toggle-on" : "ph-panel-soft ph-btn"}`}>
-                Ilmiah (1,23e6)
-              </button>
-            </div>
-          </div>
           <div className="flex items-center gap-2 pt-3">
             <span className="min-w-0 flex-1">
               <span className="font-game block text-base font-bold leading-tight">Petunjuk Menu</span>
@@ -441,8 +560,8 @@ export function SettingsScreen({ controller, onClose,
 
           <p className="pt-3 text-sm text-[var(--dim)]">
             Ekspor save buat cadangan atau pindah perangkat. Impor akan mengganti progres
-            yang sedang berjalan, tapi save sekarang otomatis dicadangkan dulu ke
-            cadangan terlindungi sebelum impor.
+            yang sedang berjalan, tapi save sekarang otomatis disimpan dulu ke
+            Slot Cadangan sebelum impor.
             Kode ekspor lama tetap diterima dan dimigrasi otomatis.
           </p>
           <div className="flex flex-wrap gap-2 pt-3">
@@ -459,12 +578,14 @@ export function SettingsScreen({ controller, onClose,
             <div className="pt-3">
               <label htmlFor="export-save-text" className="text-sm font-semibold">Kode ekspor save</label>
               <textarea id="export-save-text" ref={exportRef} value={controller.exportText} readOnly rows={3}
+                autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 onFocus={(e) => e.target.select()}
                 className="mt-1 w-full break-all rounded-2xl bg-black/25 px-3 py-2 text-xs text-[var(--text)] ring-1 ring-[var(--border)]" />
               <button type="button"
                 onClick={() => {
                   void controller.copyText(controller.exportText, "Kode ekspor tersalin.").then((ok) => {
                     if (!ok) {
+                      allowFocusRef.current = true;
                       exportRef.current?.focus();
                       exportRef.current?.select();
                       controller.showNotice("Salin manual dari kotak teks yang sudah terpilih.");
@@ -479,24 +600,17 @@ export function SettingsScreen({ controller, onClose,
 
           <div className="mt-4 border-t border-[var(--border)] pt-4">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              <ShieldAlert size={16} className="text-[#2f7ee8]" /> Cadangan lokal
+              <ShieldAlert size={16} className="text-[#2f7ee8]" /> Cadangan
             </p>
             <p className="pt-1 text-xs text-[var(--dim)]">
-              Cadangan terlindungi sebelum reset/impor terpisah dari cadangan bergilir:
-              auto-prestige, cadangan berkala 30 menit, prestige, migrasi, dan bermain
-              sesudah reset tidak pernah menggusurnya. Cadangan bergilir hanya berputar
-              di tiga slotnya sendiri. Cadangan lama tidak pernah ditimpa otomatis.
-              Pilih sendiri mana yang dipulihkan; sebelum pulihkan, save berjalan
-              dicadangkan dulu sebagai pengaman bergilir. Tombol Hapus menghapus
-              satu cadangan permanen sesudah konfirmasi (cadangan terlindungi dan
-              cadangan lama dikonfirmasi dua kali); save utama tidak ikut terhapus,
-              dan slot yang kosong bisa dipakai lagi cadangan kelasnya.
+              Satu slot saja: simpan progres sekarang, muat lagi
+              kapan pun, atau hapus isinya.
             </p>
-            <div className="flex flex-col gap-2 pt-2">
-              {backups === undefined && <p className="text-sm text-[var(--dim)]">Memuat daftar cadangan…</p>}
-              {backups?.map((info) => (
-                <BackupRow key={info.slot} info={info} controller={controller} />
-              ))}
+            <div className="pt-2">
+              <BackupSlotCard
+                info={backups?.find((b) => b.kind === "manual")}
+                loading={backups === undefined}
+                controller={controller} />
             </div>
           </div>
 
@@ -523,15 +637,62 @@ export function SettingsScreen({ controller, onClose,
             </button>
           </div>
 
-          <p className="border-t border-[var(--border)] pt-4 text-center">
-            <span className="font-game block text-lg font-bold">Galatamax Abyss</span>
+          <RedeemRow controller={controller} />
+
+          <p className="pt-5 text-center">
+            <span className="font-game block text-lg font-bold">Lost Fish</span>
+            <span className="font-game block pt-1 text-sm font-bold">
+              oleh driannmlnaa
+            </span>
             <span className="block pt-0.5 text-xs text-[var(--dim)]">
+              GitHub: driannmlnaa
+            </span>
+            <span className="block pt-1.5 text-xs text-[var(--dim)]">
               Versi {GAME_VERSION} • Game incremental memancing — 16 zona,
               100 ikan, dari Kolam Desa sampai Inti Samudra Semesta.
             </span>
           </p>
+          {/* Credit paling bawah, di bawah nama: logo ©,
+              diketuk membuka popup copyright. */}
+          <div className="flex justify-center pt-3">
+            <button type="button" onClick={() => setCopyrightOpen(true)}
+              aria-label="Lihat copyright"
+              className="font-game flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold text-[var(--dim)]">
+              <Copyright size={18} aria-hidden="true" />
+              Copyright
+            </button>
+          </div>
         </div>
       </div>
+      {copyrightOpen && (
+        <PopupCard title="Copyright" zClass="z-[70]" scroll
+          onClose={() => setCopyrightOpen(false)}>
+          <p className="font-game flex items-center justify-center gap-1.5 text-center text-lg font-bold">
+            <Copyright size={20} aria-hidden="true" />
+            Lost Fish
+          </p>
+          <p className="font-game pt-1 text-center text-sm font-bold">
+            oleh driannmlnaa
+          </p>
+          <p className="pt-4 text-sm leading-relaxed">
+            Musik latar:{" "}
+            <a href="https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track"
+              target="_blank" rel="noreferrer"
+              aria-label="Sumber musik latar First Light Particles oleh Yoiyami di OpenGameArt"
+              className="font-semibold text-[#1d6fd1] underline">
+              “First Light Particles” — Yoiyami
+            </a>{" "}
+            (OpenGameArt), lisensi{" "}
+            <a href="https://creativecommons.org/publicdomain/zero/1.0/"
+              target="_blank" rel="noreferrer"
+              aria-label="Lisensi CC0 1.0 Universal"
+              className="font-semibold text-[#1d6fd1] underline">
+              CC0 1.0
+            </a>{" "}
+            (bebas copyright).
+          </p>
+        </PopupCard>
+      )}
     </div>
   );
 }

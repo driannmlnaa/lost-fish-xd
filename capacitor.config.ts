@@ -2,7 +2,7 @@ import type { CapacitorConfig } from "@capacitor/cli";
 
 const config: CapacitorConfig = {
   appId: "io.github.driannmlnaa.galatamaxabyss",
-  appName: "Galatamax Abyss",
+  appName: "Lost Fish",
   webDir: "dist",
   backgroundColor: "#141a4d",
   android: {

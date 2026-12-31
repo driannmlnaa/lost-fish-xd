@@ -127,8 +127,8 @@ check("offlineGain cap 12 jam", near(offlineGain(s, 100 * 3600),
   offlineGainFor(cpsOf(s), offlineRate(s), 100 * 3600)));
 check("tickGain", near(tickGain(s, 3600),
   tickGainFor(cpsOf(s), offlineRate(s), 3600)));
-check("bonus manual live = 0,90 cps x fase siang 1,03",
-  near(manualCatchBonus(s), manualBonusFor(cpsOf(s)) * 1.03));
+check("bonus manual live = 0,90 cps x joran bambu 1,02 x fase siang 1,03",
+  near(manualCatchBonus(s), manualBonusFor(cpsOf(s)) * 1.02 * 1.03));
 check("bonus auto-cast live = 35% bonus manual",
   near(manualCatchBonus(s, "auto"), manualCatchBonus(s) * 0.35));
 check("rollCatch memuat bonus manual live", (() => {

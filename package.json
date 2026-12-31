@@ -2,7 +2,7 @@
   "name": "galatamax-abyss",
   "version": "1.1.1",
   "private": true,
-  "description": "Galatamax Abyss — game incremental memancing: 16 zona, 100 ikan, panel bawah persisten, save lokal di perangkat.",
+  "description": "Lost Fish — game incremental memancing: 16 zona, 100 ikan, panel bawah persisten, save lokal di perangkat.",
   "type": "module",
   "scripts": {
     "android:debug": "bun run cap:sync && cd android && ./gradlew assembleDebug",
@@ -11,9 +11,9 @@
     "build:android-web": "bun run assets && tsc --noEmit -p tsconfig.json && VITE_BASE=./ vite build",
     "build:pages": "bun run assets && tsc --noEmit -p tsconfig.json && vite build",
     "cap:sync": "bun run build:android-web && cap sync android",
-    "dev": "vite",
+    "dev": "bun run assets && vite",
     "preview": "vite preview",
-    "test": "bun sim/run-all.ts",
+    "test": "bun run assets && bun sim/run-all.ts",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "assets": "bun scripts/generate-assets.mjs"
   },

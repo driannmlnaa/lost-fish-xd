@@ -1,6 +1,7 @@
 /* Fredoka Variable (SIL OFL 1.1) diimpor dari paket npm
    @fontsource-variable/fredoka di main.tsx supaya repo
-   hanya berisi teks dan PWA/APK offline tetap sama. */
+   hanya berisi teks dan PWA/APK offline tetap sama;
+   tidak ada @import font web yang memblokir CSS. */
 @import "tailwindcss";
 /* Area aman bawah (gesture bar Android / home indicator). */
 @utility pb-safe {
@@ -144,6 +145,36 @@ input:not([type="checkbox"], [type="radio"]) {
   }
 }
 
+/* Ketuk di mana pun (termasuk tengah adegan/air/character)
+   tidak boleh memunculkan blok hitam transparan bawaan
+   WebView Android: highlight sentuh dimatikan di semua
+   elemen, bukan hanya body (di sebagian WebView tidak
+   menurun ke tombol besar tak terlihat). */
+*, *::before, *::after {
+  -webkit-tap-highlight-color: transparent;
+}
+/* Area ketuk adegan yang tak terlihat: tetap benar-benar
+   transparan saat ditekan/difokus sentuh — tanpa latar,
+   bayangan, outline, atau geser turun tombol biasa.
+   Fokus keyboard (:focus-visible) tetap terlihat. */
+button.scene-tap {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  -webkit-tap-highlight-color: transparent;
+  -webkit-user-select: none;
+  user-select: none;
+  touch-action: manipulation;
+}
+button.scene-tap:active:not(:disabled),
+button.scene-tap:focus:not(:focus-visible) {
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  transform: none;
+}
+
 .font-game { font-family: var(--font-game); }
 
 @keyframes bob {
@@ -177,7 +208,7 @@ input:not([type="checkbox"], [type="radio"]) {
   100% { transform: translateY(10px) rotate(38deg); opacity: 0; }
 }
 @keyframes glowPulse {
-  0%, 100% { filter: drop-shadow(0 0 5px rgba(255, 201, 60, 0.95)); }
+  0%, 100% { filter: drop-shadow(0 0 5px rgba(245, 158, 11, 0.55)); }
   50% { filter: drop-shadow(0 0 18px rgba(255, 201, 60, 1)); }
 }
 @keyframes shakeX {
@@ -270,12 +301,19 @@ button:active:not(:disabled) {
   animation: splashParticle 0.62s cubic-bezier(0.2, 0.7, 0.4, 1) both;
 }
 
-/* Koin terbang melengkung ke HUD (58) + angka berdenyut. */
+/* Koin terbang melengkung ke bar koin di tengah atas HUD
+   (58) + angka berdenyut. Tujuan diukur dari elemen bar
+   koin (data-coin-target) dan dikirim lewat --coin-dx/dy;
+   fallback -19vw/-42vh juga mendarat di bar koin, bukan
+   profil di kiri atas. Begitu kena bar koin langsung
+   hilang (opacity 0 di 100%, elemen dicabut CoinFly
+   sesudah animasi selesai) — tidak freeze nempel di bar. */
 @keyframes coinFly {
   0% { transform: translate(0, 0) scale(0.7); opacity: 0; }
   12% { opacity: 1; }
-  55% { transform: translate(-24vw, -34vh) scale(1.05); opacity: 1; }
-  100% { transform: translate(-42vw, -44vh) scale(0.55); opacity: 0.15; }
+  55% { transform: translate(calc(var(--coin-dx, -19vw) * 0.55), calc(var(--coin-dy, -42vh) * 0.82)) scale(1.05); opacity: 1; }
+  88% { opacity: 1; }
+  100% { transform: translate(var(--coin-dx, -19vw), var(--coin-dy, -42vh)) scale(0.4); opacity: 0; }
 }
 .anim-coin-fly { animation: coinFly 0.92s cubic-bezier(0.3, 0.6, 0.3, 1) both; }
 @keyframes hudPulse {
@@ -349,7 +387,7 @@ button:active:not(:disabled) {
 /* Sorotan tutorial (86): cincin emas berdenyut di tombol yang
    sedang diajarkan; tidak menghalangi ketukan tombol itu. */
 @keyframes tutorialRing {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(255, 201, 60, 0.95), 0 0 0 7px rgba(255, 201, 60, 0.28); }
+  0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55), 0 0 0 7px rgba(255, 201, 60, 0.28); }
   50% { box-shadow: 0 0 0 3px rgba(255, 201, 60, 1), 0 0 0 12px rgba(255, 201, 60, 0.08); }
 }
 .tutorial-highlight {
@@ -390,8 +428,8 @@ button:active:not(:disabled) {
 /* Node pohon skill (82): tersedia menyala berdenyut lembut,
    dimiliki paling terang, terkunci redup. */
 @keyframes skillAvailable {
-  0%, 100% { filter: drop-shadow(0 0 4px rgba(255, 201, 60, 0.75)); }
-  50% { filter: drop-shadow(0 0 11px rgba(255, 201, 60, 0.95)); }
+  0%, 100% { filter: drop-shadow(0 0 4px rgba(245, 158, 11, 0.35)); }
+  50% { filter: drop-shadow(0 0 11px rgba(245, 158, 11, 0.55)); }
 }
 .anim-skill-available { animation: skillAvailable 1.9s ease-in-out infinite; }
 .skill-map-viewport {
@@ -455,6 +493,28 @@ button:active:not(:disabled) {
     0 4px 10px rgba(254, 159, 7, 0.35);
 }
 .btn-sambal:disabled { opacity: 0.72; }
+/* Tombol Coba lagi loading screen: tema krem panel game
+   (bukan hijau polos), teks navy, tepi biru lembut,
+   bayangan bawah tebal yang menyusut saat ditekan. */
+.btn-krem-loading {
+  background: linear-gradient(180deg, #fffdf4 0%, #fff6e3 70%, #ffefcf 100%);
+  color: #1b2250;
+  border: 2px solid #7ea6e8;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -4px 0 rgba(126, 166, 232, 0.35),
+    0 4px 0 rgba(70, 83, 138, 0.5),
+    0 8px 18px rgba(70, 83, 138, 0.25);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-krem-loading:active {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -2px 0 rgba(126, 166, 232, 0.35),
+    0 1px 0 rgba(70, 83, 138, 0.5),
+    0 3px 8px rgba(70, 83, 138, 0.25);
+}
 /* Pegangan lembar detail: pil navy terang di panel gelap. */
 .pegangan-bambu {
   background: linear-gradient(180deg, #a9c6f2, #6f9fe3);
@@ -503,6 +563,46 @@ button:active:not(:disabled) {
     0 6px 0 rgba(70, 83, 138, 0.5),
     0 18px 40px rgba(9, 11, 38, 0.45);
   color: #1b2250;
+}
+/* Popup notifikasi transparan (permintaan Andrian): kaca
+   navy tembus pandang, adegan di belakang tetap kelihatan;
+   teks putih + bayangan teks + blur latar supaya tetap
+   terbaca di langit terang maupun air/panel gelap. */
+.ph-notice {
+  background: linear-gradient(180deg,
+    rgba(38, 48, 110, 0.58), rgba(18, 22, 61, 0.64));
+  border: 2px solid rgba(255, 255, 255, 0.45);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 8px 24px rgba(9, 11, 38, 0.35);
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(9, 11, 38, 0.85);
+  backdrop-filter: blur(7px) saturate(1.25);
+  -webkit-backdrop-filter: blur(7px) saturate(1.25);
+}
+/* Tombol Peta di beranda (di atas Auto): putih keabuan
+   terang, tidak gelap (permintaan Andrian); teks navy dan
+   harga tetap terbaca, thumbnail zona dicuci terang di
+   markup-nya. */
+.ph-map-btn {
+  background: linear-gradient(180deg, #ffffff 0%, #eef1f6 70%, #e2e7ef 100%);
+  border: 2px solid #b9c2d4;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.95),
+    inset 0 -4px 0 rgba(148, 163, 190, 0.35),
+    0 3px 0 rgba(110, 124, 152, 0.45),
+    0 6px 14px rgba(9, 11, 38, 0.25);
+  color: #1b2250;
+}
+@keyframes noticeOut {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to { opacity: 0; transform: translateY(6px) scale(0.97); }
+}
+.anim-notice-out { animation: noticeOut 0.2s ease-in both; }
+.fx-reduced .anim-notice-out { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-notice-out { animation: none !important; }
 }
 .ph-btn {
   transition: transform 0.08s ease, box-shadow 0.08s ease, filter 0.08s ease;
@@ -1106,6 +1206,10 @@ main input::placeholder, main textarea::placeholder {
 .ph-settings-card textarea {
   background: #ffffff;
   color: #1b2250;
+  /* Body user-select:none buat game; box text tetap harus
+     bisa diketuk/dipilih teksnya seperti input biasa. */
+  user-select: text;
+  -webkit-user-select: text;
 }
 .ph-settings-card textarea::placeholder { color: #7c89b8; }
 .ph-settings-card [class~="bg-black/20"],
@@ -1323,23 +1427,41 @@ section .text-white, nav .text-white {
   color: #1d6fd1;
   z-index: 1;
 }
+/* Ikon info kecil bulat: min-height 0 melawan aturan global
+   tombol 44px yang dulu menariknya jadi lonjong menutupi
+   deskripsi; area sentuh tetap 44px lewat ::after tak terlihat. */
 .ph-info-btn {
   position: absolute;
   right: 92px;
-  top: -5px;
+  top: -4px;
   display: grid;
   place-items: center;
-  width: 32px;
-  height: 32px;
+  width: 26px;
+  height: 26px;
+  min-width: 0;
+  min-height: 0;
+  max-width: 26px;
+  max-height: 26px;
+  box-sizing: border-box;
+  aspect-ratio: 1;
+  flex: none;
+  padding: 0;
   border-radius: 999px;
   background: radial-gradient(circle at 35% 30%, #ffe082, #ffb703 75%);
-  border: 3px solid #8a5a00;
-  box-shadow: 0 3px 0 rgba(120, 70, 0, 0.55);
+  border: 2px solid #8a5a00;
+  box-shadow: 0 2px 0 rgba(120, 70, 0, 0.55);
   color: #5c3d00;
   font-family: var(--font-game);
   font-weight: 700;
-  font-size: 17px;
+  font-size: 14px;
+  line-height: 1;
   z-index: 1;
+}
+.ph-info-btn::after {
+  content: "";
+  position: absolute;
+  inset: -9px;
+  border-radius: 999px;
 }
 .ph-price-col {
   display: flex;

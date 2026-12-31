@@ -114,7 +114,7 @@ export function BeforeAfter({ label, before, after }: {
   after: string;
 }) {
   return (
-    <p className="flex items-baseline gap-x-1.5 truncate text-[11px] font-semibold leading-tight">
+    <p className="flex flex-wrap items-baseline gap-x-1.5 text-[11px] font-semibold leading-tight">
       <span className="text-[var(--dim)]">{label}:</span>
       <span>{before}</span>
       <span aria-hidden="true" className="text-[#ffc93c]">→</span>

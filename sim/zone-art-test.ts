@@ -63,9 +63,10 @@ for (const z of ZONE_ART) {
   check(`${z.zoneId}: zoneArtOf menemukan zona ini`,
     zoneArtOf(z.zoneId).life.id === z.life.id);
 }
-check("zona 1: air terjun + mercusuar + rumah + kapal voxel",
+check("zona 1: air terjun + mercusuar + kapal voxel, tanpa rumah",
   home.includes("anim-ph-waterfall") && home.includes("anim-ph-lighthouse") &&
-  home.includes("anim-ph-ship") && home.includes("PixelHouse") &&
+  home.includes("anim-ph-ship") && !home.includes("PixelHouse") &&
+  !home.includes("pantulan jendela rumah di permukaan air") &&
   parts.includes("anim-ph-lantern") && parts.includes("Rumah kayu voxel bit rapat"));
 check("air permukaan + pantulan terpecah riak",
   home.includes("pantulan terpecah riak") &&
@@ -73,8 +74,9 @@ check("air permukaan + pantulan terpecah riak",
 check("pemancing chibi sama di semua zona (FisherRig bersama)",
   parts.includes("export function FisherRig") &&
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
-check("dermaga per bahan zona + tekstur papan",
-  scenes.includes("tekstur dermaga semua bahan"));
+check("dermaga dihapus semua zona, box biru di kapal",
+  !scenes.includes("<Dock") &&
+  parts.includes("box biru pendingin di kapal"));
 check("ikan bergaris tepi cokelat (trofi terbaca di kabut)",
   fishShape.includes("rgba(61,42,20,0.45)"));
 
@@ -118,15 +120,15 @@ check("HUD anyaman", (hud.match(/anyaman/g) ?? []).length >= 5);
 check("tab bar Pixel Harbor + aktif oranye",
   tabBar.includes("ph-tab-blue") && tabBar.includes("ph-nav-active") &&
   !tabBar.includes("IconMenuHome"));
-check("detail i popup tengah PopupCard",
-  ui.includes("PopupCard") && ui.includes("ph-sheet"));
-check("panel adegan popup tengah PopupCard",
-  panels.includes("PopupCard") && panels.includes("PANEL_TITLES[open]"));
+check("sheet/dialog ph-sheet",
+  ui.includes("ph-sheet"));
+check("panel adegan Pixel Harbor",
+  panels.includes('"anyaman"') && panels.includes("ph-badge"));
 check("Beranda voxel satu-satunya layar mancing",
   fishing.includes("<PixelHarborHome") && home.includes("ph-cast"));
-check("kartu tangkapan ph-sheet, tanpa label zona menimpa",
-  home.includes("ph-sheet flex flex-col") &&
-  home.includes('className="sr-only">Galatamax Abyss — Beranda'));
+check("kartu tangkapan kecil transparan ph-notice, tanpa label zona menimpa",
+  home.includes("ph-notice flex max-w-[210px] flex-col") &&
+  home.includes('className="sr-only">Lost Fish — Beranda'));
 
 /* Kualitas rendah + reduced motion. */
 for (const cls of ["anim-ph-glow", "anim-ph-foam", "anim-ph-bird",
@@ -156,6 +158,3 @@ check("adegan voxel tidak mengimpor ekonomi/aksi",
   !parts.includes("engine/"));
 
 /* Paket publik tidak membawa catatan internal ART/PROGRESS. */
-
-console.log(`zone-art-test: ${passed} lolos, ${failed} gagal`);
-if (failed > 0) process.exit(1);

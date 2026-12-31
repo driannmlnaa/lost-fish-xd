@@ -9,11 +9,12 @@ import {
 } from "../data/balance";
 import {
   GENERATORS, RARITIES, UPGRADES, ZONES, zoneById,
-  type GeneratorDef,
+  type GeneratorDef, type UpgradeDef,
 } from "../data/gameData";
 import { skillById, skillPrereq, type SkillDef } from "../data/skills";
 import {
-  GEAR_OPTIONS, combineModifiers, gearById, type Modifiers,
+  GEAR_OPTIONS, combineModifiers, gearById, gearOptionsForSlot,
+  type GearOption, type GearSlotId, type Modifiers,
 } from "../data/gear";
 import {
   dayPhaseAt, eventById, weatherAt, type DayPhaseId, type WeatherId,
@@ -402,6 +403,32 @@ export function generatorPurchase(
 export const upgradeCost = (base: number, growth: number, level: number): number =>
   upgradeCostFor(base, growth, level);
 
+/* Beli talenta sekaligus x1/x10/x100/Max, pola sama dengan
+   generatorPurchase: biaya deret geometri harga per level. */
+export function upgradePurchase(
+  u: UpgradeDef, level: number, coins: number, amt: BuyAmt,
+): { amount: number; cost: number; afford: boolean } {
+  const bulk = (n: number): number => {
+    let total = 0;
+    for (let i = 0; i < n; i++) total += upgradeCost(u.cost, u.growth, level + i);
+    return total;
+  };
+  if (amt === "max") {
+    let amount = 0;
+    let cost = 0;
+    while (amount < 10000) {
+      const next = upgradeCost(u.cost, u.growth, level + amount);
+      if (cost + next > coins) break;
+      cost += next;
+      amount += 1;
+    }
+    if (amount < 1) return { amount: 0, cost: bulk(1), afford: false };
+    return { amount, cost, afford: true };
+  }
+  const cost = bulk(amt);
+  return { amount: amt, cost, afford: coins >= cost };
+}
+
 export const prestigeGain = (s: GameState): number => prestigeGainFor(s.runEarned);
 export const nextGemTarget = (s: GameState): number => nextGemTargetFor(s.runEarned);
 export const prestigeProgress = (s: GameState): number =>
@@ -481,15 +508,50 @@ export const petCatchValue = (s: GameState): number =>
 export const generatorUnlocked = (s: GameState, g: GeneratorDef): boolean =>
   unlockedCount(s) >= g.unlockZone;
 
+/* Tampilan berurutan (permintaan pemilik 31 Des malam):
+   opsi terkunci jauh tidak ditampilkan semua. Kru dan
+   Talenta menampilkan yang sudah dimiliki (jumlah/level
+   > 0) plus satu opsi berikutnya di paling bawah sebagai
+   target; opsi sesudahnya baru muncul setelah opsi paling
+   bawah itu dibeli. Yang sudah dimiliki di urutan mana pun
+   tetap tampil, jadi save lama yang pernah melompat tidak
+   kehilangan apa pun. Item per slot menampilkan yang
+   dimiliki/sudah terbuka zonanya plus satu terkunci
+   berikutnya per slot (syarat zona + harganya tetap
+   kelihatan). Hanya tampilan: mekanik, harga, dan syarat
+   buka tidak berubah. */
+export function visibleGenerators(s: GameState): GeneratorDef[] {
+  const next = GENERATORS.find((g) => !(s.generators[g.id] ?? 0));
+  return GENERATORS.filter((g) =>
+    (s.generators[g.id] ?? 0) > 0 || g === next);
+}
+
+export function visibleUpgrades(s: GameState): UpgradeDef[] {
+  const next = UPGRADES.find((u) => up(s, u.id) === 0);
+  return UPGRADES.filter((u) => up(s, u.id) > 0 || u === next);
+}
+
+export function visibleGearOptions(
+  s: GameState, slot: GearSlotId,
+): GearOption[] {
+  const options = gearOptionsForSlot(slot);
+  const shown = (o: GearOption) =>
+    s.gear.owned.includes(o.id) || unlockedCount(s) >= o.unlockZone;
+  const next = options.find((o) => !shown(o));
+  return options.filter((o) => shown(o) || o === next);
+}
+
 /* Badge menu Kru/Talenta terpisah: Kru = pembantu terjangkau,
-   Talenta = upgrade level terjangkau. */
+   Talenta = upgrade level terjangkau. Hanya opsi yang
+   tampil yang dihitung, supaya badge tidak menyala karena
+   opsi yang masih tersembunyi. */
 export function anyGeneratorAffordable(s: GameState, amt: BuyAmt): boolean {
-  return GENERATORS.some((g) => generatorUnlocked(s, g) &&
+  return visibleGenerators(s).some((g) => generatorUnlocked(s, g) &&
     generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, amt).afford);
 }
 
 export function anyUpgradeAffordable(s: GameState): boolean {
-  return UPGRADES.some((u) =>
+  return visibleUpgrades(s).some((u) =>
     s.coins >= upgradeCost(u.cost, u.growth, up(s, u.id)));
 }
 

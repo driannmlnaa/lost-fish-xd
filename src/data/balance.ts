@@ -887,11 +887,22 @@ export function zoneMechanicSimMultFor(zoneNumber: number): number {
 export const G7 = {
   /* Peralatan pilihan (bukan level): tiap slot satu starter gratis
      + alternatif ber-tradeoff yang dibeli sekali dan dimiliki
-     selamanya (tetap melewati Musim dan Pelayaran). Harga =
-     gearCostBase x mult zona syarat x tierFactor pilihan. Upgrade
-     lama tetap level kekuatan; peralatan mengubah gaya main. */
-  gearCostBase: 15000,
-  gearTierFactors: [0, 1, 2.6, 6] as const,
+     selamanya (tetap melewati Musim dan Pelayaran). Upgrade lama
+     tetap level kekuatan; peralatan mengubah gaya main.
+     Harga (31 Des 2026 malam, permintaan Andrian): item yang
+     terbuka di zona tertentu harganya DI ATAS harga buka zona itu
+     dan DI BAWAH harga buka zona berikutnya — pemain main dulu di
+     zona itu baru kebeli, tidak langsung kebeli pas masuk, dan
+     tidak lebih mahal dari zona berikutnya. Posisi di pita itu
+     diukur skala log (jarak harga zona sangat bervariasi, dari
+     x1,56 zona 8->9 sampai x10.000 zona 4->5): harga =
+     hargaZona x (hargaZonaBerikut / hargaZona) ^ frac.
+     Joran (tangga rarity, item utama zonanya) frac terbesar,
+     item tier 2 di atas tier 1 mengikuti rarity/tingkatnya.
+     Joran zona 16 tidak punya zona berikutnya: target akhir
+     finalRodMult x harga buka zona 16. Starter tier 0 gratis. */
+  gearBandFrac: { joran: 0.3, itemTier1: 0.18, itemTier2: 0.24 } as const,
+  gearFinalRodMult: 4,
 
   zoneMechanics: {
     /* Z13 Pasang Matahari: tangkapan mendarat menumpuk Panas

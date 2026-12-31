@@ -9,11 +9,12 @@ import {
 /* ============================================================
    Pixel Harbor V3+V4+V5 — adegan penuh zona 2-16.
    Kerangka tata letak sama dengan Beranda zona 1 (kanvas
-   941x1672, cakrawala 686, garis belah air 936, dermaga
-   kiri, pemancing chibi yang sama, pelampung 518/903, HUD
+   941x1672, cakrawala 686, garis belah air 936, tanpa dermaga
+   (dihapus semua zona, box biru di kapal), pemancing
+   chibi yang sama, pelampung 518/903, HUD
    dan kontrol menempel dari PixelHarborHome), tetapi tiap
    zona pemandangan SENDIRI: langit, siluet, landmark kiri-
-   kanan, bahan dermaga, dasar air, dan efek berbeda.
+   kanan, dasar air, dan efek berbeda.
    Bukan ganti warna: jembatan bambu+kincir (2), perahu
    dayung+pohon mati+bulan pucat (3), pondok panggung+akar
    bakau raksasa (4), kelapa+gazebo+kapal layar (5),
@@ -31,7 +32,7 @@ import {
    dari PixelHarborHome saat zona 2-16 pertama dibuka.
    Bayangan/cahaya 1-8 tiap zona dari SATU sumber cahaya
    (disebut di tiap adegan): kontak, jatuh searah cahaya,
-   AO bawah landmark/dermaga, cahaya tepi sisi sumber,
+   AO bawah landmark, cahaya tepi sisi sumber,
    pantulan terpecah riak, cahaya lokal, berkas+gelap+ikan
    membayang bawah air, bayangan UI dari tema.
    Tengah bawah air dikosongkan buat ikan/bidik: dekorasi
@@ -191,192 +192,6 @@ function Bubbles({ quality, reduced, color = "#bfe9ff" }: {
           opacity="0.65" className="anim-ph-bubble"
           style={{ animationDelay: `${i * 0.8}s` }} />
       ))}
-    </g>
-  );
-}
-
-/* Dermaga kiri 0-43% / 48-58% dengan bahan per zona.
-   shadowDx mengikuti arah jatuh bayangan sumber cahaya. */
-function Dock({ variant, shadowDx, postColor, topColor, frontColor }: {
-  variant: "bambu" | "papan" | "akar" | "pasir" | "besi"
-    | "kristal" | "bintang" | "rel" | "obsidian" | "awan"
-    | "batu" | "logam" | "cermin" | "emas" | "inti";
-  shadowDx: number;
-  postColor: string;
-  topColor: string;
-  frontColor: string;
-}) {
-  return (
-    <g>
-      <polygon points={`${shadowDx},900 ${405 + shadowDx},852 ${405 + shadowDx},900 ${shadowDx},952`}
-        fill="rgba(6,24,66,0.35)" />
-      {[52, 168, 292, 372].map((x) => (
-        <g key={x}>
-          <rect x={x} y="856" width="26" height="330" fill={postColor} />
-          <rect x={x} y={SPLIT} width="26" height="250" fill="#0a2a4a" opacity="0.45" />
-          {variant === "bambu" && [900, 960, 1020, 1080].map((y) => (
-            <rect key={y} x={x - 2} y={y} width="30" height="7" fill="#3f7a2e" />
-          ))}
-          {variant === "akar" && (
-            <path d={`M${x + 13} 940 Q${x - 26} 1020 ${x - 34} 1120 M${x + 13} 940 Q${x + 44} 1030 ${x + 52} 1130`}
-              stroke={postColor} strokeWidth="13" fill="none" strokeLinecap="round" />
-          )}
-          {variant === "besi" && (
-            <path d={`M${x} 900 L${x + 26} 980 M${x + 26} 900 L${x} 980`}
-              stroke="#1b2a4a" strokeWidth="7" />
-          )}
-        </g>
-      ))}
-      <polygon points="0,812 405,812 432,852 0,852" fill={topColor} />
-      {variant === "bambu" && [0, 1, 2, 3].map((i) => (
-        <g key={i}>
-          <rect x="0" y={814 + i * 10} width="418" height="7" rx="3.5"
-            fill={shade(topColor, vary(i * 3) + 0.08)} />
-          {[70, 190, 310].map((x) => (
-            <rect key={x} x={x + i * 14} y={813 + i * 10} width="6" height="9"
-              fill="#3f7a2e" />
-          ))}
-        </g>
-      ))}
-      {(variant === "papan" || variant === "akar" || variant === "pasir"
-        || variant === "rel" || variant === "awan"
-        || variant === "batu" || variant === "emas") &&
-        Array.from({ length: 8 }, (_, i) => (
-          <line key={i} x1={i * 54} y1="812" x2={i * 54 + 14} y2="852"
-            stroke={shade(topColor, -0.3)} strokeWidth="5" />
-        ))}
-      {variant === "besi" && (
-        <g>
-          <rect x="0" y="846" width="432" height="7" fill="#ffd23c" opacity="0.85" />
-          {[30, 110, 190, 270, 350, 410].map((x) => (
-            <circle key={x} cx={x} cy="830" r="4.5" fill="#aab4d8" />
-          ))}
-        </g>
-      )}
-      {variant === "pasir" && (
-        <ellipse cx="70" cy="856" rx="120" ry="16" fill="#e8d8a8" opacity="0.8" />
-      )}
-      {variant === "kristal" && (
-        <g>
-          <rect x="0" y="844" width="432" height="7" fill="#f0abfc" opacity="0.9" />
-          {[36, 128, 224, 322, 402].map((x, i) => (
-            <polygon key={x}
-              points={`${x},852 ${x + 11},${812 - (i % 3) * 9} ${x + 22},852`}
-              fill={i % 2 ? "#e879f9" : "#67e8f9"} opacity="0.92" />
-          ))}
-        </g>
-      )}
-      {variant === "bintang" && (
-        <g fill="#fef9c3">
-          {[42, 118, 196, 276, 352, 410].map((x, i) => (
-            <polygon key={x}
-              points={`${x},${824 + (i % 2) * 12} ${x + 5},${834 + (i % 2) * 12} ${x + 14},${836 + (i % 2) * 12} ${x + 7},${842 + (i % 2) * 12} ${x + 9},${852 + (i % 2) * 12} ${x},${846 + (i % 2) * 12} ${x - 9},${852 + (i % 2) * 12} ${x - 7},${842 + (i % 2) * 12} ${x - 14},${836 + (i % 2) * 12} ${x - 5},${834 + (i % 2) * 12}`}
-              opacity="0.95" />
-          ))}
-        </g>
-      )}
-      {variant === "rel" && (
-        <g>
-          {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => (
-            <rect key={i} x={8 + i * 54} y="820" width="34" height="26" rx="4"
-              fill="#4a3220" />
-          ))}
-          <rect x="0" y="824" width="432" height="7" fill="#aab4d8" />
-          <rect x="0" y="840" width="432" height="7" fill="#8a94b8" />
-        </g>
-      )}
-      {variant === "obsidian" && (
-        <g>
-          <polyline points="0,848 90,838 170,850 262,840 340,852 432,842"
-            stroke="#ff7a3c" strokeWidth="5" fill="none" strokeLinecap="round" />
-          {[60, 200, 336].map((x) => (
-            <polygon key={x} points={`${x},852 ${x + 12},818 ${x + 24},852`}
-              fill="#241332" stroke="#c77dff" strokeWidth="3" />
-          ))}
-        </g>
-      )}
-      {variant === "awan" && (
-        <g fill="#ffffff">
-          {[30, 110, 196, 284, 368].map((x, i) => (
-            <g key={x} opacity={0.92 - (i % 2) * 0.12}>
-              <ellipse cx={x} cy="862" rx="52" ry="24" />
-              <ellipse cx={x + 34} cy="852" rx="38" ry="20" />
-            </g>
-          ))}
-        </g>
-      )}
-      {variant === "batu" && (
-        <g>
-          {[24, 120, 226, 336].map((x, i) => (
-            <ellipse key={x} cx={x} cy={820 + (i % 2) * 16} rx="34" ry="11"
-              fill="#5f7a6a" opacity="0.85" />
-          ))}
-          <polyline points="0,848 110,840 220,850 330,842 432,850"
-            stroke="#9fc4ae" strokeWidth="5" fill="none" opacity="0.7" />
-        </g>
-      )}
-      {variant === "logam" && (
-        <g>
-          <rect x="0" y="812" width="432" height="10" fill="#3a3f4a" />
-          {[16, 76, 136, 196, 256, 316, 376, 418].map((x) => (
-            <circle key={x} cx={x} cy="832" r="5" fill="#ffb26b" />
-          ))}
-          <polyline points="0,848 90,838 180,850 270,840 360,850 432,842"
-            stroke="#ff6d00" strokeWidth="6" fill="none" strokeLinecap="round" />
-        </g>
-      )}
-      {variant === "cermin" && (
-        <g>
-          <rect x="0" y="812" width="432" height="12" fill="#e8f4ff" opacity="0.9" />
-          {[60, 170, 280, 390].map((x) => (
-            <polygon key={x} points={`${x},852 ${x + 14},816 ${x + 28},852`}
-              fill="#bfe3ff" stroke="#ffffff" strokeWidth="3" />
-          ))}
-        </g>
-      )}
-      {variant === "emas" && (
-        <g>
-          <rect x="0" y="842" width="432" height="8" fill="#ffd23c" />
-          {[48, 148, 248, 348].map((x) => (
-            <circle key={x} cx={x} cy="828" r="8" fill="#ffe9a8"
-              stroke="#b8860b" strokeWidth="3" />
-          ))}
-        </g>
-      )}
-      {variant === "inti" && (
-        <g>
-          <polyline points="0,844 80,832 160,846 240,834 320,846 432,836"
-            stroke="#f72585" strokeWidth="6" fill="none" strokeLinecap="round" />
-          {[70, 200, 330].map((x) => (
-            <circle key={x} cx={x} cy="826" r="7" fill="#ff8fab" />
-          ))}
-        </g>
-      )}
-      <rect x="0" y="852" width="432" height="34" fill={frontColor} />
-      <rect x="0" y="852" width="432" height="8" fill={shade(frontColor, 0.18)} />
-      <rect x="0" y="878" width="432" height="8" fill="rgba(10,16,52,0.35)" />
-      {/* V6 tekstur dermaga semua bahan: serat/bintik per papan
-          + paku, mengikuti warna atas dermaga zona ini */}
-      {Array.from({ length: 8 }, (_, i) => (
-        <g key={`gr${i}`}>
-          <rect x={i * 54 + 6} y="818" width="34" height="4"
-            fill={shade(topColor, vary(i * 5) - 0.2)} opacity="0.75" />
-          <rect x={i * 54 + 12} y="834" width="26" height="4"
-            fill={shade(topColor, vary(i * 7) + 0.14)} opacity="0.65" />
-          <circle cx={i * 54 + 10} cy="824" r="3"
-            fill={shade(frontColor, -0.35)} />
-          <circle cx={i * 54 + 44} cy="844" r="3"
-            fill={shade(frontColor, -0.35)} />
-        </g>
-      ))}
-      {/* kotak pendingin + ember yang sama di semua zona */}
-      <ellipse cx="118" cy="818" rx="62" ry="11" fill="rgba(10,16,52,0.4)" />
-      <Voxel x={66} y={758} w={104} h={56} d={14} color="#179cf1" i={3} />
-      <rect x="66" y="758" width="104" height="16" fill="#eaf7ff" />
-      <rect x="104" y="782" width="28" height="14" rx="4" fill="#0b5e9e" />
-      <ellipse cx="356" cy="820" rx="34" ry="8" fill="rgba(10,16,52,0.4)" />
-      <polygon points="330,782 382,782 374,818 338,818" fill="#313788" />
-      <ellipse cx="356" cy="782" rx="26" ry="8" fill="#6472c1" />
     </g>
   );
 }
@@ -543,8 +358,6 @@ function SungaiJernihScene(props: ZoneSceneProps) {
         </g>
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="bambu" shadowDx={-26} postColor="#7a9a3d"
-        topColor="#c9d66b" frontColor="#8aa84b" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,247,174,0.55)" />
       <SplitLine color="#d9fbff" />
@@ -682,11 +495,6 @@ function DanauKabutScene(props: ZoneSceneProps) {
         </g>
       </g>
       <WeatherLayer weather={weather} />
-      <Dock variant="papan" shadowDx={-18} postColor="#5a4a3a"
-        topColor="#9a8266" frontColor="#6b5540" />
-      {/* tali tambat + gulungan tali di dermaga */}
-      <path d="M398 828 Q500 756 590 686" stroke="#cbb8dd" strokeWidth="5"
-        fill="none" opacity="0.7" strokeDasharray="12 8" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(242,236,255,0.5)" />
       <SplitLine color="#d9d2ea" />
@@ -803,8 +611,6 @@ function RawaBakauScene(props: ZoneSceneProps) {
           width="18" height="5" rx="2.5" fill="#eaff8a" opacity="0.4" />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="akar" shadowDx={30} postColor="#4a3220"
-        topColor="#a97c50" frontColor="#6b4a2c" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,220,130,0.55)" rimSide="kiri" />
       <SplitLine color="#eaff8a" />
@@ -952,8 +758,6 @@ function PantaiKarangScene(props: ZoneSceneProps) {
         <path d="M250 500 q12 -10 24 0 q12 -10 24 0" />
       </g>
       <WeatherLayer weather={weather} />
-      <Dock variant="pasir" shadowDx={-20} postColor="#8a6a4a"
-        topColor="#d9b078" frontColor="#a97c50" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,247,174,0.6)" />
       <SplitLine color="#d9fbff" />
@@ -1107,17 +911,6 @@ function LautDalamScene(props: ZoneSceneProps) {
           className={reduced ? undefined : "anim-ph-ripple"} />
       </g></g>
       <WeatherLayer weather={weather} />
-      <Dock variant="besi" shadowDx={-24} postColor="#2c3a6e"
-        topColor="#3a4a7e" frontColor="#1b2a4a" />
-      {/* lampu dermaga: cahaya lokal menghangatkan pemancing */}
-      <g>
-        <rect x="146" y="664" width="10" height="150" fill="#131f42" />
-        <path d="M151 664 Q186 640 214 652" stroke="#131f42" strokeWidth="9"
-          fill="none" strokeLinecap="round" />
-        <circle cx="218" cy="660" r="15" fill="#ffd23c" stroke="#8a4d00" strokeWidth="4" />
-        <circle cx="218" cy="660" r="66" fill="url(#zs-laut-glow)" opacity="0.85"
-          className={reduced ? undefined : "anim-ph-glow"} />
-      </g>
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(103,232,249,0.55)" />
       <SplitLine color="#67e8f9" />
@@ -1365,8 +1158,6 @@ function PalungKristalScene(props: ZoneSceneProps) {
       <polygon points="806,690 756,930 856,930" fill="#d946ef" opacity="0.28"
         className={reduced ? undefined : "anim-ph-mirror"} />
       <WeatherLayer weather={weather} />
-      <Dock variant="kristal" shadowDx={-26} postColor="#3b1470"
-        topColor="#5b21b6" frontColor="#2e1065" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(240,171,252,0.55)" />
       <SplitLine color="#f0abfc" />
@@ -1485,8 +1276,6 @@ function SamudraBintangScene(props: ZoneSceneProps) {
           style={{ animationDelay: `${i * 0.4}s` }} />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="bintang" shadowDx={-24} postColor="#232c52"
-        topColor="#313c6e" frontColor="#171f3e" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(254,249,195,0.5)" />
       <SplitLine color="#a5b4fc" />
@@ -1624,8 +1413,6 @@ function SungaiBawahTanahScene(props: ZoneSceneProps) {
       <GlowMushrooms reduced={reduced}
         spots={[[262, 690, 0.9, "#2ec4b6"], [612, 692, 0.8, "#f0abfc"]]} />
       <WeatherLayer weather={weather} />
-      <Dock variant="rel" shadowDx={26} postColor="#4a3220"
-        topColor="#6b4a2c" frontColor="#3a2818" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,178,107,0.6)" rimSide="kiri" />
       <SplitLine color="#7ef0c1" />
@@ -1722,8 +1509,6 @@ function DanauObsidianScene(props: ZoneSceneProps) {
           style={{ animationDelay: `${i * 0.8}s` }} />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="obsidian" shadowDx={-26} postColor="#170b24"
-        topColor="#241332" frontColor="#0d0618" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(199,125,255,0.55)" />
       <SplitLine color="#c77dff" />
@@ -1840,8 +1625,6 @@ function LautAwanScene(props: ZoneSceneProps) {
           rows={[[1, 3], [0, 6], [1, 4]]} />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="awan" shadowDx={-24} postColor="#a8c8e8"
-        topColor="#c98a5a" frontColor="#8a5a3a" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,243,176,0.6)" />
       <SplitLine color="#ffffff" />
@@ -1944,8 +1727,6 @@ function KepulauanKabutScene(props: ZoneSceneProps) {
           className={reduced ? undefined : "anim-ph-fog"} />
       </g>
       <WeatherLayer weather={weather} />
-      <Dock variant="batu" shadowDx={-22} postColor="#33565a"
-        topColor="#5f7a72" frontColor="#24444a" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(216,232,200,0.55)" />
       <SplitLine color="#c7d8dc" />
@@ -2058,8 +1839,6 @@ function PalungMatahariScene(props: ZoneSceneProps) {
           className="anim-ph-ember" style={{ animationDelay: `${i * 0.65}s` }} />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="logam" shadowDx={18} postColor="#2c3038"
-        topColor="#4a4038" frontColor="#1c1410" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,177,107,0.65)" />
       <SplitLine color="#ffb26b" />
@@ -2161,8 +1940,6 @@ function SamudraCerminScene(props: ZoneSceneProps) {
         <polygon points="470,694 436,880 504,880" fill="#e0fbfc" opacity="0.6" />
       </g>
       <WeatherLayer weather={weather} />
-      <Dock variant="cermin" shadowDx={16} postColor="#5f8aa3"
-        topColor="#9fc8dc" frontColor="#3d6a82" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(224,251,252,0.65)" />
       <SplitLine color="#e0fbfc" />
@@ -2275,8 +2052,6 @@ function GerbangAkhirScene(props: ZoneSceneProps) {
           rx="6" fill="#ffd23c" opacity={0.55 - i * 0.1} />
       ))}
       <WeatherLayer weather={weather} />
-      <Dock variant="emas" shadowDx={-24} postColor="#2a1460"
-        topColor="#4a2a8c" frontColor="#1e0a44" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,233,168,0.65)" />
       <SplitLine color="#ffe9a8" />
@@ -2390,8 +2165,6 @@ function IntiSamudraScene(props: ZoneSceneProps) {
           stroke="#c77dff" strokeWidth="5" opacity="0.55" />
       </g>
       <WeatherLayer weather={weather} />
-      <Dock variant="inti" shadowDx={16} postColor="#2a0a54"
-        topColor="#3d1470" frontColor="#1b0640" />
       <FisherRig waiting={waiting} castStage={castStage} reduced={reduced}
         pet={pet} rim="rgba(255,143,171,0.7)" />
       <SplitLine color="#ff8fab" />

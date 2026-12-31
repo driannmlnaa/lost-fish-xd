@@ -109,7 +109,7 @@ function PrestigeCard({ controller }: { controller: GameController }) {
                   </button>
                 ))}
               </span>
-              <p className="pt-3">Cadangan lokal dibuat dulu sebelum reset.</p>
+              <p className="pt-3">Cadangan server dibuat dulu sebelum reset.</p>
             </>
           )}
           confirmLabel="Ya, pindah musim"
@@ -263,8 +263,8 @@ function PeriodMissions({ controller }: { controller: GameController }) {
   const carryover = JSON.parse(carryoverEntries) as CarryoverEntry[];
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const clockText = controller.clockSynced
-    ? "Periode mengikuti jam perangkatmu (versi publik tanpa server)."
-    : "Periode mengikuti jam perangkatmu (versi publik tanpa server).";
+    ? "Periode mengikuti jam server tersinkron, jadi mengganti jam perangkat tidak mereset atau memfarm kontrak."
+    : "Jam server belum terjangkau: sementara periode mengikuti jam perangkat, dan tidak akan mundur saat server tersambung lagi.";
   if (daily.length === 0 && weekly.length === 0 && carryover.length === 0) {
     return (
       <section className="mt-5 ph-panel rounded-3xl p-4 ring-1 ring-[var(--border)]">

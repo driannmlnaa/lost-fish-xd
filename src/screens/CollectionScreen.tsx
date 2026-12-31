@@ -18,10 +18,12 @@ import { useGameSelector } from "../hooks/useGameStore";
    halaman detail trofi (Giliran G): gambar besar di panggung
    air zonanya, cerita pendek unik 100/100 ikan, di mana/kapan
    muncul menurut mesin sebenarnya, rekor pemain, dan keempat
-   mutasi (yang pernah didapat maupun belum). Ikan belum
-   tertangkap tampil siluet + petunjuk bertingkat yang makin
-   jelas seiring koleksi zonanya; ikan rahasia tetap hanya
-   petunjuk syarat + progres. Tick koin tidak mengubah koleksi. */
+   mutasi (yang pernah didapat maupun belum). Kartu luar hanya
+   gambar/siluet, nama atau ???, rarity, jumlah tertangkap,
+   dan rekor singkat; deskripsi, cerita, petunjuk bertingkat
+   ikan belum tertangkap, serta petunjuk syarat + progres ikan
+   rahasia hanya tampil di detail sesudah kartu diklik.
+   Tick koin tidak mengubah koleksi. */
 
 function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) {
   const [detail, setDetail] = useState(false);
@@ -71,9 +73,27 @@ function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) 
       aria-label={caught
         ? `Detail ${fish.name}, ${rarity.symbol} ${rarity.name}, tertangkap ${count} kali`
         : `Ikan belum didapat, ${rarity.symbol} ${rarity.name}`}
-      className={`${rarityFrameClass(fish.rarityId)} flex min-h-11 flex-col items-center ph-panel rounded-3xl px-1.5 py-2.5 text-center`}
+      className={`${rarityFrameClass(fish.rarityId)} relative flex h-full min-h-11 w-full flex-col items-center ph-panel rounded-3xl px-1.5 py-2 text-center`}
       style={{ "--rarity-color": rarity.color } as CSSProperties}>
-      <div style={caught ? undefined : { filter: "brightness(0) opacity(0.35)" }}>
+      {/* Semua kartu sama tinggi dan sejajar: tiap bagian
+          (gambar, nama, rarity, jumlah, rekor) menempati slot
+          berukuran tetap, jadi kartu belum dapat tidak lebih
+          pendek dan kartu berrekor tidak lebih tinggi. Badge
+          KHAS/RAHASIA melayang di pojok supaya tidak menggeser
+          nama. Rekor selalu dua baris rapi, slotnya tetap ada
+          walau kosong. */}
+      {fish.sixth && (
+        <span className="absolute right-1.5 top-1.5 z-10 rounded-full bg-[#ffc93c] px-1.5 py-px text-[8px] font-bold text-[#5c3d00]">
+          KHAS
+        </span>
+      )}
+      {fish.secret && (
+        <span className="absolute right-1.5 top-1.5 z-10 rounded-full bg-[#c77dff] px-1.5 py-px text-[8px] font-bold text-white">
+          RAHASIA
+        </span>
+      )}
+      <div className="flex h-8 items-center justify-center"
+        style={caught ? undefined : { filter: "brightness(0) opacity(0.35)" }}>
         <FishShape
           color={fish.color}
           size={52}
@@ -84,68 +104,31 @@ function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) 
             : null}
         />
       </div>
-      <div className="font-game mt-1 text-[13px] font-semibold leading-tight">
-        {caught ? fish.name : "???"}
-        {fish.sixth && (
-          <span className="ml-1 rounded-full bg-[#ffc93c] px-1.5 py-px text-[9px] font-bold text-[#5c3d00]">
-            KHAS
-          </span>
-        )}
-        {fish.secret && (
-          <span className="ml-1 rounded-full bg-[#c77dff] px-1.5 py-px text-[9px] font-bold text-white">
-            RAHASIA
-          </span>
-        )}
+      <div className="font-game mt-1 flex h-[30px] w-full items-center justify-center text-[13px] font-semibold leading-[15px]">
+        <span className="line-clamp-2 break-words">
+          {caught ? fish.name : "???"}
+        </span>
       </div>
-      <div className="text-[11px] font-bold" style={{ color: rarity.color }}>
+      <div className="h-[14px] whitespace-nowrap text-[11px] font-bold leading-[14px]"
+        style={{ color: rarity.color }}>
         {rarity.symbol} {rarity.name}
       </div>
-      <div className="text-[11px] text-[var(--dim)]">
+      <div className="h-[14px] max-w-full truncate whitespace-nowrap text-[11px] leading-[14px] text-[var(--dim)]">
         {caught ? `×${fmtFull(count)} tertangkap` : "belum dapat"}
       </div>
-      {fish.secret && !caught && (
-        <p className="pt-1 text-[11px] leading-snug text-[#e0aaff]">
-          Petunjuk: {fish.secret.clue}
-          {secretKey && (
-            <b className="block pt-0.5 text-[#ffc93c]">
-              Progres {secretKey.split("|")[0]}
-              {secretKey.split("|")[1] === "1" ? " • SIAP ditangkap!" : ""}
-            </b>
-          )}
-        </p>
-      )}
-      {!caught && !fish.secret && (
-        <p className="line-clamp-4 pt-1 text-[11px] leading-snug text-[#a9d6e5]">
-          {hint.lines[0]}
-          <span className="block pt-0.5 font-bold text-[#ffc93c]">
-            Petunjuk tingkat {hint.level}/3 — ketuk buat lengkapnya
-          </span>
-        </p>
-      )}
-      {caught && (
-        <>
-          <p className="pt-1 text-[11px] leading-snug text-[var(--dim)]">{fish.desc}</p>
-          {bestWeight > 0 ? (
-            <p className="pt-1 text-[11px] font-semibold text-[#7ef0c1]">
-              Rekor {bestWeight.toFixed(1).replace(".", ",")} kg • {Math.round(bestLength)} cm
-            </p>
-          ) : (
-            <p className="pt-1 text-[11px] text-[var(--dim)]">
-              Rekor belum tercatat — tangkap lagi buat mulai mencatat.
-            </p>
-          )}
-          <div className="flex flex-wrap justify-center gap-1 pt-1">
-            {MUTATIONS.filter((m) => (mutationCounts.get(m.id) ?? 0) > 0).map((m) => (
-              <span key={m.id}
-                className="rounded-full bg-black/25 px-1.5 py-px text-[10px] font-bold"
-                style={{ color: m.color }}
-                aria-label={`Mutasi ${m.name} didapat ${mutationCounts.get(m.id)} kali`}>
-                {m.symbol} {m.name} ×{mutationCounts.get(m.id)}
-              </span>
-            ))}
-          </div>
-        </>
-      )}
+      <div aria-hidden={!(caught && bestWeight > 0)}
+        className="mt-0.5 flex h-7 flex-col items-center justify-center text-[11px] font-semibold leading-[14px] text-[#7ef0c1]">
+        {caught && bestWeight > 0 && (
+          <>
+            <span className="whitespace-nowrap">
+              Rekor {bestWeight.toFixed(1).replace(".", ",")} kg
+            </span>
+            <span className="whitespace-nowrap">
+              {Math.round(bestLength)} cm
+            </span>
+          </>
+        )}
+      </div>
     </button>
     {detail && (
       <BottomSheet title={caught ? fish.name : "Ikan belum didapat"}
@@ -191,7 +174,10 @@ function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) 
             <section aria-label={`Cerita ${fish.name}`}
               className="rounded-2xl bg-black/25 px-3 py-2.5">
               <h4 className="font-game font-bold text-[#ffc93c]">Cerita {fish.name}</h4>
-              <p className="pt-1 leading-relaxed">{FISH_STORIES[fish.id] ?? fish.desc}</p>
+              <p className="pt-1 italic leading-relaxed text-white/85">{fish.desc}</p>
+              {FISH_STORIES[fish.id] && (
+                <p className="pt-1 leading-relaxed">{FISH_STORIES[fish.id]}</p>
+              )}
             </section>
             <section aria-label="Di mana dan kapan muncul"
               className="rounded-2xl bg-black/25 px-3 py-2.5">
@@ -303,7 +289,7 @@ function ZoneCollection({ zone }: { zone: Zone }) {
           </span>
         )}
       </h3>
-      <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
+      <div className="grid auto-rows-fr grid-cols-3 gap-2">
         {zone.fish.map((fish) => <FishCard key={fish.id} fish={fish} zoneName={zone.name} />)}
       </div>
     </section>
@@ -347,7 +333,6 @@ function RarityMutationLegend() {
             <span className="text-[var(--dim)]">
               peluang dasar {String(m.chance * 100).replace(".", ",")}% • nilai ×{m.valueMult}
               {m.weightMult > 1 ? ` • berat ×${String(m.weightMult).replace(".", ",")}` : ""}
-              {" — "}{m.desc}
             </span>
           </p>
         ))}
@@ -356,6 +341,13 @@ function RarityMutationLegend() {
         <summary className="font-game cursor-pointer text-xs font-bold text-[#1d6fd1]">
           Info peluang mutasi
         </summary>
+      <ul className="grid gap-1 pt-1 text-xs leading-relaxed text-[var(--dim)]">
+        {MUTATIONS.map((m) => (
+          <li key={m.id}>
+            <b style={{ color: m.color }}>{m.symbol} {m.name}</b> — {m.desc}
+          </li>
+        ))}
+      </ul>
       <p className="pt-1 text-xs leading-relaxed text-[var(--dim)]">
         Satu mutasi per ikan, tidak menumpuk. Gaya Kolektor, Jejak
         Kabut (zona 12), Pantulan Mutasi (zona 14), cuaca badai/senja,
@@ -463,7 +455,7 @@ export function CollectionScreen() {
               <p className="pb-2 text-sm font-semibold text-[var(--dim)]">
                 {filtered.length} ikan ditampilkan
               </p>
-              <div className="grid grid-cols-3 gap-2 md:grid-cols-5">
+              <div className="grid auto-rows-fr grid-cols-3 gap-2">
                 {filtered.map((row) => (
                   <FishCard key={row.fish.id} fish={row.fish}
                     zoneName={zoneNameOfFish.get(row.fish.id)} />
@@ -482,7 +474,7 @@ export function CollectionScreen() {
                 pasti ikan itu — minigame tetap dimainkan, dan kalau lepas
                 kesempatannya tidak hangus.
               </p>
-              <div className="grid grid-cols-2 gap-2 md:grid-cols-4">
+              <div className="grid auto-rows-fr grid-cols-2 gap-2">
                 {SECRET_FISH.map((fish) => <FishCard key={fish.id} fish={fish} />)}
               </div>
             </section>

@@ -16,6 +16,7 @@ import type { ExpeditionState } from "../engine/types";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 import { FishShape } from "./FishShape";
+import { BottomSheet } from "./Ui";
 
 /* Ekspedisi Akhir Langit (Giliran H): endgame sesudah zona 16.
    Keputusan sebelum berangkat (rute, umpan, 2 perlengkapan)
@@ -29,6 +30,90 @@ const BAIT_EXPEDITION_DESC: Record<BaitId, string> = {
   aroma: "Ikan khas jauh lebih sering, hasil −5%.",
   tenang: "Risiko bekal jauh turun, hasil −5%. Buat perjalanan santai.",
 };
+
+/* Kartu jurnal luar hanya gambar/siluet, nama atau ???, rute,
+   jumlah tertangkap, dan rekor singkat; deskripsi ikan hanya
+   tampil di detail sesudah kartu diklik, sama seperti Koleksi. */
+function JournalFishCard({ fish, record }: {
+  fish: (typeof EXPEDITION_FISH)[number];
+  record: ExpeditionState["fish"][string] | undefined;
+}) {
+  const [detail, setDetail] = useState(false);
+  const route = expeditionRouteById(fish.routeId);
+  return (
+    <>
+      <button type="button" onClick={() => setDetail(true)}
+        aria-label={record
+          ? `Detail ${fish.name}, tertangkap ${record.count} kali`
+          : "Ikan khas ekspedisi belum didapat"}
+        className="ph-panel-soft min-h-11 rounded-2xl p-2.5 text-center ring-1 ring-[var(--border)]">
+        <span className="flex justify-center" aria-hidden="true">
+          <FishShape
+            color={record ? fish.color : "#334155"}
+            shape={fish.shape} speciesId={fish.id} size={64} />
+        </span>
+        <span className="font-game block pt-1 text-sm font-bold leading-tight">
+          {record ? fish.name : "???"}
+        </span>
+        <span className="block text-[11px] text-[var(--dim)]">
+          {route?.name}
+          {record
+            ? ` • ×${fmtFull(record.count)} tertangkap`
+            : " • belum dapat"}
+        </span>
+        {record && (
+          <span className="block pt-0.5 text-[11px] font-semibold text-[#7ef0c1]">
+            Rekor {record.bestWeightKg.toFixed(1).replace(".", ",")} kg
+          </span>
+        )}
+      </button>
+      {detail && (
+        <BottomSheet title={record ? fish.name : "Ikan belum didapat"}
+          onClose={() => setDetail(false)}>
+          <div className="flex flex-col items-center text-center">
+            <div aria-hidden="true">
+              <FishShape
+                color={record ? fish.color : "#334155"}
+                shape={fish.shape} speciesId={fish.id} size={130} />
+            </div>
+            {route && (
+              <p className="pt-1 text-sm font-semibold text-[var(--dim)]">
+                Rute: {route.name}
+              </p>
+            )}
+          </div>
+          <div className="grid gap-2 pt-3 text-sm">
+            {record ? (
+              <>
+                <section aria-label={`Deskripsi ${fish.name}`}
+                  className="rounded-2xl bg-black/25 px-3 py-2.5">
+                  <p className="leading-relaxed">{fish.desc}</p>
+                </section>
+                <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
+                  <span className="text-[var(--dim)]">Tertangkap</span>
+                  <b>×{fmtFull(record.count)}</b>
+                </p>
+                <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
+                  <span className="text-[var(--dim)]">Rekor terberat</span>
+                  <b>{record.bestWeightKg.toFixed(1).replace(".", ",")} kg</b>
+                </p>
+              </>
+            ) : (
+              <section aria-label="Petunjuk ikan ekspedisi belum tertangkap"
+                className="rounded-2xl bg-black/25 px-3 py-2.5">
+                <p className="leading-relaxed">
+                  Selam di karang rute {route?.name ?? "ini"} buat
+                  menemukannya. Nama dan deskripsinya tetap rahasia
+                  sampai pertama kali tertangkap.
+                </p>
+              </section>
+            )}
+          </div>
+        </BottomSheet>
+      )}
+    </>
+  );
+}
 
 function Journal({ expedition }: { expedition: ExpeditionState }) {
   const caught = EXPEDITION_FISH.filter(
@@ -44,34 +129,10 @@ function Journal({ expedition }: { expedition: ExpeditionState }) {
         lagi. Rekor berat dan jumlah tangkapan tetap dicatat.
       </p>
       <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
-        {EXPEDITION_FISH.map((fish) => {
-          const record = expedition.fish[fish.id];
-          const route = expeditionRouteById(fish.routeId);
-          return (
-            <div key={fish.id}
-              className="ph-panel-soft rounded-2xl p-2.5 ring-1 ring-[var(--border)]">
-              <div className="flex justify-center" aria-hidden="true">
-                <FishShape
-                  color={record ? fish.color : "#334155"}
-                  shape={fish.shape} speciesId={fish.id} size={64} />
-              </div>
-              <p className="font-game pt-1 text-center text-sm font-bold leading-tight">
-                {record ? fish.name : "Ikan khas belum didapat"}
-              </p>
-              <p className="text-center text-[11px] text-[var(--dim)]">
-                {route?.name}
-                {record
-                  ? ` • ${fmtFull(record.count)}× • rekor ${record.bestWeightKg.toFixed(1).replace(".", ",")} kg`
-                  : " • selam di karang rute ini"}
-              </p>
-              {record && (
-                <p className="pt-1 text-[11px] leading-snug text-[var(--dim)]">
-                  {fish.desc}
-                </p>
-              )}
-            </div>
-          );
-        })}
+        {EXPEDITION_FISH.map((fish) => (
+          <JournalFishCard key={fish.id} fish={fish}
+            record={expedition.fish[fish.id]} />
+        ))}
       </div>
     </div>
   );

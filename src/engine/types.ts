@@ -391,6 +391,10 @@ export type GameState = {
   /* Kunci koleksi = ID ikan tetap (mis. "naga-kolam"). */
   collection: Record<string, number>;
   claimed: string[];
+  /* Hash code redeem yang sudah diklaim (data/redeem.ts);
+     bertahan melewati prestige/pelayaran. Field baru tanpa
+     bump SAVE_VERSION: save lama default kosong. */
+  redeemedCodes: string[];
   sound: boolean;
   /* --- Giliran 9: presentasi (visual/animasi/suara) ---
      Field baru tanpa bump SAVE_VERSION: save lama tidak punya,
@@ -408,6 +412,11 @@ export type GameState = {
   musicVolume: number;
   notation: Notation;
   notationNoticeSeen: boolean;
+  /* Versi catatan pembaruan yang banner awalnya sudah
+     ditutup pemain ("" = belum pernah). Banner tampil
+     sekali per versi WHATS_NEW; field baru tanpa bump
+     SAVE_VERSION, save lama default "". */
+  whatsNewSeenVersion: string;
   /* --- Giliran 10: onboarding ---
      Langkah tutorial 0..4; 99 = selesai/dilewati. Field baru
      tanpa bump SAVE_VERSION: pemain lama hasil migrasi langsung

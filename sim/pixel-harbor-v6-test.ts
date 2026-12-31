@@ -92,15 +92,17 @@ check("Cluster per sel: atas terang bawah/samping gelap",
 check("pohon serat batang + akar, ikan sisik lengkung",
   parts.includes("serat") || parts.includes("#8a5a3a") &&
   parts.includes("sisik voxel V6"));
-check("zona 1 kabut biru latar + sirap + serat dermaga",
+check("zona 1 kabut biru latar + sirap + tanpa dermaga",
   home.includes("kedalaman kabut biru") &&
-  home.includes("serat papan dermaga"));
+  parts.includes("sirap per baris") &&
+  home.includes("Tanpa dermaga (dihapus semua zona)"));
 check("pantulan terpecah riak zona 1 + zona 2-16 + mini",
   home.includes("pantulan terpecah riak") &&
   scenes.includes("pantulan terpecah riak") &&
   mini.includes("pantulan terpecah"));
-check("tekstur dermaga semua bahan zona",
-  scenes.includes("tekstur dermaga semua bahan"));
+check("dermaga dihapus semua zona, box biru di kapal",
+  !scenes.includes("<Dock") &&
+  parts.includes("box biru pendingin di kapal"));
 check("tengah bawah air tetap lega (kaustik hanya tepi)",
   home.includes("tengah bawah air tetap lega"));
 
@@ -109,8 +111,9 @@ check("chip mekanik zona 9-16 sebaris chip Umpan",
   home.includes("MechanicChip") && home.includes("Gema ${m.gema}") &&
   home.includes("Denyut ${m.inti}"));
 const tabbarV6 = read("src/components/TabBar.tsx");
-check("menu bawah setara, Beranda tidak menonjol, aktif kuning saja",
-  tabbarV6.includes("h-[48px]") &&
+check("menu bawah setara, tidak ada yang menonjol, aktif kuning saja",
+  tabbarV6.includes("h-[48px]") && tabbarV6.includes('className="h-6 w-6"') &&
+  tabbarV6.includes("ph-nav-active") &&
   !tabbarV6.includes("-mt-4") && !tabbarV6.includes("h-[84px]") &&
   theme.includes("border: 2px solid #8a4d00"));
 check("satu chip Umpan, bukan strip chip bawah air",

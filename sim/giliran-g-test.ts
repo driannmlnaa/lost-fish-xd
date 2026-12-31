@@ -298,19 +298,25 @@ check("detail trofi: cerita + kemunculan + mutasi lengkap",
   collection.includes("Di mana &amp; kapan muncul") &&
   collection.includes("Mutasi spesies ini") &&
   collection.includes("belum pernah didapat"));
-check("siluet berpetunjuk tingkat di kartu + detail",
+check("deskripsi/petunjuk hanya di detail klik, kartu luar bersih",
   collection.includes("Petunjuk tingkat") &&
-  collection.includes("silhouetteHint"));
+  collection.includes("silhouetteHint") &&
+  (collection.match(/fish\.desc/g) ?? []).length === 1 &&
+  !collection.includes("ketuk buat lengkapnya") &&
+  !collection.includes("Petunjuk: {fish.secret.clue}"));
 check("tata tank UI: tema/dekorasi/geser/lajur/ukuran/hadap",
   dermaga.includes("Tata Tank") &&
   dermaga.includes("Tema air") &&
   dermaga.includes("Dekorasi terpasang") &&
   dermaga.includes("Geser") && dermaga.includes("Lajur:") &&
   dermaga.includes("Ukuran:") && dermaga.includes("Hadap:"));
-check("peta dunia bisa digeser, daftar tetap ada",
-  map.includes("Peta Dunia") && map.includes("Daftar Zona") &&
-  map.includes("touch-none") && map.includes("onPointerMove") &&
-  map.includes("Posisiku") && map.includes("Lihat semua"));
+check("peta card zona geser kanan-kiri snap, tanpa peta dunia ramai",
+  map.includes("snap-x") && map.includes("snap-mandatory") &&
+  map.includes("snap-center") && map.includes("overflow-x-auto") &&
+  map.includes("h-[508px]") &&
+  !map.includes("Peta Dunia") && !map.includes("Daftar Zona") &&
+  !map.includes("Posisiku") && !map.includes("Lihat semua") &&
+  !map.includes("worldMap"));
 check("status zona teks + ikon, bukan warna saja",
   map.includes("DI SINI") && map.includes("TERKUNCI") &&
   map.includes("BERIKUTNYA") && map.includes("ZONE_ICONS"));
@@ -318,7 +324,7 @@ check("pindah/buka zona ketuk 2x tanpa konfirmasi berlapis",
   map.includes("useDoubleTapZone") &&
   map.includes("Ketuk 2x") && !map.includes("ConfirmDialog"));
 check("target sentuh peta/tata >= 44px (min-h-11)",
-  (map.match(/min-h-11/g) ?? []).length >= 8 &&
+  (map.match(/min-h-11/g) ?? []).length >= 6 &&
   (dermaga.match(/min-h-11/g) ?? []).length >= 10);
 
 console.log(`\nGiliran G: ${passed}/${passed + failed} lolos`);

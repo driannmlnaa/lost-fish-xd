@@ -423,9 +423,9 @@ function richState(): GameState {
     eq("Migrasi misi tetap", m.state.claimed, v3.claimed);
     eq("Migrasi statistik minigame tetap",
       [m.state.reelWins, m.state.reelFails, m.state.reelSkips], [41, 12, 7]);
-    eq("Migrasi pengaturan tetap",
+    eq("Migrasi pengaturan: format angka dihapus, ilmiah lama jadi singkatan",
       [m.state.sound, m.state.notation, m.state.notationNoticeSeen],
-      [false, "scientific", true]);
+      [false, "suffix", true]);
     eq("Migrasi mutiara default 0", [m.state.pearls, m.state.pearlsTotal], [0, 0]);
     eq("Migrasi skill default kosong",
       [m.state.musimSkills, m.state.pelayaranSkills], [[], []]);

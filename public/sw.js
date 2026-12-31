@@ -1,4 +1,4 @@
-/* Service worker Galatamax Abyss (versi web/PWA).
+/* Service worker Lost Fish (versi web/PWA).
 
    Strategi aman update:
    - Navigasi (index.html): network-first, jatuh ke cache

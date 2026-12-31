@@ -1,11 +1,33 @@
 /* Versi game: satu sumber kebenaran buat tampilan
-   Pengaturan dan cek update. Naikkan versi ini bersamaan
-   dengan tag Release GitHub (mis. v1.1.0) tiap rilis APK. */
+   Pengaturan dan cek update. Paket publik ini versi
+   1.1.1 (selaras package.json dan Android versionName);
+   nomor versi hanya naik saat pemilik menyuruh
+   update/release berikutnya. */
 export const GAME_VERSION = "1.1.1";
+
+/* Catatan pembaruan yang diumumkan banner di awal game:
+   banner kecil tampil sekali per versi catatan ini, tombol
+   Selengkapnya membuka daftar lengkapnya. Untuk pengumuman
+   sesudahnya naikkan versi catatan + ganti daftarnya supaya
+   banner tampil lagi. */
+export const WHATS_NEW = {
+  version: "1.1.1",
+  title: "Lebih Cepat, Lebih Seru",
+  items: [
+    "16 joran baru yang bisa dipilih dan digunakan",
+    "Joran karakter mengikuti joran yang dipakai",
+    "Harga joran dan peralatan lebih seimbang",
+    "Peta zona dapat digeser ke kanan dan kiri",
+    "Skill Musim dan Skill Pelayaran lebih mudah diakses",
+    "Kolom kode hadiah ditambahkan",
+    "Musik latar lebih halus",
+    "Optimasi tampilan",
+  ],
+} as const;
 
 /* Release publik tempat APK dibagikan. Cek update membaca
    Release terbaru lewat API publik GitHub, tanpa token. */
-export const GITHUB_REPO = "driannmlnaa/galatamax-abyss";
+export const GITHUB_REPO = "driannmlnaa/lost-fish-xd";
 
 export type UpdateInfo = {
   version: string;

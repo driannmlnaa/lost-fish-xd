@@ -43,15 +43,27 @@ const settings = read("src/screens/SettingsScreen.tsx");
 const app = read("src/App.tsx");
 const season = read("src/components/SeasonSections.tsx");
 
-/* 1: lima menu bawah Item/Kru/Talenta/Koleksi/Dermaga;
-   mancing=home default & peta=popup bukan menu bawah */
-check("MAIN_TABS memuat item, tanpa menu Beranda",
-  MAIN_TABS.includes("item") && MAIN_TABS.includes("kru") &&
+/* 1: lima menu bawah Joran/Item/Kru/Talenta/Dermaga; Koleksi dari
+   ikon adegan di bawah Pasar; mancing=home default & peta=popup
+   bukan menu bawah */
+check("MAIN_TABS memuat joran paling kiri + item, tanpa menu Beranda",
+  MAIN_TABS.includes("joran") && MAIN_TABS.includes("item") &&
+  MAIN_TABS.includes("kru") &&
   MAIN_TABS.includes("talenta") && !MAIN_TABS.includes("upgrade" as never) &&
-  MAIN_TABS.length === 7, MAIN_TABS.join(","));
-check("tab bar grid-cols-5, bukan 4/6",
+  MAIN_TABS.indexOf("joran") < MAIN_TABS.indexOf("item") &&
+  MAIN_TABS.length === 8, MAIN_TABS.join(","));
+check("tab bar grid-cols-5, Koleksi bukan menu bawah",
   tabBar.includes("grid-cols-5") && !tabBar.includes("grid-cols-4") &&
-  !tabBar.includes("grid-cols-6"));
+  !tabBar.includes('id: "koleksi"'));
+check("ikon Koleksi di adegan di bawah Pasar, membuka popup koleksi",
+  home.indexOf('aria-label="Buka popup Pasar"') >= 0 &&
+  home.indexOf('aria-label="Buka popup Pasar"') <
+    home.indexOf('data-tutorial="tab-koleksi"') &&
+  home.includes("IconMenuCollection") &&
+  home.includes('aria-label') &&
+  home.includes('"Buka popup Koleksi Ikan"') &&
+  home.includes('controller.setTab("koleksi")') &&
+  !home.includes("Buka panel Koleksi"));
 check("Misi bukan tab di bilah bawah",
   !tabBar.includes('"misi"') || tabBar.includes('type Tab = ScreenId'));
 check("ikon trofi Misi + gerigi Pengaturan di HUD",
@@ -62,7 +74,7 @@ check("Pengaturan & Save tidak lagi di layar Misi",
   !missions.includes("SettingsSection") &&
   !missions.includes("Ekspor Save") &&
   !missions.includes("Hapus save dan mulai dari nol") &&
-  settings.includes("Cadangan lokal") &&
+  settings.includes("Slot Cadangan") &&
   settings.includes("Pengaturan & Save"));
 check("popup Pengaturan dirender App + X/ketuk luar menutup",
   app.includes("settingsOpen") &&
@@ -151,7 +163,7 @@ const featureSources: [string, string][] = [
   ["Achievement", missions],
   ["Statistik", missions],
   ["Ekspor Save", settings],
-  ["Cadangan lokal", settings],
+  ["Slot Cadangan", settings],
   ["Petunjuk Menu", settings],
   ["Hapus save dan mulai dari nol", settings],
 ];
@@ -161,7 +173,7 @@ for (const [needle, src] of featureSources) {
 
 /* 4: petunjuk tujuan per layar */
 const screens: ScreenId[] = [
-  "mancing", "peta", "item", "kru", "talenta", "koleksi", "dermaga",
+  "mancing", "peta", "joran", "item", "kru", "talenta", "koleksi", "dermaga",
   "misi", "pengaturan",
 ];
 const goals: NextGoal[] = [

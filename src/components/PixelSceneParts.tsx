@@ -1,5 +1,7 @@
 import type { PetRoleId } from "../data/systems";
+import { useGameSelector } from "../hooks/useGameStore";
 import { PetShape } from "./PetShape";
+import { rodArtFor, type RodArt } from "./RodIcon";
 
 /* ============================================================
    Pixel Harbor — bagian adegan bersama (V3): primitif voxel,
@@ -207,102 +209,33 @@ export const HORIZON = 686;   /* cakrawala y41% */
 export const SPLIT = 936;     /* garis belah air y56% */
 export const BOBBER = { x: 518, y: 903 }; /* pelampung 55%/54% */
 
-/* Pemancing + pet + joran melengkung + senar + pelampung.
-   rim = warna cahaya tepi dari sumber cahaya zona ini.
-   Character KECIL di sampan mengikuti konsep logo
-   Galatamax Abyss (koreksi pemilik 31 Des): chibi rambut
-   cokelat berponi, topi biru polos berlogo ikan putih,
-   hoodie biru, celana gelap, duduk di sampan kayu berlayar
-   krem berlogo ikan biru, memegang joran melengkung.
-   Skala 0,46 dari kanvas acuan, bit pixel rapat mulus.
-   Orang yang sama persis dengan avatar HUD dan character
-   minigame. Sama di 16 zona. */
-export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,178,107,0.5)", rimSide = "kanan" }: {
-  waiting: boolean;
-  castStage: string | null;
-  reduced: boolean;
-  pet: { id: PetRoleId; level: number; name: string } | null;
+/* Character avatar default Lost Fish — satu-satunya gambar
+   character: beranda (FisherRig di semua zona) dan minigame
+   tarik ikan memakai komponen ini persis, jadi avatar
+   minigame selalu sama dengan avatar default/beranda/logo:
+   topi biru berlogo ikan putih, rambut cokelat berponi,
+   hoodie biru beritsleting, wajah chibi dua mata.
+   Koordinat lokal kanvas acuan: tengah x306, pinggang y842,
+   puncak topi y442. Pemanggil menskala seragam (skala x = y)
+   dan menaruh pinggang di lambung sampan, jadi character
+   waist-up dan proporsional, tidak gepeng. */
+export function FisherCharacter({ castStage = null, reduced = false,
+  rim = "rgba(255,178,107,0.5)", rimSide = "kanan" }: {
+  castStage?: string | null;
+  reduced?: boolean;
   rim?: string;
-  /* Sisi cahaya tepi mengikuti sumber cahaya zona: matahari
-     rendah kiri (rawa) memberi rim kiri, zona lain kanan. */
   rimSide?: "kanan" | "kiri";
 }) {
-  const bend = castStage === "menarik" || castStage === "naik" ? 34
-    : castStage === "menyambar" ? 26
-    : castStage === "mendekat" ? 14
-    : waiting ? 16 : 6;
-  const rodTip = { x: 648 - bend * 0.5, y: 712 + bend * 0.7 };
-  const sag = castStage === "menyambar" || castStage === "menarik" ? 3
-    : waiting ? 14 : 42;
   return (
     <g>
-      <ellipse cx="322" cy="930" rx="118" ry="14" fill="rgba(10,16,52,0.45)" />
-      <g className={reduced ? undefined : "anim-ph-sampan"}>
-      <g transform="translate(320 900) scale(0.46) translate(-320 -900)">
-      <g className={reduced ? undefined
-        : castStage === "pamer" ? "anim-ph-happy"
-        : "anim-ph-breathe"}>
-        {/* layar krem berlogo ikan biru + tiang kayu di
-            belakang character, seperti logo */}
-        <g stroke="#1b2250" strokeWidth="6" strokeLinejoin="round">
-          <path d="M198 468 L198 812 L86 812 Q104 640 198 468 Z" fill="#fff3d6" />
-          <path d="M198 468 L198 812 L150 812 Q158 630 198 468 Z" fill="#f2dfba" />
-        </g>
-        <ellipse cx="150" cy="652" rx="34" ry="22" fill="#1d8ae0" />
-        <polygon points="118,652 92,632 92,672" fill="#1d8ae0" />
-        <circle cx="166" cy="646" r="5" fill="#fff3d6" />
-        <rect x="188" y="448" width="20" height="392" rx="8" fill="#8a5a3a"
-          stroke="#1b2250" strokeWidth="6" />
-        <rect x="78" y="800" width="150" height="20" rx="9" fill="#a96f42"
-          stroke="#1b2250" strokeWidth="6" />
-        <circle cx="198" cy="444" r="12" fill="#c98a52" stroke="#1b2250" strokeWidth="5" />
-        {/* sampan kayu voxel kecil: lambung melengkung, bangku,
-            bit papan rapat + pita logam seperti logo */}
-        <path d="M118 958 q60 -14 120 0 M330 972 q70 -14 140 0"
-          stroke="rgba(255,255,255,0.5)" strokeWidth="7" fill="none" strokeLinecap="round" />
-        <g stroke="#1b2250" strokeWidth="7" strokeLinejoin="round">
-          <path d="M108 850 Q300 826 468 846 Q524 836 550 792 L532 898 Q320 968 152 922 Q104 898 108 850 Z"
-            fill="#a96f42" />
-          <path d="M108 850 Q300 826 468 846 Q524 836 550 792 L544 828 Q500 868 330 872 Q180 874 112 878 Z"
-            fill="#c98a52" />
-        </g>
-        <path d="M122 884 Q320 862 520 876 M140 908 Q320 934 500 902"
-          stroke="#7a4a22" strokeWidth="7" fill="none" strokeLinecap="round" />
-        {Array.from({ length: 72 }, (_, i) => (
-          <rect key={`hb${i}`} x={132 + (i % 12) * 34} y={858 + Math.floor(i / 12) * 15}
-            width="16" height="8" rx="4"
-            fill={i % 2 ? "#e0aa6e" : "#7a4a22"} opacity="0.4" />
-        ))}
-        {[196, 330, 452].map((x) => (
-          <g key={`band${x}`}>
-            <rect x={x} y="842" width="26" height="86" rx="8" fill="#9aa7c4"
-              stroke="#1b2250" strokeWidth="5" />
-            <circle cx={x + 13} cy="862" r="5" fill="#5b6b8c" />
-            <circle cx={x + 13} cy="902" r="5" fill="#5b6b8c" />
-          </g>
-        ))}
-        <rect x="206" y="812" width="196" height="26" rx="10" fill="#8a5a3a"
-          stroke="#1b2250" strokeWidth="6" />
-        {/* celana gelap duduk lutut menekuk + sepatu cokelat,
-            seperti logo (bukan sarung/sandal) */}
-        <g stroke="#1b2250" strokeWidth="6" strokeLinejoin="round">
-          <path d="M238 776 Q330 756 396 782 L410 836 Q330 858 252 842 Q228 812 238 776 Z"
-            fill="#26304d" />
-          <path d="M300 838 L352 838 L358 880 L306 880 Z" fill="#1d2742" />
-          <path d="M356 834 L404 830 L416 872 L364 878 Z" fill="#26304d" />
-          <polygon points="296,880 362,880 372,898 304,898" fill="#6b4028" />
-          <polygon points="358,878 424,872 434,890 366,896" fill="#7a4a2c" />
-        </g>
-        <path d="M262 792 Q322 778 384 794" stroke="#3d4a73" strokeWidth="8"
-          fill="none" strokeLinecap="round" />
         {/* badan pendek membulat: hoodie biru beritsleting
             putih + tudung di leher, seperti logo */}
         <path d="M252 686 Q306 656 360 686 L352 716 Q306 694 260 716 Z"
           fill="#1450b4" stroke="#1b2250" strokeWidth="6" strokeLinejoin="round" />
-        <rect x="228" y="680" width="154" height="116" rx="36" fill="#1d6fe0"
+        <rect x="228" y="680" width="154" height="172" rx="36" fill="#1d6fe0"
           stroke="#1b2250" strokeWidth="6" />
-        <rect x="228" y="680" width="52" height="116" rx="26" fill="#2f8bf0" opacity="0.65" />
-        <rect x="300" y="686" width="10" height="104" rx="5" fill="#eaf4ff" />
+        <rect x="228" y="680" width="52" height="172" rx="26" fill="#2f8bf0" opacity="0.65" />
+        <rect x="300" y="686" width="10" height="158" rx="5" fill="#eaf4ff" />
         <rect x="262" y="752" width="86" height="34" rx="14" fill="#1450b4"
           stroke="#1b2250" strokeWidth="5" />
         <path d="M262 762 L348 762" stroke="#eaf4ff" strokeWidth="6" strokeLinecap="round" />
@@ -392,7 +325,158 @@ export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,17
             <polygon points="462,548 469,565 487,565 473,576 478,594 462,583 446,594 451,576 437,565 455,565" />
           </g>
         )}
-      </g>
+    </g>
+  );
+}
+
+/* Sampan layar + avatar default: satu-satunya gambar
+   sampan+character. Beranda semua zona (FisherRig) dan
+   minigame tarik ikan memakai komponen ini persis — layar
+   segitiga krem/abu + tiang tengah, avatar topi biru logo
+   ikan/rambut cokelat/hoodie biru waist-up di lambung kayu
+   cokelat + garis air. Koordinat lokal: lambung x96-564,
+   dasar y936, puncak tiang y403, tengah character x306.
+   Pemanggil menskala seragam (x = y): proporsi sama,
+   tidak gepeng, di beranda maupun minigame. */
+export function FisherBoat({ castStage = null, reduced = false,
+  rim = "rgba(255,178,107,0.5)", rimSide = "kanan" }: {
+  castStage?: string | null;
+  reduced?: boolean;
+  rim?: string;
+  rimSide?: "kanan" | "kiri";
+}) {
+  return (
+    <g className={reduced ? undefined
+      : castStage === "pamer" ? "anim-ph-happy"
+      : "anim-ph-breathe"}>
+        {/* layar segitiga krem/abu + tiang tengah, sampan
+            kecil seperti referensi pemilik (gambar ulang) */}
+        <g stroke="#1b2250" strokeWidth="6" strokeLinejoin="round">
+          <polygon points="294,448 294,812 140,812" fill="#f3ead8" />
+          <polygon points="310,448 310,812 454,812" fill="#c9ced6" />
+        </g>
+        <rect x="292" y="420" width="18" height="432" rx="8" fill="#5b3a1a"
+          stroke="#1b2250" strokeWidth="6" />
+        <rect x="130" y="800" width="336" height="18" rx="9" fill="#8a5a3a"
+          stroke="#1b2250" strokeWidth="6" />
+        <circle cx="301" cy="414" r="11" fill="#5b3a1a" stroke="#1b2250" strokeWidth="5" />
+        {/* box biru pendingin di kapal (buritan kiri, di
+            depan layar, belakang character) — dulu di
+            dermaga, dermaga semua zona dihapus */}
+        <Voxel x={126} y={786} w={96} h={54} d={12} color="#179cf1" i={3} />
+        <rect x="126" y="786" width="96" height="15" fill="#eaf7ff" />
+        <rect x="161" y="808" width="26" height="13" rx="4" fill="#0b5e9e" />
+        {/* character agak kecil relatif kapal, pinggang ke
+            atas saja: kaki di dalam lambung, tidak digambar */}
+        <g transform="translate(306 842) scale(0.74) translate(-306 -842)">
+          <FisherCharacter castStage={castStage} reduced={reduced}
+            rim={rim} rimSide={rimSide} />
+        </g>
+        {/* lambung sampan kayu cokelat + garis air biru */}
+        <g stroke="#1b2250" strokeWidth="7" strokeLinejoin="round">
+          <path d="M104 842 L556 842 L492 936 L176 936 Z" fill="#8a5a34" />
+          <path d="M104 842 L556 842 L540 876 L128 876 Z" fill="#a96f42" />
+        </g>
+        <rect x="96" y="826" width="468" height="24" rx="10" fill="#6b4028"
+          stroke="#1b2250" strokeWidth="6" />
+        <path d="M150 898 L512 898" stroke="#2b4a7a" strokeWidth="10" strokeLinecap="round" />
+        <path d="M186 920 L478 920" stroke="#5b3a1a" strokeWidth="7" strokeLinecap="round" />
+        <rect x="150" y="948" width="150" height="13" rx="6" fill="#35b6d9" opacity="0.9" />
+        <rect x="340" y="948" width="170" height="13" rx="6" fill="#35b6d9" opacity="0.9" />
+    </g>
+  );
+}
+
+/* Joran di tangan character: satu-satunya gambar joran
+   sampan. Beranda dan minigame memakai komponen ini persis
+   (batang 3 lapis warna joran terpasang, cincin senar,
+   ornamen ujung, reel, tangan menggenggam); yang beda
+   hanya geometri lengkungnya — beranda mengikuti tahap
+   lemparan, minigame mengikuti tegangan senar. scale
+   mengecilkan ketebalan/ornamen seragam buat minigame. */
+export function FisherRod({ start, ctrl, tip, rodArt, scale = 1 }: {
+  start: { x: number; y: number };
+  ctrl: { x: number; y: number };
+  tip: { x: number; y: number };
+  rodArt: RodArt;
+  scale?: number;
+}) {
+  const d = `M${start.x} ${start.y} Q${ctrl.x} ${ctrl.y} ${tip.x} ${tip.y}`;
+  return (
+    <g>
+      <path d={d} stroke={rodArt.handle} strokeWidth={10 * scale}
+        fill="none" strokeLinecap="round" />
+      <path d={d} stroke={rodArt.blank} strokeWidth={5.5 * scale}
+        fill="none" strokeLinecap="round" />
+      <path d={d} stroke={rodArt.accent} strokeWidth={2 * scale}
+        fill="none" strokeLinecap="round" opacity="0.85" />
+      {[0.32, 0.55, 0.78].map((t) => {
+        const x = start.x + (tip.x - start.x) * t;
+        const y = start.y + (tip.y - start.y) * t
+          - Math.sin(t * Math.PI) * 18 * scale;
+        return <circle key={t} cx={x} cy={y + 8 * scale} r={5 * scale}
+          fill="none" stroke="#313788" strokeWidth={3 * scale} />;
+      })}
+      {/* ornamen ujung kecil warna aksen joran terpasang */}
+      <circle cx={tip.x} cy={tip.y} r={7 * scale} fill={rodArt.accent}
+        stroke="#1b2250" strokeWidth={3 * scale} />
+      <circle cx={start.x + 14 * scale} cy={start.y + 6 * scale}
+        r={10 * scale} fill={rodArt.accent}
+        stroke="#1b2250" strokeWidth={4 * scale} />
+      <circle cx={start.x + 14 * scale} cy={start.y + 6 * scale}
+        r={4.5 * scale} fill={rodArt.blank}
+        stroke="#1b2250" strokeWidth={2.5 * scale} />
+      {/* tangan kecil menggenggam di atas joran */}
+      <circle cx={start.x + 24 * scale} cy={start.y - 9 * scale}
+        r={9 * scale} fill="#ffcf9e"
+        stroke="#1b2250" strokeWidth={3.5 * scale} />
+      <circle cx={start.x} cy={start.y} r={8.5 * scale} fill="#f2b98a"
+        stroke="#1b2250" strokeWidth={3.5 * scale} />
+    </g>
+  );
+}
+
+/* Pemancing + pet + joran melengkung + senar + pelampung.
+   rim = warna cahaya tepi dari sumber cahaya zona ini.
+   Character KECIL di sampan mengikuti konsep logo
+   Lost Fish (koreksi pemilik 31 Des): chibi rambut
+   cokelat berponi, topi biru polos berlogo ikan putih,
+   hoodie biru, celana gelap, duduk di sampan kayu berlayar
+   krem berlogo ikan biru, memegang joran melengkung.
+   Kapal skala 0,52 dari kanvas acuan (agak besar),
+   character 0,74 di dalamnya (agak kecil), bit rapat mulus.
+   Orang yang sama persis dengan avatar HUD dan character
+   minigame. Sama di 16 zona. */
+export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,178,107,0.5)", rimSide = "kanan" }: {
+  waiting: boolean;
+  castStage: string | null;
+  reduced: boolean;
+  pet: { id: PetRoleId; level: number; name: string } | null;
+  rim?: string;
+  /* Sisi cahaya tepi mengikuti sumber cahaya zona: matahari
+     rendah kiri (rawa) memberi rim kiri, zona lain kanan. */
+  rimSide?: "kanan" | "kiri";
+}) {
+  /* Joran di tangan mengikuti joran terpasang (31 Des):
+     warna batang/gagang/aksen + ornamen ujung kecil dari
+     ROD_ART yang sama dengan ikon menu Item; bentuk dan
+     ukuran joran tetap, tidak menutupi character. */
+  const equippedRodId = useGameSelector((s) => s.gear.equipped.joran, "joran-bambu");
+  const rodArt = rodArtFor(equippedRodId) ?? rodArtFor("joran-bambu")!;
+  const bend = castStage === "menarik" || castStage === "naik" ? 34
+    : castStage === "menyambar" ? 26
+    : castStage === "mendekat" ? 14
+    : waiting ? 16 : 6;
+  const rodTip = { x: 648 - bend * 0.5, y: 712 + bend * 0.7 };
+  const sag = castStage === "menyambar" || castStage === "menarik" ? 3
+    : waiting ? 14 : 42;
+  return (
+    <g>
+      <ellipse cx="322" cy="930" rx="118" ry="14" fill="rgba(10,16,52,0.45)" />
+      <g className={reduced ? undefined : "anim-ph-sampan"}>
+      <g transform="translate(320 900) scale(0.52) translate(-320 -900)">
+        <FisherBoat castStage={castStage} reduced={reduced}
+          rim={rim} rimSide={rimSide} />
       </g>
       </g>
       {pet && (
@@ -412,22 +496,8 @@ export function FisherRig({ waiting, castStage, reduced, pet, rim = "rgba(255,17
           ? "anim-ph-rod-tension"
         : castStage === "ayun" || castStage === "lempar"
           ? "anim-ph-cast-swing" : undefined}>
-      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#3a2018" strokeWidth="10" fill="none" strokeLinecap="round" />
-      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#8a5a3a" strokeWidth="5.5" fill="none" strokeLinecap="round" />
-      <path d={`M341 852 Q500 ${772 + bend} ${rodTip.x} ${rodTip.y}`}
-        stroke="#ffb26b" strokeWidth="2" fill="none" strokeLinecap="round" opacity="0.8" />
-      {[0.32, 0.55, 0.78].map((t) => {
-        const x = 341 + (rodTip.x - 341) * t;
-        const y = 852 + (rodTip.y - 852) * t - Math.sin(t * Math.PI) * 18;
-        return <circle key={t} cx={x} cy={y + 8} r="5" fill="none" stroke="#313788" strokeWidth="3" />;
-      })}
-      <circle cx="356" cy="858" r="10" fill="#aab4d8" stroke="#1b2250" strokeWidth="4" />
-      <circle cx="356" cy="858" r="4.5" fill="#ffc52e" stroke="#1b2250" strokeWidth="2.5" />
-      {/* tangan kecil menggenggam di atas joran */}
-      <circle cx="370" cy="841" r="9" fill="#ffcf9e" stroke="#1b2250" strokeWidth="3.5" />
-      <circle cx="341" cy="852" r="8.5" fill="#f2b98a" stroke="#1b2250" strokeWidth="3.5" />
+      <FisherRod start={{ x: 336, y: 856 }}
+        ctrl={{ x: 500, y: 772 + bend }} tip={rodTip} rodArt={rodArt} />
       <path d={`M${rodTip.x} ${rodTip.y} C ${rodTip.x + 26} ${rodTip.y + sag + 60}, ${BOBBER.x - 8} ${BOBBER.y - 90}, ${BOBBER.x} ${BOBBER.y - 12}`}
         stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.95" />
       </g>

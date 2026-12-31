@@ -82,7 +82,7 @@ check("V6: layar mancing lama dihapus, Beranda voxel satu-satunya",
 
 /* 3: penyesuaian prompt */
 check("profil nama + map sekarang, tanpa x/100 dan sistem level",
-  home.includes("ProfileBadge") && home.includes("Galatamax Abyss") &&
+  home.includes("ProfileBadge") && home.includes("Lost Fish") &&
   home.includes("{zone.name}") && !home.includes("{count}/100") &&
   !home.includes("Lv.") && !home.includes("level koleksi"));
 check("tidak ada tombol + koin/permata",
@@ -106,10 +106,12 @@ check("joran + efek asli dari peralatan terpasang",
 check("tombol Lempar! + Auto terkunci beralasan skill",
   home.includes('"Lempar!"') && home.includes("autoCastUnlocked") &&
   home.includes("Lempar Otomatis"));
-const navOrder = ["item", "kru", "talenta", "koleksi", "dermaga"]
+const navOrder = ["item", "kru", "talenta", "dermaga"]
   .map((id) => tabbar.indexOf(`id: "${id}"`));
-check("nav Item, Kru, Talenta, Koleksi, Dermaga tanpa Beranda",
+check("nav Item, Kru, Talenta, Dermaga tanpa Beranda/Koleksi",
   navOrder.every((v, i) => v >= 0 && (i === 0 || v > navOrder[i - 1]!)) &&
+  !tabbar.includes('id: "koleksi"') &&
+  home.includes('data-tutorial="tab-koleksi"') &&
   !tabbar.includes('label: "Beranda"') && tabbar.includes("ph-nav-active") &&
   !home.includes('aria-label="Menu game"'));
 check("Pengaturan lewat gerigi, Misi lewat kartu misi",
@@ -125,10 +127,10 @@ check("bawah air lega: satu chip Umpan + lembar, cuaca/pasar ikon kecil",
   !home.includes("BaitRow"));
 check("pemancing chibi konsep logo, sama di semua zona + avatar HUD + minigame",
   home.includes("FisherFace") && home.includes("rambut") &&
-  read("src/components/ReelMinigame.tsx").includes("layar krem berlogo ikan biru") &&
-  parts.includes("Character KECIL di sampan") && parts.includes("scale(0.46)") &&
-  parts.includes("VBox") && parts.includes("layar krem berlogo ikan biru") && parts.includes("hoodie biru") &&
-  parts.includes("sampan kayu voxel") &&
+  read("src/components/ReelMinigame.tsx").includes("layar segitiga krem/abu") &&
+  parts.includes("Character KECIL di sampan") && parts.includes("scale(0.52)") &&
+  parts.includes("VBox") && parts.includes("layar segitiga krem/abu") && parts.includes("hoodie biru") &&
+  parts.includes("lambung sampan kayu cokelat") && parts.includes("waist-up di lambung") &&
   parts.includes("anim-ph-happy") && parts.includes("anim-ph-cast-swing") &&
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("bidik bayangan ikan tetap jalan",
@@ -160,7 +162,7 @@ check("voxel atas +20% samping -30% + variasi antarblok",
   parts.includes("0.2 + vary") && parts.includes("-0.3 + vary") &&
   parts.includes("function Voxel"));
 check("bayangan kontak/jatuh/AO/cahaya tepi/pantulan/lokal/bawah air/UI",
-  home.includes("bayangan kontak") && home.includes("AO bawah") &&
+  home.includes("bayangan + AO bawah lambung") &&
   home.includes("ph-lamp") && home.includes("pantulan") &&
   theme.includes(".ph-panel") && theme.includes(".ph-cast:active"));
 check("gerak dasar hormati reduced motion + kualitas rendah",
@@ -286,9 +288,9 @@ for (const [zoneId, fn, landmark, dock, bed] of [
   ["laut-dalam", "LautDalamScene", "rig tua kanan",
    'variant="besi"', "palung tengah"],
 ] as const) {
-  check(`V3 zona ${zoneId} adegan+landmark+dermaga+dasar sendiri`,
+  check(`V3 zona ${zoneId} adegan+landmark+tanpa dermaga+dasar sendiri`,
     scenes.includes(`function ${fn}`) && scenes.includes(landmark) &&
-    scenes.includes(dock) && scenes.includes(bed) &&
+    !scenes.includes("<Dock") && scenes.includes(bed) &&
     mini.includes(`case "${zoneId}"`));
 }
 check("V3 landmark kanan tiap zona beda (kincir/perahu/akar/gazebo/suar)",
@@ -329,8 +331,8 @@ check("V3 ikan bawah air dari warna spesies zona asli, tengah lega",
 check("V3 kabut/cuaca tipis sebelum pemancing (tidak menutupi)",
   scenes.indexOf("<WeatherLayer") < scenes.indexOf("<FisherRig") &&
   parts.includes("kabut hanya pita horizon"));
-check("V3 mini dipakai peta dunia + daftar + detail zona",
-  (map.match(/<ZoneMiniScene/g) ?? []).length >= 3 &&
+check("V3 mini dipakai kartu peta geser (satu per kartu zona)",
+  (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
   map.includes("hasZoneMini(zone.id)"));
 check("V3 mini dipakai kartu zona berikutnya + transisi pindah zona",
   home.includes("hasZoneMini(next.id)") &&
@@ -357,9 +359,9 @@ for (const [zoneId, fn, landmark, dock, bed] of [
   ["laut-awan", "LautAwanScene", "balon udara kanan",
    'variant="awan"', "bawah awan"],
 ] as const) {
-  check(`V4 zona ${zoneId} adegan+landmark+dermaga+dasar sendiri`,
+  check(`V4 zona ${zoneId} adegan+landmark+tanpa dermaga+dasar sendiri`,
     scenes.includes(`function ${fn}`) && scenes.includes(landmark) &&
-    scenes.includes(dock) && scenes.includes(bed) &&
+    !scenes.includes("<Dock") && scenes.includes(bed) &&
     scenes.includes(`"${zoneId}": ${fn}`) &&
     mini.includes(`case "${zoneId}"`));
 }
@@ -407,8 +409,8 @@ check("V4 mini zona 7-12 + kartu zona berikutnya",
   mini.includes('case "kepulauan-kabut-abadi"') &&
   mini.includes('"kepulauan-kabut-abadi"') &&
   home.includes("hasZoneMini(next.id)"));
-check("V4 mini dipakai peta/daftar/detail/transisi (jalur yang sama)",
-  (map.match(/<ZoneMiniScene/g) ?? []).length >= 3 &&
+check("V4 mini dipakai kartu peta/transisi (jalur yang sama)",
+  (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
   home.includes("function ZoneTransition"));
 check("V4 Beranda lega tetap: satu chip Umpan + ikon kecil, pemancing sama",
   home.includes("Umpan: {baitById(baitId).short}") &&
@@ -437,9 +439,9 @@ for (const [zoneId, fn, landmark, dock, bed] of [
   ["inti-samudra-semesta", "IntiSamudraScene", "jantung samudra raksasa berdenyut",
    'variant="inti"', "pusaran galaksi di dasar"],
 ] as const) {
-  check(`V5 zona ${zoneId} adegan+landmark+dermaga+dasar sendiri`,
+  check(`V5 zona ${zoneId} adegan+landmark+tanpa dermaga+dasar sendiri`,
     scenes.includes(`function ${fn}`) && scenes.includes(landmark) &&
-    scenes.includes(dock) && scenes.includes(bed) &&
+    !scenes.includes("<Dock") && scenes.includes(bed) &&
     scenes.includes(`"${zoneId}": ${fn}`) &&
     mini.includes(`case "${zoneId}"`));
 }
@@ -480,8 +482,8 @@ check("V5 denyut inti tidak mengganggu reduced motion (statis tetap)",
 check("V5 partikel dikurangi di kualitas rendah",
   scenes.includes('quality === "rendah" ? 4 : 10') &&
   scenes.includes('quality === "rendah" ? 16 : 40'));
-check("V5 mini zona 12-16 dipakai peta/daftar/detail/transisi/kartu",
-  (map.match(/<ZoneMiniScene/g) ?? []).length >= 3 &&
+check("V5 mini zona 12-16 dipakai kartu peta/transisi/kartu",
+  (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
   home.includes("hasZoneMini(next.id)") &&
   home.includes("function ZoneTransition"));
 check("V5 zona 16 tanpa zona berikutnya: kartu tamat + ekspedisi lama",

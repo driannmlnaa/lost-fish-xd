@@ -1,4 +1,4 @@
-# Galatamax Abyss
+# Lost Fish
 
 Game incremental memancing: 16 zona, 100 ikan, dari Kolam Desa sampai
 Inti Samudra Semesta. Lempar joran, bidik bayangan ikan, tarik dengan
@@ -11,10 +11,10 @@ Semua progres tersimpan lokal di perangkat pemain dan mulai dari
 
 ## Main di web
 
-Buka: <https://driannmlnaa.github.io/galatamax-abyss/>
+Buka: <https://driannmlnaa.github.io/lost-fish-xd/>
 
 Di Chrome Android, ketuk menu ⋮ → **Tambahkan ke layar utama** /
-**Instal aplikasi** supaya Galatamax Abyss jadi seperti aplikasi.
+**Instal aplikasi** supaya Lost Fish jadi seperti aplikasi.
 Sesudah muat pertama, game bisa dimainkan **offline** (PWA).
 
 ## Download APK Android
@@ -25,7 +25,7 @@ Sesudah muat pertama, game bisa dimainkan **offline** (PWA).
 3. Ketuk file APK untuk install. Android mungkin meminta izin
    "Install aplikasi tidak dikenal" untuk browser/file manager kamu;
    izinkan hanya untuk sumber yang kamu percaya (repo ini).
-4. Buka **Galatamax Abyss** dari layar utama. Progres mulai 0% dan
+4. Buka **Lost Fish** dari layar utama. Progres mulai 0% dan
    tersimpan di HP itu.
 
 Catatan tanda tangan APK:
@@ -50,14 +50,28 @@ APK-nya; install menimpa versi lama, save lokal tetap tersimpan.
 APK 1.0.0 belum punya fitur ini, jadi naik ke 1.1.0 perlu install
 manual sekali dari Release.
 
+## Lost Fish 1.1.1 — Lebih Cepat, Lebih Seru
+
+1. 16 joran baru yang bisa dipilih dan digunakan
+2. Joran karakter mengikuti joran yang dipakai
+3. Harga joran dan peralatan lebih seimbang
+4. Peta zona dapat digeser ke kanan dan kiri
+5. Skill Musim dan Skill Pelayaran lebih mudah diakses
+6. Kolom kode hadiah ditambahkan
+7. Musik latar lebih halus
+8. Optimasi tampilan
+
 ## Save lokal (penting dibaca)
 
 - Save utama dan semua cadangan tersimpan di **penyimpanan lokal
   browser/WebView perangkat itu** (localStorage), bukan di server.
 - Menghapus data situs (web) atau menghapus data aplikasi/uninstall
   (APK) akan menghapus save dan cadangan lokalnya.
-- Cadangan di dalam game (bergilir, terlindungi sebelum reset/impor,
-  karantina save rusak) tetap ada dan kelasnya terpisah seperti versi
+- Di Pengaturan ada satu **Slot Cadangan** manual: Tambah Cadangan
+  saat kosong, lalu Simpan/Muat/Hapus. Reset/impor ikut menulis save
+  lama ke slot ini. Cadangan pengaman internal lain (bergilir,
+  terlindungi sebelum reset/impor, karantina save rusak) tetap ada
+  dan kelasnya terpisah seperti versi
   aslinya, tetapi semuanya tinggal di perangkat yang sama. Bedanya
   dengan versi server: cadangan server selamat walau perangkat
   hilang; cadangan lokal tidak. Karena itu **ekspor save berkala**
@@ -84,12 +98,15 @@ Di dalam game: ikon gerigi → popup **Pengaturan** → bagian **Save**.
 1. Ketuk **Lempar!** (atau tahan-lepas untuk membidik bayangan ikan).
 2. Ikan langka memicu minigame tarik: jaga tegangan senar di zona
    aman sampai ikan tertangkap.
-3. Menu bawah setara semua: **Upgrade** (tab Item = peralatan
-   pilihan, tab Upgrade = pembantu + upgrade level), **Peta**,
-   **Beranda**, **Koleksi**, **Dermaga**. Panel membuka di bawah
-   sambil pemancing tetap terlihat; menu aktif berwarna kuning.
-4. Buka zona berikutnya dari kartu Zona Berikutnya / Peta.
-5. Ikon gerigi membuka popup Pengaturan (Suara, Lainnya, Save).
+3. Menu bawah: **Joran**, **Item**, **Kru**, **Talenta**, dan
+   **Dermaga**. Panel membuka di bawah sambil pemancing tetap
+   terlihat dan tetap memancing; ketuk menu aktif lagi untuk
+   menutup panel. Koleksi, Misi & Musim, Peta, dan Pengaturan
+   membuka sebagai popup di tengah layar.
+4. Buka zona berikutnya dari tombol **Peta** (geser kartu zona
+   ke kanan-kiri).
+5. Ikon gerigi membuka popup Pengaturan (suara, kode hadiah,
+   cek update, ekspor/impor save, dan kredit).
 
 ## Build lokal
 
@@ -105,9 +122,18 @@ bun run build:pages    # build statis GitHub Pages -> dist/
 bun run preview        # pratinjau hasil build
 ```
 
-Base path build web bawaan `/galatamax-abyss/` (GitHub Pages proyek).
+Base path build web bawaan `/lost-fish-xd/` (GitHub Pages proyek).
 Untuk domain root: `VITE_BASE=/ bun run build`. Untuk APK, base
 relatif dipakai otomatis oleh `bun run cap:sync`.
+
+Repo hanya berisi file teks. Aset binary dibuat saat build oleh
+`scripts/generate-assets.mjs` (otomatis lewat `bun run dev`,
+`bun run test`, dan semua script build): logo + 16 gambar joran
+WebP didekode dari base64 teks di `scripts/webp-sources/`
+(SHA-256-nya diverifikasi terhadap `manifest.json` di folder itu),
+sedangkan ikon dan splash PNG digambar dari SVG. Hasil generate
+masuk `.gitignore`, jadi clone bersih langsung bisa
+`bun install --frozen-lockfile && bun run build:pages`.
 
 ### Build APK lokal
 
@@ -151,7 +177,7 @@ src/
   engine/               logika murni: aksi, ekonomi, save/migrasi, minigame, ekspedisi
   hooks/                controller game, store, suara
   components/           adegan voxel, HUD, menu bawah, minigame, ikon
-  screens/              Upgrade (Item/Upgrade), Peta, Koleksi, Dermaga, Misi, Pengaturan
+  screens/              Joran/Item/Kru/Talenta, Peta, Koleksi, Dermaga, Misi, Pengaturan
 public/                 manifest PWA, service worker, ikon
 android/                proyek Android Capacitor
 sim/                    tes game + simulator balancing (bun run test)

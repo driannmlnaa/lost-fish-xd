@@ -33,8 +33,8 @@ const now = 1_800_000_000_000;
 const empty = await api.loadGame({});
 check("mulai 0%: save utama kosong", empty.state === null && empty.revision === 0);
 const emptySlots = await api.listBackupSlots({});
-check("mulai 0%: 8 slot cadangan kosong",
-  emptySlots.slots.length === 8 &&
+check("mulai 0%: 9 slot cadangan kosong (termasuk slot manual 10)",
+  emptySlots.slots.length === 9 &&
   emptySlots.slots.every((s) => s.updatedAt === null));
 
 /* Simpan pertama + revisi naik. */
@@ -113,6 +113,52 @@ check("slot 7 kosong sesudah hapus",
   (await api.loadBackupSlot({ slot: 7 })).state === null);
 check("save utama utuh sesudah hapus cadangan",
   (await api.loadGame({})).revision === 2);
+
+
+/* Slot Cadangan manual (slot 10): tambah/simpan/muat/hapus,
+   tidak ditimpa cadangan otomatis kelas lain, silang kelas
+   ditolak. */
+const manualSave = await api.saveBackupSlot({
+  slot: 10, state: stateA, baseRevision: 2,
+  kind: "manual", reason: "manual",
+});
+check("tambah Slot Cadangan manual ok", manualSave.ok);
+const manualSlots = await api.listBackupSlots({});
+const slot10 = manualSlots.slots.find((s) => s.slot === 10);
+check("daftar slot 10 manual terisi",
+  slot10?.kind === "manual" && slot10.reason === "manual" &&
+  slot10.updatedAt !== null);
+check("muat Slot Cadangan sama",
+  (await api.loadBackupSlot({ slot: 10 })).state === stateA);
+const manualCross = await api.saveBackupSlot({
+  slot: 10, state: stateA, baseRevision: 2,
+  kind: "rotating", reason: "berkala",
+});
+check("cadangan bergilir ke slot manual ditolak", !manualCross.ok);
+const manualCross2 = await api.saveBackupSlot({
+  slot: 3, state: stateA, baseRevision: 2,
+  kind: "manual", reason: "manual",
+});
+check("cadangan manual ke slot bergilir ditolak", !manualCross2.ok);
+const rotAfterManual = await api.saveBackupSlot({
+  slot: 4, state: stateA, baseRevision: 2,
+  kind: "rotating", reason: "berkala",
+});
+check("cadangan otomatis tidak menimpa slot manual",
+  rotAfterManual.ok &&
+  (await api.loadBackupSlot({ slot: 10 })).state === stateA);
+const manualDelete = await api.deleteBackupSlot({
+  slot: 10, baseRevision: 2,
+  expectedUpdatedAt: slot10!.updatedAt!, expectedRevision: slot10!.revision,
+  expectedKind: "manual", expectedReason: "manual",
+});
+check("hapus Slot Cadangan ok", manualDelete.ok);
+check("slot manual kosong sesudah hapus, bisa ditambah lagi",
+  (await api.loadBackupSlot({ slot: 10 })).state === null &&
+  (await api.saveBackupSlot({
+    slot: 10, state: stateA, baseRevision: 2,
+    kind: "manual", reason: "manual",
+  })).ok);
 
 /* Reset berbasis revisi. */
 const fresh = serializeSave(freshState(now + 1000), now + 1000);
