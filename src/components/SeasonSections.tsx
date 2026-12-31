@@ -47,7 +47,7 @@ export function PelayaranCard({ controller }: { controller: GameController }) {
           <Sparkles size={16} className="text-[#f0abfc]" /> Dapat +{gain} mutiara
         </span>
         <span className="rounded-full bg-black/30 px-3 py-1.5 text-xs font-semibold">
-          Saldo {fmtFull(pearls)} mutiara • total {fmtFull(pearlsTotal)}
+          Saldo {fmt(pearls)} mutiara • total {fmt(pearlsTotal)}
         </span>
       </div>
       <ul className="pt-3 text-sm text-white/90">
@@ -91,7 +91,7 @@ export function PelayaranCard({ controller }: { controller: GameController }) {
               <p className="pt-2"><b className="text-[var(--text)]">Tetap:</b> mutiara + pohon
                 Pelayaran, koleksi, rekor, peralatan, pet, akuarium, keranjang,
                 hidangan, posisi pasar, bos, misi, cerita, dan statistik.</p>
-              <p className="pt-2">Cadangan lokal dibuat dulu sebelum reset, jadi
+              <p className="pt-2">Cadangan server dibuat dulu sebelum reset, jadi
                 progres lama bisa dipulihkan dari Pengaturan &amp; Save.</p>
             </>
           )}
@@ -223,7 +223,7 @@ export function AutomationPanel({ controller }: { controller: GameController }) 
             <span className="font-game block font-bold">Auto-prestige Musim</span>
             <span className="block text-xs leading-snug text-[var(--dim)]">
               {prestigeUnlocked
-                ? `Pindah Musim sendiri (gaya musim tetap) bila permata yang didapat mencapai ambang di bawah. Tidak berjalan saat minigame aktif, cadangan lokal dibuat sebelum reset, ada pemberitahuan sesudahnya, dan cooldown ${Math.round(cooldown / 60000)} menit mencegah reset berputar. Hanya lapis Musim, tidak pernah Pelayaran. Sudah ${fmtFull(autoPrestiges)} kali.`
+                ? `Pindah Musim sendiri (gaya musim tetap) bila permata yang didapat mencapai ambang di bawah. Tidak berjalan saat minigame aktif, cadangan server dibuat sebelum reset, ada pemberitahuan sesudahnya, dan cooldown ${Math.round(cooldown / 60000)} menit mencegah reset berputar. Hanya lapis Musim, tidak pernah Pelayaran. Sudah ${fmtFull(autoPrestiges)} kali.`
                 : `Terkunci dan default mati. Buka capstone Musim Otomatis (cabang Nelayan) atau skill Musim Sendiri (pohon Pelayaran).${autoPrestigeOn ? " Pengaturanmu masih NYALA dan akan jalan lagi begitu terbuka." : ""}`}
             </span>
           </span>

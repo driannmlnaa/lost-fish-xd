@@ -146,18 +146,21 @@ export const autoIncomePerSec = (s: GameState): number => cpsOf(s);
 
 /* ---------- Geometri peta pohon skill (nomor 82) ---------- */
 
-export const SKILL_MAP = { width: 560, height: 540 } as const;
+/* Peta sempit-tinggi supaya pohon muat UTUH di layar
+   penuh HP (tidak kepotong/offside): lebar 432 diskala
+   ±0,85 di 390px, label 15px tampil ±13px. */
+export const SKILL_MAP = { width: 432, height: 680 } as const;
 
-/* Posisi node: 3 kolom cabang, 4 tingkat ke bawah, sedikit
-   zigzag supaya terasa peta, capstone tepat di tengah kolom
-   dan lebih besar. Deterministik dari cabang+tingkat. */
+/* Posisi node: 3 kolom cabang rapi, 4 tingkat ke bawah,
+   zigzag sangat kecil, capstone tepat di tengah kolom dan
+   sedikit lebih besar. Deterministik dari cabang+tingkat. */
 export function skillNodePos(def: SkillDef): { x: number; y: number; r: number } {
   const branches = SKILL_BRANCHES.filter((b) => b.layer === def.layer);
   const col = Math.max(0, branches.findIndex((b) => b.id === def.branch));
-  const colX = [96, 280, 464][col] ?? 280;
-  const zigzag = [-30, 26, -20, 0][def.tier - 1] ?? 0;
-  const y = [84, 204, 324, 452][def.tier - 1] ?? 84;
-  return { x: colX + zigzag, y, r: def.tier === 4 ? 40 : 32 };
+  const colX = [72, 216, 360][col] ?? 216;
+  const zigzag = [-8, 8, -6, 0][def.tier - 1] ?? 0;
+  const y = [96, 258, 420, 582][def.tier - 1] ?? 96;
+  return { x: colX + zigzag, y, r: def.tier === 4 ? 36 : 32 };
 }
 
 export const SKILL_SCALE_MIN = 0.55;
@@ -175,7 +178,7 @@ export function clampSkillPan(
   tx: number, ty: number, scale: number,
   viewW: number, viewH: number,
 ): { tx: number; ty: number } {
-  const margin = 72;
+  const margin = 40;
   const contentW = SKILL_MAP.width * scale;
   const contentH = SKILL_MAP.height * scale;
   const clampAxis = (t: number, content: number, view: number): number => {
@@ -189,18 +192,15 @@ export function clampSkillPan(
   };
 }
 
-/* Skala yang memuat seluruh lebar peta di viewport. Ini hanya
-   untuk tombol "Lihat semua": di 360px skalanya ±0,60 sehingga
-   label node 14px menyusut jadi ±8px dan tidak terbaca. */
+/* Skala yang memuat seluruh lebar peta di viewport: di
+   layar penuh HP 390px skalanya ±0,85, label 15px tampil
+   ±13px dan seluruh pohon terlihat utuh. */
 export const skillFitScale = (viewW: number): number =>
   clampSkillScale(viewW / SKILL_MAP.width);
 
-/* Skala AWAL peta (Giliran A): tidak pernah di bawah 0,95,
-   supaya label node 14px tampil >= 12px dan biaya 13px tampil
-   >= 12px di HP 360px. Konsekuensinya cabang tepi sebagian di
-   luar layar dan pemain menggeser peta — itu lebih baik
-   daripada seluruh pohon terlihat tetapi tidak terbaca.
-   Pemain tetap bisa zoom-out / "Lihat semua" dengan sadar. */
+/* Skala awal peta non-layar-penuh: tidak pernah di bawah
+   0,95 supaya label terbaca. Di layar penuh skala awal =
+   fit utuh (lihat SkillTreeMap), pohon tidak kepotong. */
 export const SKILL_INITIAL_MIN_SCALE = 0.95;
 export const skillInitialScale = (viewW: number): number =>
   clampSkillScale(Math.max(skillFitScale(viewW), SKILL_INITIAL_MIN_SCALE));
@@ -222,14 +222,16 @@ export const pelayaranTreeUnlocked = (s: GameState): boolean =>
    Misi. Semua layar tetap maksimal 2 ketukan dari tab relevan
    (FEATURE_MAP di bawah, dites sim/ux-nav-test.ts). */
 /* "mancing" = home default tanpa panel (bukan menu bawah);
-   "peta" = popup dari ikon di atas Auto (bukan menu bawah).
-   Menu bawah lima: item, kru, talenta, koleksi, dermaga. */
+   "peta" = popup dari ikon di atas Auto (bukan menu bawah);
+   "koleksi" = popup tengah dari ikon adegan di bawah Pasar
+   (bukan menu bawah). Menu bawah empat: item, kru, talenta,
+   dermaga. */
 export type MainTab =
-  | "mancing" | "peta" | "item" | "kru" | "talenta" | "koleksi" | "dermaga";
+  | "mancing" | "peta" | "joran" | "item" | "kru" | "talenta" | "koleksi" | "dermaga";
 export type ScreenId = MainTab | "misi" | "pengaturan";
 
 export const MAIN_TABS: readonly MainTab[] = [
-  "mancing", "peta", "item", "kru", "talenta", "koleksi", "dermaga",
+  "mancing", "peta", "joran", "item", "kru", "talenta", "koleksi", "dermaga",
 ];
 
 export type UnlockState = { unlocked: boolean; reason: string };
@@ -246,7 +248,7 @@ export const highestZoneReached = (s: GameState): number =>
 const zoneNameAt = (zoneNumber: number): string =>
   ZONES[zoneNumber - 1]?.name ?? `zona ${zoneNumber}`;
 
-/* Tab terbuka bertahap: Mancing/Peta/Item/Kru/Talenta selalu terbuka
+/* Tab terbuka bertahap: Mancing/Peta/Joran/Item/Kru/Talenta selalu terbuka
    (inti menit pertama + tutorial). Koleksi relevan sesudah
    tangkapan pertama; Dermaga relevan saat sistem pertamanya
    (Akuarium, zona 3) mendekat. Tab terkunci tetap terlihat
@@ -381,9 +383,10 @@ export const FEATURE_MAP: readonly FeatureRoute[] = [
   { feature: "Buka/pindah zona", from: "Peta", path: "tab Peta", taps: 1 },
   { feature: "Pembantu otomatis + sinergi", from: "Kru", path: "menu Kru", taps: 1 },
   { feature: "Talenta tanpa batas", from: "Talenta", path: "menu Talenta", taps: 1 },
+  { feature: "16 joran tangga rarity + gambar", from: "Joran", path: "menu Joran paling kiri", taps: 1 },
   { feature: "Peralatan pilihan", from: "Item", path: "menu Item", taps: 1 },
-  { feature: "Koleksi ikan + rarity/mutasi/rekor", from: "Koleksi", path: "tab Koleksi", taps: 1 },
-  { feature: "Ikan rahasia legenda", from: "Koleksi", path: "tab Koleksi, bagian Ikan Rahasia Legenda", taps: 1 },
+  { feature: "Koleksi ikan + rarity/mutasi/rekor", from: "Koleksi", path: "ikon Koleksi di adegan, di bawah Pasar", taps: 1 },
+  { feature: "Ikan rahasia legenda", from: "Koleksi", path: "ikon Koleksi di adegan, bagian Ikan Rahasia Legenda", taps: 1 },
   { feature: "Keranjang spesimen", from: "Dermaga", path: "tab Dermaga, bagian atas", taps: 1 },
   { feature: "Akuarium", from: "Dermaga", path: "tab Dermaga, subtab Akuarium", taps: 2 },
   { feature: "Pet", from: "Dermaga", path: "tab Dermaga, subtab Pet", taps: 2 },
@@ -392,14 +395,15 @@ export const FEATURE_MAP: readonly FeatureRoute[] = [
   { feature: "Pindah Musim (prestige 1)", from: "tab mana pun", path: "ikon trofi Misi di HUD", taps: 1 },
   { feature: "Pelayaran (prestige 2)", from: "tab mana pun", path: "ikon trofi Misi di HUD, kartu Pelayaran", taps: 1 },
   { feature: "Otomatisasi", from: "tab mana pun", path: "ikon trofi Misi di HUD, panel Otomatisasi", taps: 1 },
-  { feature: "Pohon skill Musim & Pelayaran", from: "tab mana pun", path: "ikon trofi Misi di HUD, gulir ke pohon skill", taps: 1 },
+  { feature: "Pohon skill Musim", from: "Talenta", path: "menu Talenta, tombol Skill Musim di atas", taps: 2 },
+  { feature: "Pohon skill Pelayaran", from: "tab mana pun", path: "ikon trofi Misi di HUD, gulir ke pohon skill", taps: 1 },
   { feature: "Misi harian + kontrak mingguan/tertunda + klaim semua", from: "tab mana pun", path: "ikon trofi Misi di HUD (badge = hadiah siap)", taps: 1 },
   { feature: "Ekspedisi endgame + Jurnal Ikan Ekspedisi", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Ekspedisi Akhir Langit", taps: 1 },
   { feature: "Achievement", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Achievement", taps: 1 },
   { feature: "Statistik", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Statistik", taps: 1 },
   { feature: "Pengaturan suara/format/kualitas/gerak", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD", taps: 1 },
   { feature: "Ekspor/impor/unduh save", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, bagian save", taps: 1 },
-  { feature: "Cadangan lokal + pulihkan/hapus", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, Cadangan lokal", taps: 1 },
+  { feature: "Cadangan server + pulihkan/hapus", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, Cadangan server", taps: 1 },
   { feature: "Ulangi tutorial", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD", taps: 1 },
   { feature: "Hapus save mulai dari nol", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, paling bawah", taps: 1 },
   { feature: "Mute suara cepat", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, tombol Suara", taps: 2 },

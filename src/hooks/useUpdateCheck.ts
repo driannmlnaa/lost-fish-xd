@@ -35,7 +35,11 @@ export function useUpdateCheck(enabled: boolean) {
   useEffect(() => {
     if (!enabled || checkedRef.current) return;
     checkedRef.current = true;
-    void check(false);
+    /* Tunda cek otomatis sampai adegan pertama selesai
+       tergambar: fetch update tidak berebut frame/jaringan
+       dengan render awal game di HP. */
+    const timer = window.setTimeout(() => void check(false), 2500);
+    return () => window.clearTimeout(timer);
   }, [enabled, check]);
 
   return {

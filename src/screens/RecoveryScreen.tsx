@@ -32,7 +32,7 @@ export function RecoveryScreen({ controller }: { controller: GameController }) {
           </p>
 
           {controller.backups === undefined && (
-            <p className="pt-4 text-sm text-[var(--dim)]">Memuat daftar cadangan lokal…</p>
+            <p className="pt-4 text-sm text-[var(--dim)]">Memuat daftar cadangan server…</p>
           )}
           {validBackups.length > 0 && (
             <div className="flex flex-col gap-2 pt-4">
@@ -92,7 +92,7 @@ export function RecoveryScreen({ controller }: { controller: GameController }) {
                     <p>Save yang rusak diganti game baru dan tutorial
                       mulai lagi dari awal.</p>
                     <p className="pt-2">Salinan save rusak disimpan ke slot
-                      karantina lokal, jadi masih bisa diunduh/diperiksa
+                      karantina server, jadi masih bisa diunduh/diperiksa
                       nanti dari Pengaturan &amp; Save.</p>
                   </>
                 )}

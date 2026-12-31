@@ -35,7 +35,14 @@ save-*.json
 .vscode/
 *.log
 
-# Aset binary hasil generate dari SVG teks (scripts/generate-assets.mjs)
+# Aset binary hasil generate dari sumber teks (scripts/generate-assets.mjs):
+# logo Lost Fish + 16 joran WebP dari base64 di scripts/webp-sources/,
+# backsound CC0 MP3 dari base64 di scripts/audio-sources/,
+# ikon/splash PNG dari SVG. Repo hanya berisi file teks.
+src/assets/logo-lost-fish.webp
+src/assets/logo-lost-fish-loading.webp
+src/assets/audio/*.mp3
+src/assets/rods/*.webp
 public/icons/*.png
 android/app/src/main/res/mipmap-*/ic_launcher*.png
 android/app/src/main/res/drawable*/splash.png

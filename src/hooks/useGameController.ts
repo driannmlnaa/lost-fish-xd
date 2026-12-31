@@ -8,15 +8,17 @@ import {
 import type { Tab } from "../components/TabBar";
 import { rarityIndex, zoneById } from "../data/gameData";
 import { REEL_CONFIG } from "../data/reel";
+import { hashRedeemCode, normalizeRedeemCode } from "../data/redeem";
+import { WHATS_NEW } from "../data/version";
 import {
   advanceClock, applyCastSkill, applyOffline, applyTick, awardCatch, buyGear,
   buyGenerator, buySkill, buyUpgrade, catchGolden, catchRecordInfo,
   chooseEvent, claimAchievement, claimAllAchievements, claimAllRewards,
   claimMission,
   declineEvent, doPelayaran, doPrestige, equipGear, isBigFish,
-  markNotationNoticeSeen, markStoryRead, missionProgress, recordAutoBuy,
+  markNotationNoticeSeen, markStoryRead, markWhatsNewSeen, missionProgress, recordAutoBuy,
   recordCastSkill, setBait,
-  recordAutoCast, resolveBoss, respecSkills, resolveReelCatch, rollCatch,
+  recordAutoCast, redeemCode, resolveBoss, respecSkills, resolveReelCatch, rollCatch,
   setAutomation, setFxQuality, setFxReducedMotion, setFxVibrate, setNotation,
   setSound, setTutorialStep, setVolumes, tapZone, type ReelOutcome,
 } from "../engine/actions";
@@ -66,12 +68,12 @@ import { useSound } from "./useSound";
    components/. State game sendiri ada di store (useGameStore.ts)
    supaya tick koin tidak me-render ulang seluruh aplikasi. */
 
-export type BackupKind = "legacy" | "rotating" | "protected" | "quarantine";
+export type BackupKind = "legacy" | "rotating" | "protected" | "quarantine" | "manual";
 
 export type BackupReason =
   | "sebelum-reset" | "sebelum-impor" | "sebelum-pulihkan"
   | "prestige" | "pelayaran" | "auto-prestige" | "berkala"
-  | "migrasi" | "save-rusak";
+  | "migrasi" | "save-rusak" | "manual";
 
 export type BackupSlotInfo = {
   slot: number;
@@ -96,6 +98,7 @@ const backupLabel = (
   slot: number, kind: BackupKind, reason: string | null,
 ): string => {
   if (kind === "legacy") return "Cadangan lama";
+  if (kind === "manual") return "Slot Cadangan";
   if (kind === "quarantine") return "Salinan save rusak";
   if (kind === "protected") {
     const base = reason === "sebelum-impor"
@@ -117,31 +120,73 @@ const backupLabel = (
 export type GameController = ReturnType<typeof useGameController>;
 
 export function useGameController() {
-  /* Versi publik: save dimuat dari penyimpanan lokal perangkat.
-     Belum ada save lokal = mulai dari 0%. */
+  /* Muat save tidak boleh jadi jalan buntu "Gagal memuat":
+     versi publik membaca save lokal perangkat, tetapi jalur
+     muatnya sama seperti versi aslinya — tiap percobaan
+     dibatasi 8 detik, kegagalan dicoba lagi sendiri terus
+     dengan jeda naik 1-6 detik sampai berhasil, dan sesudah
+     2x gagal loading screen menampilkan catatan + tombol
+     Coba lagi (ketukan mempercepat percobaan berikutnya,
+     bukan satu-satunya jalan). Save tidak pernah disentuh
+     jalur ini: loadGame murni membaca. */
   const [loadData, setLoadData] = useState<SaveResponse | null>(null);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [loadSeq, setLoadSeq] = useState(0);
+  const [loadFailures, setLoadFailures] = useState(0);
+  const loadStateRef = useRef({ loaded: false, inFlight: false, failures: 0 });
+  const loadTimerRef = useRef<number | null>(null);
+  const retryLoad = useCallback(() => {
+    const st = loadStateRef.current;
+    if (st.loaded || st.inFlight) return;
+    if (loadTimerRef.current !== null) {
+      window.clearTimeout(loadTimerRef.current);
+      loadTimerRef.current = null;
+    }
+    st.inFlight = true;
+    void (async () => {
+      try {
+        const data = await Promise.race([
+          api.loadGame({}),
+          new Promise<never>((_, reject) =>
+            window.setTimeout(
+              () => reject(new Error("load-timeout")), 8000)),
+        ]);
+        st.loaded = true;
+        setLoadData(data);
+      } catch {
+        st.failures += 1;
+        setLoadFailures(st.failures);
+        const delay = Math.min(6000, 1000 * 2 ** (st.failures - 1));
+        loadTimerRef.current = window.setTimeout(() => retryLoad(), delay);
+      } finally {
+        st.inFlight = false;
+      }
+    })();
+  }, []);
   useEffect(() => {
-    let alive = true;
-    api.loadGame({})
-      .then((data) => { if (alive) { setLoadData(data); setLoadFailed(false); } })
-      .catch(() => { if (alive) setLoadFailed(true); });
-    return () => { alive = false; };
-  }, [loadSeq]);
+    retryLoad();
+    return () => {
+      if (loadTimerRef.current !== null) {
+        window.clearTimeout(loadTimerRef.current);
+      }
+    };
+  }, [retryLoad]);
+
   const { beep, sfx } = useSound();
 
   const [ready, setReady] = useState(false);
+  /* Progres loading asli per tonggak: aplikasi termuat 10,
+     save diterima 55, jam server sinkron 75, save diterapkan
+     90, siap 100. Bukan animasi waktu. */
+  const [loadProgress, setLoadProgress] = useState(10);
   const [tab, setTabState] = useState<Tab>("mancing");
   /* Tab di belakang popup terakhir (home/panel bawah lima
      menu): tombol Kembali di popup Misi/Pengaturan pulang
-     ke sini. Popup Peta tidak dicatat supaya Kembali tidak
-     membuka popup lagi. */
+     ke sini. Popup Peta/Koleksi tidak dicatat supaya Kembali
+     tidak membuka popup lagi. */
   const lastMainTabRef = useRef<Tab>("mancing");
   const setTab = useCallback((next: Tab) => {
-    if (next === "mancing" || next === "item" ||
+    if (next === "mancing" || next === "joran" || next === "item" ||
         next === "kru" || next === "talenta" ||
-        next === "koleksi" || next === "dermaga") {
+        next === "dermaga") {
       lastMainTabRef.current = next;
     }
     setTabState(next);
@@ -196,8 +241,12 @@ export function useGameController() {
   /* Notifikasi ditumpuk maks 3 (88): tiap notifikasi punya
      timer + tombol tutup sendiri; hadiah tidak pernah hilang
      hanya karena notifikasinya hilang (hadiah masuk engine
-     sebelum notifikasi dibuat). */
-  const [notices, setNotices] = useState<{ id: number; text: string }[]>([]);
+     sebelum notifikasi dibuat). Popupnya transparan dan
+     cepat hilang: durasi milidetik saja, muncul sekilas
+     (600-900 ms sebanding panjang teks), lalu memudar
+     keluar 0,2 detik (leaving) sebelum benar-benar dicabut. */
+  const [notices, setNotices] = useState<
+    { id: number; text: string; leaving?: boolean }[]>([]);
   const noticeSeqRef = useRef(0);
   /* Indikator simpan (95): membedakan menyimpan / tersimpan /
      gagal + waktu terakhir berhasil. */
@@ -296,7 +345,13 @@ export function useGameController() {
   }, []);
 
   const dismissNotice = useCallback((id: number) => {
-    setNotices((list) => list.filter((n) => n.id !== id));
+    /* Memudar keluar dulu (anim-notice-out 0,2 detik), baru
+       dicabut dari daftar; ketuk tutup berulang tidak apa-apa. */
+    setNotices((list) => list.map(
+      (n) => (n.id === id ? { ...n, leaving: true } : n)));
+    window.setTimeout(() => {
+      setNotices((list) => list.filter((n) => n.id !== id));
+    }, 200);
   }, []);
 
   const showNotice = useCallback((text: string) => {
@@ -308,7 +363,11 @@ export function useGameController() {
       const withoutSame = list.filter((n) => n.text !== text);
       return [...withoutSame.slice(-2), { id, text }];
     });
-    window.setTimeout(() => dismissNotice(id), 4500);
+    /* Muncul sekilas saja, milidetik (permintaan Andrian:
+       sekitar 1 detik pun masih terlalu lama): teks pendek
+       600 ms, teks panjang maks 900 ms, lalu fade keluar. */
+    const durationMs = Math.min(900, Math.max(600, 450 + text.length * 3));
+    window.setTimeout(() => dismissNotice(id), durationMs);
   }, [dismissNotice]);
 
   const addFloater = useCallback((text: string, color = "#ffc93c") => {
@@ -441,6 +500,7 @@ export function useGameController() {
           label: info.updatedAt
             ? backupLabel(info.slot, info.kind, info.reason)
             : info.kind === "legacy" ? "Cadangan lama"
+            : info.kind === "manual" ? "Slot Cadangan"
             : info.kind === "quarantine" ? "Karantina save rusak"
             : info.kind === "protected"
               ? `Cadangan terlindungi ${info.slot - PROTECTED_SLOTS[0] + 1}`
@@ -508,8 +568,24 @@ export function useGameController() {
   useEffect(() => {
     if (!loadData || initRef.current) return;
     initRef.current = true;
+    setLoadProgress(55);
     void (async () => {
+    try {
+    /* Beri browser satu frame buat menggambar tiap tonggak
+       persentase sebelum kerja berikutnya; tanpa jeda ini
+       tonggak-tonggak menumpuk dalam satu tugas panjang dan
+       loading screen terlihat nge-lag/membeku di HP. Batas
+       waktu menjaga tab latar (rAF berhenti) tidak menggantung. */
+    const nextFrame = () => new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => { if (!done) { done = true; resolve(); } };
+      requestAnimationFrame(() => requestAnimationFrame(finish));
+      window.setTimeout(finish, 120);
+    });
+    await nextFrame();
     const nowMs = await syncClock();
+    setLoadProgress(75);
+    await nextFrame();
     revisionRef.current = loadData.revision;
     lastRotatingBackupRef.current = Date.now();
     /* Save utama kosong/null (mis. setelah reset) = mulai fresh.
@@ -536,6 +612,14 @@ export function useGameController() {
     const offline = applyOffline(s, nowMs);
     s = advanceClock(offline.state, nowMs);
     gameStore.setState(s);
+    setLoadProgress(90);
+    await nextFrame();
+    setLoadProgress(100);
+    /* Tahan 100% sebentar supaya garis persentase selesai
+       bergerak mulus dan frame terakhir loading tergambar
+       sebelum adegan game yang berat dipasang; transisinya
+       langsung game tampil, tanpa layar hitam di antaranya. */
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 320));
     setReady(true);
     if (loadData.updatedAt) {
       const at = Date.parse(loadData.updatedAt);
@@ -567,9 +651,45 @@ export function useGameController() {
     } else if (offline.gain > 0) {
       save();
     }
+    } catch {
+      /* Kejutan saat menerapkan save tidak boleh menggantung
+         loading selamanya: save mentah utuh masuk layar
+         pemulihan (tidak ditimpa), tanpa save coba muat lagi. */
+      if (loadData.state) {
+        try {
+          window.localStorage.setItem(
+            "memancing-save-rusak-cadangan", loadData.state);
+        } catch { /* abaikan */ }
+        setCorrupt({
+          raw: loadData.state,
+          error: "Save terbaca tapi gagal diterapkan.",
+        });
+        void refreshBackups();
+      } else {
+        initRef.current = false;
+        setLoadFailures((n) => n + 1);
+        window.setTimeout(() => retryLoad(), 1500);
+      }
+    }
     })();
-  }, [loadData, refreshBackups, save, syncClock, enqueueWrite,
+  }, [loadData, retryLoad, refreshBackups, save, syncClock, enqueueWrite,
     saveInternal, writeBackupInternal]);
+
+  /* Jaringan kembali / aplikasi dibuka lagi saat masih
+     loading: langsung coba muat, tidak menunggu jeda retry. */
+  useEffect(() => {
+    if (ready || loadData) return;
+    const retryNow = () => { retryLoad(); };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") retryNow();
+    };
+    window.addEventListener("online", retryNow);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("online", retryNow);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [ready, loadData, retryLoad]);
 
   /* Muat ulang sesudah konflik: ambil state + revisi server
      terbaru, buang progres lokal sesi basi, lalu sesi ini boleh
@@ -1168,7 +1288,7 @@ export function useGameController() {
   const buyUpgradeAction = useCallback((id: string) => {
     const s = getGameState();
     if (!s) return;
-    const result = buyUpgrade(s, id);
+    const result = buyUpgrade(s, id, buyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
       showNotice(`Koin kurang ${fmt(result.cost - s.coins, s.notation)} lagi buat ${result.name}.`);
@@ -1179,7 +1299,7 @@ export function useGameController() {
     beep(1319, 0.16, 0.07, "triangle");
     showNotice(`${result.name} naik ke level ${result.level}!`);
     scheduleSave();
-  }, [beep, scheduleSave, showNotice]);
+  }, [beep, buyAmt, scheduleSave, showNotice]);
 
   const tapZoneAction = useCallback((zoneId: string) => {
     const s = getGameState();
@@ -1246,7 +1366,7 @@ export function useGameController() {
       await enqueueWrite(async () => {
         if (!(await backupCurrentInternal("rotating", "prestige"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan lokal gagal dibuat, Pindah Musim dibatalkan. Coba lagi sebentar.");
+            showNotice("Cadangan server gagal dibuat, Pindah Musim dibatalkan. Coba lagi sebentar.");
           }
           return;
         }
@@ -1278,7 +1398,7 @@ export function useGameController() {
       await enqueueWrite(async () => {
         if (!(await backupCurrentInternal("rotating", "pelayaran"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan lokal gagal dibuat, Pelayaran dibatalkan. Coba lagi sebentar.");
+            showNotice("Cadangan server gagal dibuat, Pelayaran dibatalkan. Coba lagi sebentar.");
           }
           return;
         }
@@ -1508,9 +1628,10 @@ export function useGameController() {
         /* Cadangkan dulu ke kelas TERLINDUNGI supaya reset bisa
            dibatalkan dan tidak digusur cadangan bergilir. Bila
            cadangan gagal, reset DIBATALKAN. */
-        if (!(await backupCurrentInternal("protected", "sebelum-reset"))) {
+        if (!(await backupCurrentInternal("protected", "sebelum-reset")) ||
+            !(await backupCurrentInternal("manual", "manual"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan lokal gagal dibuat, reset dibatalkan supaya progresmu tidak hilang. Coba lagi sebentar.");
+            showNotice("Cadangan server gagal dibuat, reset dibatalkan supaya progresmu tidak hilang. Coba lagi sebentar.");
           }
           return;
         }
@@ -1521,7 +1642,7 @@ export function useGameController() {
         }).catch(() => null);
         if (!result?.ok) {
           if (result?.conflict) markStaleSession();
-          else showNotice("Reset gagal tersimpan di perangkat, progresmu tidak diubah. Coba lagi sebentar.");
+          else showNotice("Reset gagal tersimpan di server, progresmu tidak diubah. Coba lagi sebentar.");
           return;
         }
         revisionRef.current = result.revision;
@@ -1530,7 +1651,7 @@ export function useGameController() {
         setTab("mancing");
         setSaveStatus("tersimpan");
         setLastSavedAt(Date.now());
-        showNotice("Game dimulai dari awal. Save lama tersimpan sebagai cadangan terlindungi sebelum reset.");
+        showNotice("Game dimulai dari awal. Save lama tersimpan di Slot Cadangan, bisa dimuat lagi dari Pengaturan.");
         void refreshBackups();
       });
     } finally { resetBusyRef.current = false; }
@@ -1563,11 +1684,48 @@ export function useGameController() {
     beep(1175, 0.15, 0, "triangle");
     beep(1568, 0.22, 0.09, "triangle");
     const parts: string[] = [];
-    if (result.gems > 0) parts.push(`+${result.gems} permata`);
+    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} permata`);
     if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} koin`);
     showNotice(`${result.count} hadiah diklaim: ${parts.join(" dan ")}!`);
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
+
+  /* Code redeem Pengaturan: teks code langsung di-hash
+     (tidak disimpan/ditampilkan), hasil dikembalikan ke UI
+     buat pesan rapi di bawah kolom. Hadiah masuk +
+     tersimpan hanya bila code valid dan belum diklaim. */
+  const redeemCodeAction = useCallback(async (input: string):
+    Promise<{ ok: boolean; message: string }> => {
+    const s = getGameState();
+    if (!s) return { ok: false, message: "Game belum siap, coba lagi sebentar." };
+    if (!normalizeRedeemCode(input)) {
+      return { ok: false, message: "Masukkan code dulu, lalu ketuk Klaim." };
+    }
+    let hash: string;
+    try {
+      hash = await hashRedeemCode(input);
+    } catch {
+      return { ok: false, message: "Code belum bisa diperiksa di perangkat ini. Coba lagi sebentar." };
+    }
+    const result = redeemCode(s, hash);
+    if (!result.ok) {
+      beep(220, 0.15, 0, "triangle");
+      return {
+        ok: false,
+        message: result.reason === "sudah"
+          ? "Code itu sudah pernah diklaim, tidak bisa dua kali."
+          : "Code tidak dikenal. Periksa lagi tulisannya, ya.",
+      };
+    }
+    gameStore.setState(result.state);
+    beep(1175, 0.15, 0, "triangle");
+    beep(1568, 0.22, 0.09, "triangle");
+    const parts: string[] = [];
+    if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} koin`);
+    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} permata`);
+    scheduleSave();
+    return { ok: true, message: `Code berhasil diklaim: ${parts.join(" dan ")}!` };
+  }, [beep, scheduleSave]);
 
   /* Tutorial (86): langkah tersimpan di save; lewati/selesai
      = 99 dan tidak muncul lagi. Ulangi dari Pengaturan. */
@@ -1621,6 +1779,11 @@ export function useGameController() {
 
   const dismissNotationNotice = useCallback(() => {
     update(markNotationNoticeSeen);
+    scheduleSave();
+  }, [scheduleSave, update]);
+
+  const dismissWhatsNew = useCallback(() => {
+    update((s) => markWhatsNewSeen(s, WHATS_NEW.version));
     scheduleSave();
   }, [scheduleSave, update]);
 
@@ -1703,7 +1866,7 @@ export function useGameController() {
             if (staleSessionRef.current) return;
             if (!(await backupCurrentInternal("rotating", "auto-prestige"))) {
               if (!staleSessionRef.current) {
-                showNotice("Auto-prestige dibatalkan: cadangan lokal gagal dibuat.");
+                showNotice("Auto-prestige dibatalkan: cadangan server gagal dibuat.");
               }
               return;
             }
@@ -1924,7 +2087,8 @@ export function useGameController() {
         } else {
           const isImport = source === "impor";
           const backedUp = isImport
-            ? await backupCurrentInternal("protected", "sebelum-impor")
+            ? (await backupCurrentInternal("protected", "sebelum-impor")) &&
+              (await backupCurrentInternal("manual", "manual"))
             : await backupCurrentInternal("rotating", "sebelum-pulihkan");
           if (!backedUp) {
             if (!staleSessionRef.current) {
@@ -1938,6 +2102,8 @@ export function useGameController() {
           lastSeen: systemNow(),
           notationNoticeSeen: imported.notationNoticeSeen ||
             (current?.notationNoticeSeen ?? false),
+          whatsNewSeenVersion: imported.whatsNewSeenVersion ||
+            (current?.whatsNewSeenVersion ?? ""),
         };
         corruptRef.current = null;
         setCorrupt(null);
@@ -1949,14 +2115,34 @@ export function useGameController() {
         setReady(true);
         setTab("mancing");
         showNotice(source === "impor"
-          ? "Save berhasil diimpor. Selamat memancing lagi!"
-          : `${source} dipulihkan. Selamat memancing lagi!`);
+          ? "Save berhasil diimpor. Save sebelumnya tersimpan di Slot Cadangan."
+          : `${source} dimuat. Selamat memancing lagi!`);
         void refreshBackups();
         await saveInternal(nextState);
       });
     } finally { resetBusyRef.current = false; }
   }, [backupCurrentInternal, cancelCastSequence, enqueueWrite,
     refreshBackups, saveInternal, showNotice, writeBackupInternal]);
+
+  /* Simpan/tambah Slot Cadangan manual (satu-satunya slot
+     yang ditampilkan di Pengaturan): progres berjalan
+     ditulis ke slot manual, menimpa isi slot sebelumnya.
+     Antre di rantai tulis yang sama; cadangan otomatis
+     kelas lain tidak pernah menimpa slot ini. */
+  const saveManualBackup = useCallback(async (): Promise<boolean> => {
+    if (staleSessionRef.current) {
+      showNotice("Cadangan tidak disimpan karena progres yang lebih baru ada di sesi lain. Muat ulang untuk melanjutkan.");
+      return false;
+    }
+    return enqueueWrite(async () => {
+      const ok = await backupCurrentInternal("manual", "manual");
+      await refreshBackups().catch(() => undefined);
+      showNotice(ok
+        ? "Progres tersimpan di Slot Cadangan."
+        : "Cadangan gagal disimpan. Coba lagi sebentar.");
+      return ok;
+    });
+  }, [backupCurrentInternal, enqueueWrite, refreshBackups, showNotice]);
 
   /* Hapus satu cadangan manual. Antre di rantai tulis yang sama
      supaya revisi dasar yang dikirim adalah revisi sesi ini
@@ -1987,7 +2173,7 @@ export function useGameController() {
         });
         await refreshBackups();
         if (result.ok) {
-          showNotice(`${info.label} (slot ${info.slot}) berhasil dihapus. Save utama tidak berubah.`);
+          showNotice(`${info.label} berhasil dihapus. Save utama tidak berubah.`);
           return true;
         }
         if (result.conflict) markStaleSession();
@@ -1996,7 +2182,7 @@ export function useGameController() {
         return false;
       } catch {
         await refreshBackups().catch(() => undefined);
-        showNotice("Cadangan gagal dihapus karena penyimpanan lokal tidak terjangkau. Cadangan masih tersimpan; coba lagi sebentar.");
+        showNotice("Cadangan gagal dihapus karena server tidak terjangkau. Cadangan masih tersimpan; coba lagi sebentar.");
         return false;
       }
     });
@@ -2034,7 +2220,7 @@ export function useGameController() {
         }).catch(() => null);
         if (!result?.ok) {
           if (result?.conflict) markStaleSession();
-          else showNotice("Mulai baru gagal tersimpan di perangkat. Coba lagi sebentar.");
+          else showNotice("Mulai baru gagal tersimpan di server. Coba lagi sebentar.");
           return;
         }
         revisionRef.current = result.revision;
@@ -2066,8 +2252,11 @@ export function useGameController() {
   return {
     beep,
     ready,
-    loadError: loadFailed,
-    retryLoad: () => setLoadSeq((n) => n + 1),
+    loadProgress,
+    /* Bukan jalan buntu: retry otomatis tetap jalan, ini
+       hanya penanda "sudah 2x gagal" buat catatan + tombol. */
+    loadSlow: loadFailures >= 2 && !loadData,
+    retryLoad,
     tab, setTab, goBack, dermagaSection, openDermaga,
     buyAmt, setBuyAmt,
     waiting, casting, castFx, castStageLabel, aiming, aimStartedAt, bitePrompt,
@@ -2141,8 +2330,10 @@ export function useGameController() {
     setAutomation: setAutomationAction,
     reset: resetAction,
     claim: claimAction,
+    redeemCode: redeemCodeAction,
     claimAll: claimAllAction,
     toggleSound, setNotation: setNotationAction, dismissNotationNotice,
+    dismissWhatsNew,
     setFxQuality: setFxQualityAction,
     setFxReducedMotion: setFxReducedMotionAction,
     setFxVibrate: setFxVibrateAction,
@@ -2150,6 +2341,7 @@ export function useGameController() {
     doExport, downloadExport, downloadText, copyText,
     checkImport, onImportTextChange, onImportFile,
     setPendingImport, applyImported, restoreBackup, deleteBackup,
+    saveManualBackup,
     recoveryFresh,
     reelReward: REEL_CONFIG,
   };

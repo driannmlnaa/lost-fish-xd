@@ -1,5 +1,12 @@
 import { useCallback, useRef } from "react";
 import { getGameState } from "./useGameStore";
+/* Backsound bebas copyright yang halus: "First Light
+   Particles" oleh Yoiyami — piano lembut + pad ambient,
+   tanpa perkusi — lisensi CC0 1.0 Universal, dari
+   OpenGameArt. Kredit tampil di Pengaturan. File diunduh
+   dan dimiliki artifact (di-encode ulang 112 kbps),
+   bukan streaming eksternal. */
+import bgmUrl from "../assets/audio/first-light-particles-yoiyami.mp3";
 
 export type Beep = (
   freq: number, dur?: number, delay?: number,
@@ -47,8 +54,11 @@ export function useSound(): { beep: Beep; sfx: Sfx } {
   const voicesRef = useRef(0);
   const lastAtRef = useRef<Record<string, number>>({});
   const ambienceRef = useRef<{
-    gain: GainNode; nodes: AudioNode[]; lfo: OscillatorNode;
+    gain: GainNode; comp: DynamicsCompressorNode;
+    timer: number; sources: Set<AudioBufferSourceNode>;
   } | null>(null);
+  const bgmBufferRef = useRef<AudioBuffer | null>(null);
+  const bgmLoadingRef = useRef<Promise<AudioBuffer | null> | null>(null);
 
   const ensure = useCallback((): AudioContext | null => {
     const s = getGameState();
@@ -143,6 +153,20 @@ export function useSound(): { beep: Beep; sfx: Sfx } {
     tone(freq, dur, delay, type, vol);
   }, [gate, tone]);
 
+
+  /* Muat + decode trek backsound sekali, lalu cache. */
+  const loadBgm = useCallback((ctx: AudioContext) => {
+    if (bgmBufferRef.current) return Promise.resolve(bgmBufferRef.current);
+    if (!bgmLoadingRef.current) {
+      bgmLoadingRef.current = fetch(bgmUrl)
+        .then((r) => r.arrayBuffer())
+        .then((bytes) => ctx.decodeAudioData(bytes))
+        .then((buffer) => { bgmBufferRef.current = buffer; return buffer; })
+        .catch(() => null);
+    }
+    return bgmLoadingRef.current;
+  }, []);
+
   const sfxRef = useRef<Sfx | null>(null);
   if (!sfxRef.current) sfxRef.current = {
     /* Desis joran mengayun: noise menyapu naik. */
@@ -224,44 +248,58 @@ export function useSound(): { beep: Beep; sfx: Sfx } {
       tone(392, 0.18, 0, "triangle", 0.1, 262);
       noise(0.3, 0.05, 0.1, 700, 250);
     },
-    /* Ambience air: noise lowpass berdenyut ombak (LFO) +
-       pad sine sangat lembut. Volume terpisah dari efek. */
+    /* Backsound trek CC0 "First Light Particles"
+       (Yoiyami): piano/pad halus tanpa perkusi, loop
+       mulus lewat crossfade 3 detik antar putaran (tidak
+       ada klik/kresek di sambungan), volume rendah
+       mengikuti slider Suara Latar, kompresor ringan
+       supaya tidak pecah. */
     startAmbience: () => {
       const s = getGameState();
       if (!s?.sound || s.musicVolume <= 0 || ambienceRef.current) return;
       const ctx = ensure();
-      if (!ctx || !noiseRef.current) return;
+      if (!ctx) return;
       try {
+        const comp = ctx.createDynamicsCompressor();
+        comp.threshold.value = -20;
+        comp.ratio.value = 4;
+        comp.connect(ctx.destination);
         const gain = ctx.createGain();
         gain.gain.value = 0;
-        gain.gain.setTargetAtTime(s.musicVolume * 0.16, ctx.currentTime, 1.2);
-        gain.connect(ctx.destination);
-        const src = ctx.createBufferSource();
-        src.buffer = noiseRef.current;
-        src.loop = true;
-        const filter = ctx.createBiquadFilter();
-        filter.type = "lowpass";
-        filter.frequency.value = 420;
-        const lfo = ctx.createOscillator();
-        lfo.frequency.value = 0.09;
-        const lfoGain = ctx.createGain();
-        lfoGain.gain.value = 160;
-        lfo.connect(lfoGain).connect(filter.frequency);
-        src.connect(filter).connect(gain);
-        const padGain = ctx.createGain();
-        padGain.gain.value = 0.16;
-        padGain.connect(gain);
-        const pads = [220, 277.18, 329.63].map((f) => {
-          const osc = ctx.createOscillator();
-          osc.type = "sine";
-          osc.frequency.value = f;
-          osc.connect(padGain);
-          osc.start();
-          return osc;
-        });
-        src.start();
-        lfo.start();
-        ambienceRef.current = { gain, nodes: [src, ...pads], lfo };
+        gain.gain.setTargetAtTime(s.musicVolume * 0.28, ctx.currentTime, 0.8);
+        gain.connect(comp);
+        const sources = new Set<AudioBufferSourceNode>();
+        const amb = { gain, comp, timer: 0, sources };
+        ambienceRef.current = amb;
+        let nextStart: number | null = null;
+        let first = true;
+        const schedule = () => {
+          const buffer = bgmBufferRef.current;
+          if (!buffer || ambienceRef.current !== amb) return;
+          if (nextStart === null) nextStart = ctx.currentTime + 0.1;
+          const dur = buffer.duration;
+          const fade = 3;
+          while (nextStart < ctx.currentTime + 4) {
+            const at: number = nextStart;
+            const src = ctx.createBufferSource();
+            src.buffer = buffer;
+            const g = ctx.createGain();
+            const fadeIn = first ? 1.2 : fade;
+            g.gain.setValueAtTime(0.0001, at);
+            g.gain.exponentialRampToValueAtTime(1, at + fadeIn);
+            g.gain.setValueAtTime(1, at + dur - fade);
+            g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+            src.connect(g).connect(gain);
+            src.onended = () => sources.delete(src);
+            sources.add(src);
+            src.start(at);
+            src.stop(at + dur + 0.1);
+            first = false;
+            nextStart = at + dur - fade;
+          }
+        };
+        void loadBgm(ctx).then(schedule);
+        amb.timer = window.setInterval(schedule, 500);
       } catch { /* ambience opsional */ }
     },
     stopAmbience: () => {
@@ -269,14 +307,16 @@ export function useSound(): { beep: Beep; sfx: Sfx } {
       const ctx = ctxRef.current;
       if (!amb || !ctx) return;
       ambienceRef.current = null;
+      window.clearInterval(amb.timer);
       try {
         amb.gain.gain.setTargetAtTime(0, ctx.currentTime, 0.25);
         window.setTimeout(() => {
-          amb.nodes.forEach((n) => {
-            try { (n as AudioScheduledSourceNode).stop(); } catch { /* sudah berhenti */ }
+          amb.sources.forEach((src) => {
+            try { src.stop(); } catch { /* sudah berhenti */ }
           });
-          try { amb.lfo.stop(); } catch { /* sudah berhenti */ }
+          amb.sources.clear();
           amb.gain.disconnect();
+          amb.comp.disconnect();
         }, 900);
       } catch { /* abaikan */ }
     },
@@ -293,7 +333,7 @@ export function useSound(): { beep: Beep; sfx: Sfx } {
       const ctx = ctxRef.current;
       if (ctx) {
         ambienceRef.current.gain.gain.setTargetAtTime(
-          s.musicVolume * 0.16, ctx.currentTime, 0.2);
+          s.musicVolume * 0.28, ctx.currentTime, 0.2);
       }
     },
   };

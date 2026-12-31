@@ -5,7 +5,7 @@ import {
 } from "./PixelIcons";
 import { claimableAchievements, cpsOf } from "../engine/economy";
 import { missionProgress } from "../engine/actions";
-import { fmt, fmtFull } from "../engine/format";
+import { fmt } from "../engine/format";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
@@ -80,12 +80,12 @@ function GemDisplay() {
     <>
       <div className="anyaman flex shrink-0 items-center gap-1 rounded-2xl px-2 py-1.5" title="Permata belum dibelanjakan: tiap 1 permata = +4% semua penghasilan">
         <IconGem className="h-7 w-7" />
-        <span className="ph-text-sm font-game text-base font-bold">{fmtFull(gems)}</span>
+        <span className="ph-text-sm font-game text-base font-bold">{fmt(gems)}</span>
       </div>
       {showPearls && (
         <div className="anyaman flex shrink-0 items-center gap-1 rounded-2xl px-2 py-1.5" title="Saldo mutiara Pelayaran">
           <Sparkles size={16} className="text-[#f0abfc]" />
-          <span className="ph-text-sm font-game text-base font-bold">{fmtFull(pearls)}</span>
+          <span className="ph-text-sm font-game text-base font-bold">{fmt(pearls)}</span>
         </div>
       )}
     </>

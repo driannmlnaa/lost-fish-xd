@@ -1,11 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SafeAreaTopScrim } from "./components/SafeAreaTopScrim";
-import { Coins } from "lucide-react";
+import { Coins, RotateCcw } from "lucide-react";
 import { QUALITY_BUDGET } from "./data/art";
-import { FishShape } from "./components/FishShape";
+import logoLostFish from "./assets/logo-lost-fish-loading.webp";
+
+/* Logo loading screen memakai ulang gambar tertanam splash
+   statis di index.html (data URI, sudah tampil sejak frame
+   pertama): satu desain loading saja, tidak ada kedipan
+   splash lama/teks dan tidak ada frame tanpa logo saat
+   React mengambil alih. Aset impor hanya cadangan bila
+   splash tidak ada di DOM. */
+const BOOT_LOGO_SRC =
+  (typeof document !== "undefined"
+    ? document.querySelector<HTMLImageElement>(".boot-logo")?.src
+    : undefined) || logoLostFish;
 import { SaveAlert } from "./components/Hud";
 import {
-  NotationNoticeModal, NoticeStack, OfflineModal, SaveConflictModal,
+  NotationNoticeModal, NoticeStack, SaveConflictModal, WhatsNewBanner,
 } from "./components/Modals";
 import { Tutorial } from "./components/Tutorial";
 import { ReelMinigame } from "./components/ReelMinigame";
@@ -33,7 +44,7 @@ import { MissionsScreen } from "./screens/MissionsScreen";
 import { RecoveryScreen } from "./screens/RecoveryScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import {
-  ItemScreen, KruScreen, TalentaScreen,
+  ItemScreen, JoranScreen, KruScreen, TalentaScreen,
 } from "./screens/UpgradeScreen";
 
 /* Kerangka aplikasi (Giliran 3): data di data/, logika murni di
@@ -181,34 +192,183 @@ function ReelOverlays({ controller }: { controller: GameController }) {
   return null;
 }
 
-/* Koin terbang melengkung dari adegan ke HUD (58).
+/* Koin terbang melengkung dari adegan ke bar koin di
+   tengah atas HUD (58), bukan ke profil di kiri atas:
+   tujuan diukur langsung dari elemen bar koin
+   (data-coin-target di CoinPill) tiap animasi mulai,
+   jadi tetap pas di lebar layar/panel mana pun.
    pointer-events-none: tidak pernah menghalangi tombol. */
 function CoinFly({ fxKey }: { fxKey: number }) {
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
   const reduced = useGameSelector((s) => s.fxReducedMotion, false);
-  if (!fxKey || reduced) return null;
+  const [target, setTarget] = useState<{ x: number; y: number } | null>(null);
+  const [doneKey, setDoneKey] = useState(0);
   const count = QUALITY_BUDGET[quality].coinFly;
+  useLayoutEffect(() => {
+    if (!fxKey) return;
+    const el = document.querySelector("[data-coin-target]");
+    if (!el) { setTarget(null); return; }
+    const r = el.getBoundingClientRect();
+    /* Mendarat di ikon koin di ujung kiri bar koin. */
+    setTarget({ x: r.left + 19, y: r.top + r.height / 2 });
+  }, [fxKey]);
+  /* Koin terakhir selesai (0,92 dtk + jeda antar koin):
+     cabut elemennya, jadi tidak ada koin freeze nempel
+     di bar koin sesudah sampai. */
+  useEffect(() => {
+    if (!fxKey || reduced) return;
+    const totalMs = 920 + Math.max(0, count - 1) * 55 + 40;
+    const id = window.setTimeout(() => setDoneKey(fxKey), totalMs);
+    return () => window.clearTimeout(id);
+  }, [fxKey, count, reduced]);
+  if (!fxKey || reduced || doneKey === fxKey) return null;
   return (
     <div key={fxKey} className="pointer-events-none fixed inset-0 z-40" aria-hidden="true">
-      {Array.from({ length: count }, (_, i) => (
-        <span key={i}
-          className="anim-coin-fly absolute grid h-7 w-7 place-items-center rounded-full bg-[#ffc93c] text-[#7a4d00] shadow-lg ring-1 ring-[#ffe082]"
-          style={{
-            left: `calc(58vw + ${(i % 4) * 14 - 20}px)`,
-            top: `calc(46vh + ${Math.floor(i / 4) * 12 - 8}px)`,
-            animationDelay: `${i * 55}ms`,
-          }}>
-          <Coins size={15} />
-        </span>
-      ))}
+      {Array.from({ length: count }, (_, i) => {
+        const offX = (i % 4) * 14 - 20;
+        const offY = Math.floor(i / 4) * 12 - 8;
+        const style = {
+          left: `calc(58vw + ${offX}px)`,
+          top: `calc(46vh + ${offY}px)`,
+          animationDelay: `${i * 55}ms`,
+          ...(target ? {
+            "--coin-dx": `${target.x - 14 - (window.innerWidth * 0.58 + offX)}px`,
+            "--coin-dy": `${target.y - 14 - (window.innerHeight * 0.46 + offY)}px`,
+          } : {}),
+        } as CSSProperties;
+        return (
+          <span key={i}
+            className="anim-coin-fly absolute grid h-7 w-7 place-items-center rounded-full bg-[#ffc93c] text-[#7a4d00] shadow-lg ring-1 ring-[#ffe082]"
+            style={style}>
+            <Coins size={15} />
+          </span>
+        );
+      })}
+    </div>
+  );
+}
+
+/* Loading screen logo Lost Fish Andrian: latar biru pastel
+   menyatu dengan latar gambar, logo sedang di tengah, di
+   bawahnya satu bar putih
+   lurus mulus — tanpa angka, tanpa teks, tanpa ruas
+   patah-patah. Bar mengisi sampai penuh selama minimal
+   2 detik dihitung sejak
+   halaman mulai dimuat (performance.now, jadi splash statis
+   di index.html ikut terhitung dan total masuk game sekitar
+   2 detik); game baru masuk sesudah bar benar-benar penuh.
+   Bila save/server lebih lambat dari itu, bar merayap pelan
+   dekat penuh sampai game benar-benar siap, lalu mengisi
+   sisanya sampai penuh; game tidak pernah tampil sebelum
+   save diterapkan dan bar penuh. Muat
+   save yang gagal dicoba lagi sendiri terus (controller),
+   jadi tidak ada jalan buntu "Gagal memuat": sesudah 2x
+   gagal muncul catatan + tombol krem Coba lagi buat
+   mempercepat, bar tetap bergerak. */
+const LOADING_MS = 2000;
+
+function LoadingScreen({ controller, onFull }: {
+  controller: GameController; onFull: () => void;
+}) {
+  const slow = controller.loadSlow;
+  const done = controller.ready || !!controller.corrupt;
+  const doneRef = useRef(done);
+  doneRef.current = done;
+  const [fill, setFill] = useState(
+    () => Math.min(0.92, performance.now() / LOADING_MS));
+  const onFullRef = useRef(onFull);
+  onFullRef.current = onFull;
+  const fullSentRef = useRef(false);
+  useEffect(() => {
+    let raf = 0;
+    const step = () => {
+      const t = performance.now();
+      const timed = t / LOADING_MS;
+      const goal = doneRef.current
+        ? Math.min(1, timed)
+        : timed < 0.92
+          ? timed
+          : Math.min(0.97, 0.92 + (t - LOADING_MS * 0.92) / 20000);
+      setFill((prev) => {
+        const next = prev >= goal
+          ? prev
+          : Math.min(goal, prev + Math.max(0.01, (goal - prev) * 0.5));
+        /* Penuh berarti 100% persis: rapatkan sisa <0,5%
+           jadi penuh, lalu kabari App sekali supaya game
+           baru masuk sesudah bar penuh terlihat. */
+        return goal >= 1 && next > 0.995 ? 1 : next;
+      });
+      raf = requestAnimationFrame(step);
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, []);
+  useEffect(() => {
+    if (fill >= 1 && !fullSentRef.current) {
+      fullSentRef.current = true;
+      /* Satu frame penuh terlihat dulu, baru masuk game. */
+      const id = window.setTimeout(() => onFullRef.current(), 90);
+      return () => window.clearTimeout(id);
+    }
+  }, [fill]);
+  /* Susunan bertumpuk vertikal satu kolom: logo, bar,
+     lalu slot teks+tombol. Slot bawah tingginya dicadangkan
+     selalu, jadi teks koneksi + tombol Coba lagi yang
+     muncul belakangan tidak menggeser/menabrak logo dan
+     bar. Pembungkus m-auto: di tengah saat muat, bisa
+     digulir saat layar pendek — tidak ada elemen yang
+     terpotong atau tumpang tindih di ukuran layar mana pun. */
+  return (
+    <div className="flex h-dvh overflow-y-auto bg-[#8cd4f2] text-[#1b2250]">
+      <div className="m-auto flex w-full max-w-[440px] flex-col items-center gap-7 px-6 py-10">
+        <img src={BOOT_LOGO_SRC} alt="Lost Fish"
+          width={941} height={823} fetchPriority="high" decoding="async"
+          className="h-auto max-h-[24dvh] w-[min(62vw,290px)] shrink-0 select-none object-contain"
+          draggable={false} />
+        <div role="progressbar" aria-label="Memuat game"
+          className="h-3.5 w-[min(68vw,300px)] shrink-0 overflow-hidden rounded-full border border-white/80 bg-white/30">
+          <div className="h-full rounded-full bg-white"
+            style={{ width: `${fill * 100}%` }} />
+        </div>
+        <div className="flex min-h-[112px] shrink-0 flex-col items-center justify-start gap-4"
+          aria-live="polite">
+          {slow && (
+            <>
+              <p className="font-game text-center text-base font-bold leading-snug">
+                Koneksi lagi lambat, game nyoba sendiri…
+              </p>
+              <button type="button" onClick={controller.retryLoad}
+                aria-label="Coba lagi memuat game sekarang"
+                className="btn-krem-loading font-game flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-7 text-base font-bold">
+                <RotateCcw size={18} aria-hidden="true" />
+                Coba lagi
+              </button>
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
 
 export function App() {
   const controller = useGameController();
+  /* Tahan loading screen sampai bar putih penuh (minimal
+     2 detik sejak halaman mulai dimuat), walau save sudah
+     siap lebih cepat. */
+  const [minElapsed, setMinElapsed] = useState(
+    () => performance.now() >= LOADING_MS);
+  useEffect(() => {
+    if (minElapsed) return;
+    const id = window.setTimeout(
+      () => setMinElapsed(true),
+      Math.max(0, LOADING_MS - performance.now()));
+    return () => window.clearTimeout(id);
+  }, [minElapsed]);
 
-  if (controller.corrupt) {
+  const [barFull, setBarFull] = useState(false);
+
+  if (controller.corrupt && minElapsed && barFull) {
     return (
       <>
         <RecoveryScreen controller={controller} />
@@ -217,20 +377,9 @@ export function App() {
     );
   }
 
-  if (!controller.ready) {
-    return (
-      <div className="ph-screen flex min-h-dvh flex-col items-center justify-center gap-3 text-[var(--text)]">
-        <div className="anim-bob"><FishShape color="#ffc93c" size={72} /></div>
-        <p className="font-game text-2xl font-bold">Galatamax Abyss</p>
-        <p className="font-game text-lg">Menyiapkan joran…</p>
-        {controller.loadError && (
-          <button type="button" onClick={controller.retryLoad}
-            className="rounded-full bg-[var(--accent)] px-5 py-2 font-semibold text-white">
-            Coba lagi
-          </button>
-        )}
-      </div>
-    );
+  if (!controller.ready || !minElapsed || !barFull) {
+    return <LoadingScreen controller={controller}
+      onFull={() => setBarFull(true)} />;
   }
 
   return (
@@ -238,28 +387,28 @@ export function App() {
   );
 }
 
-/* Lima menu bawah — Item, Kru, Talenta, Koleksi, Dermaga —
-   membuka panel keluar dari bawah: adegan menyusut jadi
+/* Lima menu bawah — Joran, Item, Kru, Talenta, Dermaga — membuka
+   panel keluar dari bawah: adegan menyusut jadi
    strip di atas (pemancing, joran, pelampung, air, ikan
    tetap terlihat dan animasi/auto tetap jalan), menu
    setara di tengah, panel daftar bergulir sendiri di bawah
-   menu. Ketuk menu aktif lagi menutup panel kembali ke home
-   penuh; di dalam panel tidak ada judul nama menu, tombol X,
+   menu. Ketuk menu aktif lagi menutup panel kembali ke
+   home penuh; di dalam panel tidak ada judul nama menu, tombol X,
    atau banner notifikasi upgrade (badge angka di menu tetap).
-   Menu di luar menu bawah — Misi,
-   Pengaturan, Peta, Bos/Hadiah/Event — popup card di tengah
-   layar di atas adegan/panel yang digelapkan, bukan panel
-   bawah; tab di belakang popup tetap terpasang dan kembali
-   persis saat popup ditutup. */
+   Menu di luar menu bawah — Koleksi (ikon adegan di bawah
+   Pasar), Misi, Pengaturan, Peta, Bos/Hadiah/Event — popup
+   card di tengah layar di atas adegan/panel yang digelapkan,
+   bukan panel bawah; tab di belakang popup tetap terpasang
+   dan kembali persis saat popup ditutup. */
 const PANEL_TITLES: Record<string, string> = {
+  joran: "Joran",
   item: "Item",
   kru: "Kru",
   talenta: "Talenta",
-  koleksi: "Koleksi Ikan",
   dermaga: "Dermaga",
 };
 const BOTTOM_PANELS: readonly string[] = [
-  "item", "kru", "talenta", "koleksi", "dermaga",
+  "joran", "item", "kru", "talenta", "dermaga",
 ];
 
 function FxShell({ controller }: { controller: GameController }) {
@@ -267,8 +416,8 @@ function FxShell({ controller }: { controller: GameController }) {
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
   const reduced = useGameSelector((s) => s.fxReducedMotion, false);
   const tab = controller.tab;
-  /* Popup (Misi/Pengaturan/Peta): tab di belakangnya (home
-     atau panel bawah lima menu) dipertahankan supaya
+  /* Popup (Koleksi/Misi/Pengaturan/Peta): tab di belakangnya
+     (home atau panel bawah) dipertahankan supaya
      menutup popup kembali persis ke sana. */
   const [prevTab, setPrevTab] = useState(tab);
   useEffect(() => {
@@ -276,7 +425,7 @@ function FxShell({ controller }: { controller: GameController }) {
   }, [tab]);
   const settingsOpen = tab === "pengaturan";
   const mapOpen = tab === "peta";
-  const popupTab = tab === "misi" ? tab : null;
+  const popupTab = tab === "misi" || tab === "koleksi" ? tab : null;
   const underTab = popupTab || settingsOpen || mapOpen ? prevTab : tab;
   const panelTab = BOTTOM_PANELS.includes(underTab) ? underTab : "mancing";
   const panelOpen = panelTab !== "mancing";
@@ -316,18 +465,14 @@ function FxShell({ controller }: { controller: GameController }) {
           className="flex min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]">
           {panelOpen && (
             <>
-              <div className="flex shrink-0 justify-center pb-1 pt-2">
-                <span className="h-1.5 w-14 rounded-full bg-[#7ea6e8]/60"
-                  aria-hidden="true" />
-              </div>
-              <div className="shrink-0 px-3">
+              <div className="shrink-0 px-3 pt-2">
                 <SaveAlert controller={controller} />
               </div>
               <div className="min-h-0 flex-1">
+                {panelTab === "joran" && <JoranScreen controller={controller} />}
                 {panelTab === "item" && <ItemScreen controller={controller} />}
                 {panelTab === "kru" && <KruScreen controller={controller} />}
                 {panelTab === "talenta" && <TalentaScreen controller={controller} />}
-                {panelTab === "koleksi" && <CollectionScreen />}
                 {panelTab === "dermaga" && <DermagaScreen controller={controller} />}
               </div>
             </>
@@ -336,10 +481,12 @@ function FxShell({ controller }: { controller: GameController }) {
       </div>
       {popupTab && (
         <PopupCard
-          title="Misi & Musim"
+          title={popupTab === "koleksi" ? "Koleksi Ikan" : "Misi & Musim"}
           onClose={closePopup}
           headerExtra={<SaveAlert controller={controller} />}>
-          <MissionsScreen controller={controller} />
+          {popupTab === "koleksi"
+            ? <CollectionScreen />
+            : <MissionsScreen controller={controller} />}
         </PopupCard>
       )}
       {settingsOpen && (
@@ -377,6 +524,11 @@ function FxShell({ controller }: { controller: GameController }) {
           </div>
         </PopupCard>
       )}
+      <WhatsNewBanner controller={controller}
+        hidden={settingsOpen || !!popupTab || mapOpen || panelOpen ||
+          controller.staleSession || !!controller.pendingReel ||
+          !!controller.pendingBoss || controller.practiceOpen ||
+          !!updateCheck.update} />
       <NoticeStack controller={controller} />
       <Tutorial controller={controller}
         hidden={settingsOpen || !!popupTab || mapOpen || controller.staleSession || controller.offlineGain > 0 ||
@@ -384,7 +536,8 @@ function FxShell({ controller }: { controller: GameController }) {
           !!controller.pendingBoss || controller.practiceOpen} />
       <CoinFly fxKey={controller.coinFxKey} />
       <ReelOverlays controller={controller} />
-      <OfflineModal controller={controller} />
+      {/* Hasil offline bukan popup: box kecil di belakang
+          character di sampan (PixelHarborHome). */}
       <SaveConflictModal controller={controller} />
       <NotationNoticeModal controller={controller} />
     </div>

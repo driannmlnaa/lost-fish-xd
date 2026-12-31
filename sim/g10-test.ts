@@ -256,8 +256,8 @@ check("7 rarity punya simbol berbeda (bukan warna saja)",
 const balance = readFileSync(
   new URL("../src/data/balance.ts", import.meta.url));
 const hash = new Bun.CryptoHasher("sha256").update(balance).digest("hex");
-check("balance.ts hash Giliran H (kontrak mingguan tertunda + ekspedisi endgame ber-cap)",
-  hash === "fcd3784c0df9487899e5ac1a9e1f715db920e57ec0a60e7bf7e7bb6b5b3af80c",
+check("balance.ts hash rebalance 1.1.1 (harga/buff seimbang)",
+  hash === "85dceed9a47c4ea93d811097d7d51525ebf3341dae1082dfc709a4047c77c0ef",
   hash);
 
 console.log(`\nGiliran 10: ${passed} lolos, ${failed} gagal`);

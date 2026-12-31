@@ -14,6 +14,7 @@ import {
 import { MUSIM_SKILL_IDS, PELAYARAN_SKILL_IDS } from "../data/skills";
 import { GEAR_SLOTS, gearById, starterGearId } from "../data/gear";
 import { EVENT_DEFS, MISSION_TEMPLATES } from "../data/world";
+import { REDEEM_CODES } from "../data/redeem";
 import {
   SAVE_VERSION, defaultAutomation, defaultBoss, defaultEvent,
   defaultExpedition, defaultMechanic, defaultMissions, defaultSecret,
@@ -21,7 +22,7 @@ import {
   type AquariumLane, type AquariumThemeId,
   type AutoBuyMode, type BasketMode, type BuffCategory,
   type ExpeditionRouteId, type ExpeditionSupplyId, type FishRecord,
-  type GameState, type Notation, type PetRoleId, type SeasonStyleId,
+  type GameState, type PetRoleId, type SeasonStyleId,
   type Specimen,
 } from "./types";
 
@@ -65,7 +66,7 @@ export function freshState(nowMs: number = Date.now()): GameState {
     zoneId: ZONES[0]!.id,
     unlockedZoneIds: [ZONES[0]!.id],
     prestigeCount: 0,
-    generators: {}, upgrades: {}, collection: {}, claimed: [],
+    generators: {}, upgrades: {}, collection: {}, claimed: [], redeemedCodes: [],
     sound: true,
     fxQuality: "sedang",
     fxReducedMotion: false,
@@ -98,6 +99,7 @@ export function freshState(nowMs: number = Date.now()): GameState {
     /* Pemain baru/reset tidak perlu pengumuman arti singkatan;
        pengumuman hanya untuk save lama hasil migrasi. */
     notationNoticeSeen: true,
+    whatsNewSeenVersion: "",
     tutorialStep: 0,
     baitId: "dasar",
     perfectStreak: 0,
@@ -272,7 +274,9 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if (o.notation !== "suffix" && o.notation !== "scientific") {
       return { ok: false, error: 'Kolom "notation" di save tidak valid.' };
     }
-    s.notation = o.notation as Notation;
+    /* Format angka dihapus dari Pengaturan: selalu
+       singkatan, save ilmiah lama kembali ke singkatan. */
+    s.notation = "suffix";
   }
   if (typeof o.notationNoticeSeen === "boolean") {
     s.notationNoticeSeen = o.notationNoticeSeen;
@@ -285,6 +289,12 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       Object.keys(s.collection).length > 0 || s.claimed.length > 0 ||
       s.unlockedZoneIds.length > 1 || s.prestigeCount > 0;
     s.notationNoticeSeen = !hasProgress;
+  }
+  /* Banner pembaruan: versi yang sudah ditutup disimpan apa
+     adanya; save lama/rusak tanpa field ini dianggap belum
+     pernah melihat, jadi banner tampil sekali. */
+  if (typeof o.whatsNewSeenVersion === "string") {
+    s.whatsNewSeenVersion = o.whatsNewSeenVersion.slice(0, 32);
   }
   /* Tutorial Giliran 10: nilai tersimpan yang valid dipakai apa
      adanya; save lama tanpa field ini dianggap sudah selesai
@@ -770,6 +780,19 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     }
     const zoneIds = new Set(ZONES.map((z) => z.id));
     s.storyRead = [...new Set((o.storyRead as string[]).filter((id) => zoneIds.has(id)))];
+  }
+  /* Jejak code redeem terklaim: save lama tidak punya
+     (default kosong dari freshState); ID tak dikenal dibuang
+     supaya code yang dihapus dari daftar tidak mengunci apa
+     pun, duplikat disatukan. */
+  if ("redeemedCodes" in o) {
+    if (!Array.isArray(o.redeemedCodes) ||
+        o.redeemedCodes.some((x) => typeof x !== "string")) {
+      return { ok: false, error: 'Kolom "redeemedCodes" di save tidak valid.' };
+    }
+    const known = new Set(REDEEM_CODES.map((c) => c.hash));
+    s.redeemedCodes = [...new Set(
+      (o.redeemedCodes as string[]).filter((hash) => known.has(hash)))];
   }
   /* Field Giliran 8: pet/akuarium/masak/pasar/keranjang. Save
      versi 6 ke bawah tidak punya, default aman dari freshState —

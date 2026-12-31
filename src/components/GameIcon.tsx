@@ -181,12 +181,25 @@ const PATHS: Record<string, ReactNode> = {
     <rect x="5.5" y="10.5" width="13" height="9.5" rx="2" />
     <path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5M12 14.5v2" />
   </>),
+  /* Skill Musim: permata di atas, cabang ke tiga node di
+     bawah (Pemburu/Nelayan/Kolektor). Sengaja sangat
+     sederhana supaya terbaca di ukuran kecil. */
+  "skill-tree": (<>
+    <path d="M8.6 2.8h6.8L18 6.2 12 11.4 6 6.2l2.6-3.4Z" />
+    <path d="M6 6.2h12" />
+    <path d="M12 11.4v2.8M4.8 14.2h14.4M4.8 14.2v2.5M12 14.2v2.5M19.2 14.2v2.5" />
+    <circle cx="4.8" cy="19.2" r="2.4" />
+    <circle cx="12" cy="19.2" r="2.4" />
+    <circle cx="19.2" cy="19.2" r="2.4" />
+  </>),
 };
 
-export function GameIcon({ name, size = 28 }: { name: string; size?: number }) {
+export function GameIcon({ name, size = 28, strokeWidth = 1.9 }: {
+  name: string; size?: number; strokeWidth?: number;
+}) {
   return (
     <svg width={size} height={size} viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" strokeWidth={1.9}
+      stroke="currentColor" strokeWidth={strokeWidth}
       strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {PATHS[name] ?? PATHS.fish}
     </svg>

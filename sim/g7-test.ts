@@ -5,8 +5,11 @@
    Semua fixture lokal ber-seed; save live pemain tidak disentuh,
    tidak ada cheat/debug di build pemain. */
 import { ACHIEVEMENTS } from "../src/data/achievements";
-import { G7 } from "../src/data/balance";
-import { GEAR_OPTIONS, gearCost } from "../src/data/gear";
+import { G7, V1_ZONES } from "../src/data/balance";
+import {
+  GEAR_OPTIONS, combineModifiers, gearCost, gearOptionsForSlot,
+  type GearSlotId, type Modifiers,
+} from "../src/data/gear";
 import {
   ALL_FISH, SECRET_FISH, ZONES,
 } from "../src/data/gameData";
@@ -250,10 +253,88 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
 
 /* ---------- Peralatan ---------- */
 {
-  eq("18 pilihan peralatan", GEAR_OPTIONS.length, 18);
-  eq("12 alternatif berbayar", GEAR_OPTIONS.filter((g) => g.tier > 0).length, 12);
-  /* Tidak ada alternatif tanpa kekurangan. */
-  for (const opt of GEAR_OPTIONS.filter((g) => g.tier > 0)) {
+  eq("31 pilihan peralatan (16 joran + 15 slot lain)", GEAR_OPTIONS.length, 31);
+  eq("25 alternatif berbayar", GEAR_OPTIONS.filter((g) => g.tier > 0).length, 25);
+  /* Tangga rarity joran: 16 joran satu per zona 1-16, rarity
+     tidak pernah turun, efek manual + harga naik tiap tingkat. */
+  const rods = GEAR_OPTIONS.filter((g) => g.slot === "joran");
+  const rarityOrder = ["biasa", "langka", "epik", "legendaris", "mitos", "ilahi", "kosmik"];
+  eq("16 joran tangga rarity", rods.length, 16);
+  check("joran satu per zona 1-16 berurutan",
+    rods.every((r, i) => r.unlockZone === i + 1));
+  check("rarity joran naik Biasa sampai Kosmik",
+    rods.every((r) => r.rarity !== undefined) &&
+    rods.every((r, i) => i === 0 ||
+      rarityOrder.indexOf(r.rarity!) >= rarityOrder.indexOf(rods[i - 1]!.rarity!)) &&
+    rods[0]!.rarity === "biasa" && rods[15]!.rarity === "kosmik" &&
+    new Set(rods.map((r) => r.rarity)).size === 7);
+  check("efek manual joran naik tiap tingkat",
+    rods.every((r, i) => i === 0 ||
+      (r.mods.manual ?? 1) > (rods[i - 1]!.mods.manual ?? 1)));
+  check("harga joran naik tiap tingkat",
+    rods.every((r, i) => i === 0 || gearCost(r) > gearCost(rods[i - 1]!)));
+  /* Harga seimbang zona (31 Des 2026 malam): tiap item berbayar
+     di atas harga buka zona syaratnya dan di bawah harga buka
+     zona berikutnya; starter gratis; joran zona 16 target akhir
+     4x harga buka zona 16. Joran termahal di zonanya, item
+     tier 2 lebih mahal dari tier 1 slot yang sama. */
+  check("starter semua slot gratis",
+    GEAR_OPTIONS.filter((g) => g.tier === 0).every((g) => gearCost(g) === 0));
+  check("harga item di pita zonanya",
+    GEAR_OPTIONS.filter((g) => g.tier > 0 && g.unlockZone < 16).every((g) => {
+      const zoneCost = V1_ZONES[g.unlockZone - 1]!.cost;
+      const nextCost = V1_ZONES[g.unlockZone]!.cost;
+      return gearCost(g) > zoneCost && gearCost(g) < nextCost;
+    }));
+  eq("joran zona 16 target akhir 4x zona 16",
+    gearCost(rods[15]!), V1_ZONES[15]!.cost * G7.gearFinalRodMult);
+  check("joran termahal di zonanya",
+    GEAR_OPTIONS.filter((g) => g.slot !== "joran" && g.tier > 0)
+      .every((g) => gearCost(g) < gearCost(rods[g.unlockZone - 1]!)));
+  check("item tier 2 lebih mahal dari tier 1",
+    (["reel", "senar", "umpan", "kail", "perahu"] as const).every((slot) => {
+      const opts = gearOptionsForSlot(slot);
+      return gearCost(opts[2]!) > gearCost(opts[1]!);
+    }));
+  /* Buff tidak berlebihan (31 Des 2026 malam): satu item dan
+     total loadout terbaik per stat dibatasi wajar, jadi pemain
+     tidak overpower hanya dari peralatan. */
+  check("manual joran maks +70%",
+    rods.every((r) => (r.mods.manual ?? 1) <= 1.7));
+  check("pengali satu item wajar",
+    GEAR_OPTIONS.every((g) =>
+      (g.mods.rareWeight ?? 1) <= 1.35 &&
+      (g.mods.mutation ?? 1) <= 1.8 &&
+      (g.mods.idle ?? 1) <= 1.15 &&
+      (g.mods.bossReward ?? 1) <= 1.15 &&
+      (g.mods.castFactor ?? 1) >= 0.75 &&
+      (g.mods.tensionGain ?? 1) >= 0.8 &&
+      (g.mods.critChanceAdd ?? 0) <= 0.04 &&
+      (g.mods.offlineRateAdd ?? 0) <= 0.015));
+  const slotIds: GearSlotId[] = ["joran", "reel", "senar", "umpan", "kail", "perahu"];
+  const bestLoadout = (pick: (m: Modifiers) => number, dir: 1 | -1) =>
+    combineModifiers(slotIds.map((slot) =>
+      gearOptionsForSlot(slot).reduce((a, b) =>
+        dir * pick(b.mods) > dir * pick(a.mods) ? b : a).mods));
+  check("total manual loadout terbaik <= x1,70",
+    bestLoadout((m) => m.manual ?? 1, 1).manual <= 1.7);
+  check("total rarity loadout terbaik <= x1,95",
+    bestLoadout((m) => m.rareWeight ?? 1, 1).rareWeight <= 1.95);
+  check("total mutasi loadout terbaik <= x2,15",
+    bestLoadout((m) => m.mutation ?? 1, 1).mutation <= 2.15);
+  check("total idle loadout terbaik <= x1,15",
+    bestLoadout((m) => m.idle ?? 1, 1).idle <= 1.15);
+  check("total bos loadout terbaik <= x1,30",
+    bestLoadout((m) => m.bossReward ?? 1, 1).bossReward <= 1.3);
+  check("total kritis loadout terbaik <= +6%",
+    bestLoadout((m) => m.critChanceAdd ?? 0, 1).critChanceAdd <= 0.06);
+  check("tegangan loadout teraman >= x0,70",
+    bestLoadout((m) => m.tensionGain ?? 1, -1).tensionGain >= 0.7);
+  check("lemparan loadout tercepat >= x0,72",
+    bestLoadout((m) => m.castFactor ?? 1, -1).castFactor >= 0.72);
+  /* Slot gaya: tidak ada alternatif tanpa kekurangan.
+     Joran tangga rarity dikecualikan (efek makin kuat). */
+  for (const opt of GEAR_OPTIONS.filter((g) => g.tier > 0 && g.slot !== "joran")) {
     const m = opt.mods;
     const downside =
       (m.manual ?? 1) < 1 || (m.idle ?? 1) < 1 || (m.castFactor ?? 1) > 1 ||
@@ -291,8 +372,8 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   const bambu = back.ok ? back.state : s;
   check("joran lentur tegangan lebih lambat",
     reelTensionGainFactor(lentur) < reelTensionGainFactor(bambu));
-  check("joran lentur manual lebih kecil",
-    manualCommonMult(lentur) < manualCommonMult(bambu));
+  check("joran lentur manual lebih besar (tangga rarity naik)",
+    manualCommonMult(lentur) > manualCommonMult(bambu));
   check("gearOnlyMods terbaca", (gearOnlyMods(lentur).tensionGain ?? 1) < 1);
   /* Prestige mempertahankan peralatan. */
   const rich = {

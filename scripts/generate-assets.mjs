@@ -1,12 +1,69 @@
-// Generate ikon PWA, ikon launcher Android, dan splash dari SVG teks.
-// Repo hanya menyimpan teks; PNG hasil generate masuk .gitignore dan
-// dibuat ulang otomatis oleh script build (Pages maupun Android).
-import { mkdir } from "node:fs/promises";
+// Generate aset binary dari sumber teks saja, supaya repo hanya
+// berisi file teks:
+// - logo + 16 gambar joran WebP didekode dari base64 teks di
+//   scripts/webp-sources/ (manifest.json memuat SHA-256 tiap berkas;
+//   hasil decode diverifikasi hash-nya, jadi byte-nya persis sama).
+// - ikon PWA, ikon launcher Android, dan splash digambar dari SVG.
+// Semua hasil generate masuk .gitignore dan dibuat ulang otomatis
+// oleh script build/test/dev (Pages maupun Android).
+import { createHash } from "node:crypto";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import sharp from "sharp";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
+
+async function writeWebpAssets() {
+  const srcDir = join(root, "scripts/webp-sources");
+  const manifest = JSON.parse(
+    await readFile(join(srcDir, "manifest.json"), "utf8"));
+  const entries = Object.entries(manifest);
+  const rods = entries.filter(([rel]) => rel.startsWith("rods/"));
+  if (!manifest["logo-lost-fish.webp"] ||
+      !manifest["logo-lost-fish-loading.webp"] || rods.length !== 16 ||
+      entries.length !== 18) {
+    throw new Error(
+      `manifest WebP harus berisi 2 logo Lost Fish + 16 joran, ditemukan ${entries.length} entri`);
+  }
+  for (const [rel, sha256] of entries) {
+    const b64 = await readFile(join(srcDir, `${rel}.b64`), "utf8");
+    const bytes = Buffer.from(b64.replace(/\s+/g, ""), "base64");
+    if (bytes.subarray(0, 4).toString("ascii") !== "RIFF" ||
+        bytes.subarray(8, 12).toString("ascii") !== "WEBP") {
+      throw new Error(`${rel}: hasil decode bukan WebP (header RIFF/WEBP tidak ada)`);
+    }
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    if (actual !== sha256) {
+      throw new Error(`${rel}: SHA-256 hasil decode ${actual} != manifest ${sha256}`);
+    }
+    const out = join(root, "src/assets", rel);
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, bytes);
+  }
+  return entries.length;
+}
+
+// Backsound CC0 "First Light Particles" — Yoiyami (OpenGameArt,
+// CC0 1.0): MP3 didekode dari base64 teks, hash diverifikasi.
+async function writeAudioAssets() {
+  const srcDir = join(root, "scripts/audio-sources");
+  const manifest = JSON.parse(
+    await readFile(join(srcDir, "manifest.json"), "utf8"));
+  const entries = Object.entries(manifest);
+  for (const [rel, sha256] of entries) {
+    const b64 = await readFile(join(srcDir, `${rel}.b64`), "utf8");
+    const bytes = Buffer.from(b64.replace(/\s+/g, ""), "base64");
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    if (actual !== sha256) {
+      throw new Error(`${rel}: SHA-256 hasil decode ${actual} != manifest ${sha256}`);
+    }
+    const out = join(root, "src/assets/audio", rel);
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, bytes);
+  }
+  return entries.length;
+}
 
 // Ikan oranye + pelampung di atas laut navy, digambar sebagai SVG.
 function fishGroup(scale, tx, ty) {
@@ -49,7 +106,7 @@ function splashSvg(w, h) {
     ${fishGroup(s, (w - fw) / 2, h / 2 - 50 * s - Math.min(w, h) * 0.06)}
     <text x="${w / 2}" y="${h / 2 + Math.min(w, h) * 0.16}" text-anchor="middle"
       font-family="sans-serif" font-weight="bold" font-size="${Math.min(w, h) * 0.075}"
-      fill="#ffffff" stroke="#1b2250" stroke-width="${Math.min(w, h) * 0.008}">GALATAMAX ABYSS</text>
+      fill="#ffffff" stroke="#1b2250" stroke-width="${Math.min(w, h) * 0.008}">LOST FISH</text>
   </svg>`;
 }
 
@@ -94,5 +151,9 @@ for (const [rel, w, h] of splashes) {
   jobs.push(writePng(`android/app/src/main/res/${rel}`, splashSvg(w, h)));
 }
 
+const webpCount = await writeWebpAssets();
+const audioCount = await writeAudioAssets();
 await Promise.all(jobs);
-console.log(`generate-assets: ${jobs.length} PNG dibuat dari SVG teks`);
+console.log(
+  `generate-assets: ${webpCount} WebP + ${audioCount} MP3 didekode dari ` +
+  `base64 teks (SHA-256 cocok), ${jobs.length} PNG dibuat dari SVG teks`);

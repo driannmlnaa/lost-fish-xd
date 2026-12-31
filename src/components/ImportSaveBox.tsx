@@ -14,6 +14,7 @@ export function ImportSaveBox({ controller }: { controller: GameController }) {
     <div>
       <label htmlFor="import-save-text" className="text-sm font-semibold">Impor save</label>
       <textarea id="import-save-text" value={importText} rows={3}
+        autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
         onChange={(e) => controller.onImportTextChange(e.target.value)}
         placeholder="Tempel kode ekspor save di sini…"
         className="mt-1 w-full break-all rounded-2xl bg-black/25 px-3 py-2 text-xs text-[var(--text)] ring-1 ring-[var(--border)] placeholder:text-[var(--dim)]" />
@@ -42,11 +43,10 @@ export function ImportSaveBox({ controller }: { controller: GameController }) {
             <b>pindah musim {pendingImport.state.prestigeCount}×</b>.
             <span className="block pt-1">
               <b>Hilang:</b> progres yang sedang berjalan diganti isi save ini.
-              <b> Tetap aman:</b> progres sekarang otomatis dicadangkan dulu ke
+              <b> Tetap aman:</b>{" "}
               {pendingImport.source === "impor"
-                ? " cadangan terlindungi sebelum impor"
-                : " pengaman bergilir sebelum pulihkan"}{" "}
-              dan bisa dipulihkan dari Pengaturan &amp; Save.
+                ? "progres sekarang otomatis disimpan dulu ke Slot Cadangan dan bisa dimuat lagi dari Pengaturan."
+                : "progres sekarang dicadangkan dulu sebagai pengaman sebelum diganti."}
             </span>
           </p>
           <div className="flex flex-wrap gap-2 pt-2">

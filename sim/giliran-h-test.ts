@@ -227,7 +227,7 @@ function stateAt(zones: number, patch: Partial<GameState> = {}): GameState {
     !controller.includes("clockOffsetRef"));
   check("UI menyebut fallback jam perangkat dengan jujur",
     read("src/screens/MissionsScreen.tsx")
-      .includes("jam perangkatmu (versi publik tanpa server)"));
+      .includes("Jam server belum terjangkau"));
 }
 
 /* ---------- 3: ekspedisi ---------- */
@@ -458,6 +458,10 @@ function stateAt(zones: number, patch: Partial<GameState> = {}): GameState {
     panel.includes("perlengkapan") &&
     panel.includes("Jurnal Ikan Ekspedisi") &&
     panel.includes("Mundur & pulang"));
+  check("jurnal ekspedisi: deskripsi ikan hanya di detail klik",
+    (panel.match(/fish\.desc/g) ?? []).length === 1 &&
+    panel.includes("JournalFishCard") &&
+    panel.includes("BottomSheet"));
   const missions = read("src/screens/MissionsScreen.tsx");
   check("layar misi: kontrak tertunda + aturan cap tertulis",
     missions.includes("Tertunda dari periode lalu") &&

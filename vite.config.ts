@@ -3,12 +3,12 @@ import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
 /* Base path:
-   - GitHub Pages proyek: /galatamax-abyss/ (bawaan).
+   - GitHub Pages proyek: /lost-fish-xd/ (bawaan).
    - APK Android (Capacitor): VITE_BASE=./ supaya aset
      relatif terhadap WebView lokal.
    - Domain sendiri/root: VITE_BASE=/ */
 export default defineConfig({
-  base: process.env.VITE_BASE ?? "/galatamax-abyss/",
+  base: process.env.VITE_BASE ?? "/lost-fish-xd/",
   plugins: [react(), tailwindcss()],
   build: {
     outDir: "dist",

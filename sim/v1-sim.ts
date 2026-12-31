@@ -95,9 +95,10 @@
      kategori utama).
    - Giliran 7 (sudah dibangun): zona 13-16 + mekaniknya
      (simAvgMult G7), peralatan PILIHAN dimodelkan terbatas
-     (maks 2 alternatif per slot, harga G7.gearCostBase x mult
-     zona x tierFactor; manfaat rata-rata loadout, bukan level
-     tanpa batas), cuaca/jam G7 (zona>=2, rata-rata x1,06),
+     (maks 2 alternatif per slot, harga persis gearCost item:
+     di atas harga buka zona syaratnya, di bawah zona berikutnya;
+     manfaat rata-rata loadout, bukan level tanpa batas),
+     cuaca/jam G7 (zona>=2, rata-rata x1,06),
      event keputusan G7 (zona>=5, rata-rata x1,04), bos per zona
      1x/hari menang 80% (hadiah G7.boss), misi 3 harian + 2
      mingguan selesai 80% (hadiah G7.missions), achievement 60
@@ -163,6 +164,12 @@ import {
   v1RarityWeightsFor, zoneBonusFor, zoneMechanicSimMultFor,
 } from "../src/data/balance";
 import type { BaitId, SkillRates } from "../src/data/balance";
+import { gearCost, gearOptionsForSlot } from "../src/data/gear";
+
+/* Tangga rarity joran asli (16 joran, satu per zona): level
+   equip[0] = indeks joran terpasang; pengali manual + harga +
+   zona buka dibaca dari gear.ts supaya simulator tidak basi. */
+const ROD_LADDER = gearOptionsForSlot("joran");
 
 /* ---------------- profil ---------------- */
 
@@ -303,7 +310,11 @@ const freshState = (): State => ({
   claimedLive: new Set(), claimedSchedule: new Set(),
 });
 
-const EQUIP_UNLOCK_ZONE = [2, 3, 4, 3, 4, 6]; // alternatif pertama tiap slot G7
+/* Slot peralatan non-joran asli (equip[1..5]): harga + gerbang
+   zona alternatif berikutnya dibaca dari gear.ts, sama seperti
+   tangga joran, supaya perubahan harga item terasa di pacing. */
+const GEAR_SLOT_LADDERS = (["reel", "senar", "umpan", "kail", "perahu"] as const)
+  .map((slot) => gearOptionsForSlot(slot));
 
 /* ---------------- turunan ekonomi ---------------- */
 
@@ -356,7 +367,7 @@ function derive(s: State, prof: Profile): Derived {
   const cps = cpsCore * systemMult;
 
   const critAvg = 1 + critChanceFor(s.ups.magnet ?? 0) * (critMultFor(s.ups.magnet ?? 0) - 1);
-  const equipManual = 1 + 0.08 * (s.equip[0] ?? 0);
+  const equipManual = ROD_LADDER[s.equip[0] ?? 0]?.mods.manual ?? 1;
   const mechanicMult = zoneMechanicSimMultFor(s.zone);
   const manualBonus = V1.manualCpsFrac * cps * equipManual;
   const reelEv = prof.reelWinRate * LIVE.reelRewardWin + (1 - prof.reelWinRate) * LIVE.reelRewardFail;
@@ -616,11 +627,21 @@ function simulate(profKey: string, prof: Profile, debugSpeed: number): Result {
     }
     V1.equipment.forEach((e, i) => {
       const lvl = s.equip[i] ?? 0;
-      /* Peralatan pilihan G7: maks 2 alternatif per slot. */
-      if (prof.ignoreG7 || s.zone < (EQUIP_UNLOCK_ZONE[i] ?? 1) || lvl >= 2) return;
-      const cost = G7.gearCostBase * (V1_ZONES[s.zone - 1]?.mult ?? 1) *
-        (G7.gearTierFactors[lvl + 1] ?? 1);
-      push(e.id, cost,
+      if (i === 0) {
+        /* Tangga joran: tingkat berikutnya terbuka di zonanya,
+           harga persis gearCost joran itu. */
+        const nextRod = ROD_LADDER[lvl + 1];
+        if (prof.ignoreG7 || !nextRod || s.zone < nextRod.unlockZone) return;
+        push(e.id, gearCost(nextRod),
+          (c) => { c.equip[i] = lvl + 1; },
+          () => { s.equip[i] = lvl + 1; });
+        return;
+      }
+      /* Peralatan pilihan G7 slot lain: maks 2 alternatif per slot,
+         harga persis gearCost item itu (pita harga zonanya). */
+      const nextItem = GEAR_SLOT_LADDERS[i - 1]?.[lvl + 1];
+      if (prof.ignoreG7 || !nextItem || s.zone < nextItem.unlockZone) return;
+      push(e.id, gearCost(nextItem),
         (c) => { c.equip[i] = lvl + 1; },
         () => { s.equip[i] = lvl + 1; });
     });

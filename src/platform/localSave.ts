@@ -1,4 +1,4 @@
-/* Lapisan save lokal Galatamax Abyss (versi publik GitHub/APK).
+/* Lapisan save lokal Lost Fish (versi publik GitHub/APK).
 
    Menggantikan server actions versi Muse dengan penyimpanan
    lokal perangkat (localStorage browser / WebView Android),
@@ -16,6 +16,11 @@
    - Slot 6 = karantina salinan save rusak.
    - Slot 7,8,9 = cadangan terlindungi sebelum reset/impor.
      Hanya reset/impor berikutnya yang berputar di sini.
+   - Slot 10 = Slot Cadangan manual pemain (satu-satunya slot
+     yang ditampilkan di Pengaturan): disimpan/dimuat/dihapus
+     sendiri oleh pemain, tidak pernah ditimpa cadangan
+     otomatis kelas lain. Reset/impor ikut menulis save lama
+     ke sini supaya bisa dimuat lagi dari slot itu.
 
    Perbedaan dengan versi Muse: cadangan di sini tinggal di
    perangkat yang sama dengan save utama, bukan di server.
@@ -27,12 +32,12 @@
    sinkron dalam satu giliran JS sehingga tetap atomik
    terhadap tab lain di titik cek revisi. */
 
-export type BackupKind = "legacy" | "rotating" | "protected" | "quarantine";
+export type BackupKind = "legacy" | "rotating" | "protected" | "quarantine" | "manual";
 
 export type BackupReason =
   | "sebelum-reset" | "sebelum-impor" | "sebelum-pulihkan"
   | "prestige" | "pelayaran" | "auto-prestige" | "berkala"
-  | "migrasi" | "save-rusak";
+  | "migrasi" | "save-rusak" | "manual";
 
 export type SaveResponse = {
   state: string | null;
@@ -71,8 +76,10 @@ const LEGACY_SLOT = 2;
 const ROTATING_SLOTS = [3, 4, 5] as const;
 const QUARANTINE_SLOT = 6;
 const PROTECTED_SLOTS = [7, 8, 9] as const;
+const MANUAL_SLOT = 10;
 export const BACKUP_SLOTS = [
   LEGACY_SLOT, ...ROTATING_SLOTS, QUARANTINE_SLOT, ...PROTECTED_SLOTS,
+  MANUAL_SLOT,
 ] as const;
 
 /* Kunci penyimpanan. Awalan berversi supaya format masa depan
@@ -91,6 +98,7 @@ const PROTECTED_REASONS: readonly BackupReason[] = [
 
 function slotKind(slot: number): BackupKind {
   if (slot === LEGACY_SLOT) return "legacy";
+  if (slot === MANUAL_SLOT) return "manual";
   if (slot === QUARANTINE_SLOT) return "quarantine";
   if ((PROTECTED_SLOTS as readonly number[]).includes(slot)) return "protected";
   return "rotating";
@@ -100,6 +108,7 @@ function kindReasonAllowed(kind: BackupKind, reason: BackupReason): boolean {
   if (kind === "rotating") return ROTATING_REASONS.includes(reason);
   if (kind === "protected") return PROTECTED_REASONS.includes(reason);
   if (kind === "quarantine") return reason === "save-rusak";
+  if (kind === "manual") return reason === "manual";
   return false;
 }
 
@@ -253,7 +262,8 @@ export function createLocalSaveApi(storage: StorageLike) {
     const expectedKind = slotKind(args.slot);
     const kind = args.kind ?? expectedKind;
     const reason = args.reason ??
-      (expectedKind === "quarantine" ? "save-rusak" : "berkala");
+      (expectedKind === "quarantine" ? "save-rusak"
+        : expectedKind === "manual" ? "manual" : "berkala");
     if (kind !== expectedKind || !kindReasonAllowed(kind, reason)) {
       return {
         ok: false, conflict: false,

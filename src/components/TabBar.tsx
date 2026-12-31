@@ -1,7 +1,7 @@
 import { Lock } from "lucide-react";
 import {
-  IconMenuCollection, IconMenuCrew, IconMenuDock, IconMenuItem,
-  IconMenuUpgrade, type PixelIconProps,
+  IconMenuCrew, IconMenuDock, IconMenuItem,
+  IconMenuUpgrade, IconRod, type PixelIconProps,
 } from "./PixelIcons";
 import type { ComponentType } from "react";
 import { G8, aquariumSlotsFor } from "../data/balance";
@@ -17,14 +17,16 @@ import type { BuyAmt } from "../engine/types";
 import { useGameSelector } from "../hooks/useGameStore";
 
 /* Navigasi utama: lima menu bawah tersendiri yang setara —
-   Item, Kru, Talenta, Koleksi, Dermaga. Beranda/Home tidak ada di
+   Joran (paling kiri), Item, Kru, Talenta, Dermaga. Beranda/Home tidak ada di
    menu karena tampilan default tanpa panel memang home;
-   ketuk menu aktif lagi atau X panel kembali ke home penuh.
+   ketuk menu aktif lagi kembali ke home penuh.
    Misi dan Pengaturan dari ikon HUD, Peta dari ikon di atas
-   Auto. Koleksi/Dermaga terbuka bertahap: sebelum relevan
-   tabnya terlihat bergembok, ketukan padanya menjelaskan
-   syaratnya (onLocked), dan pemain lama tidak pernah dikunci
-   lagi (tabUnlock memakai zona tertinggi yang pernah dibuka). */
+   Auto, Koleksi dari ikon adegan di bawah Pasar (panelnya
+   tetap panel bawah yang sama). Dermaga terbuka bertahap:
+   sebelum relevan tabnya terlihat bergembok, ketukan
+   padanya menjelaskan syaratnya (onLocked), dan pemain lama
+   tidak pernah dikunci lagi (tabUnlock memakai zona
+   tertinggi yang pernah dibuka). */
 
 export type Tab = ScreenId;
 
@@ -33,10 +35,10 @@ export type Tab = ScreenId;
    (ikon armada layar), Talenta = upgrade level
    (ikon satu panah ke atas). */
 const TABS: { id: MainTab; label: string; Icon: ComponentType<PixelIconProps> }[] = [
+  { id: "joran", label: "Joran", Icon: IconRod },
   { id: "item", label: "Item", Icon: IconMenuItem },
   { id: "kru", label: "Kru", Icon: IconMenuCrew },
   { id: "talenta", label: "Talenta", Icon: IconMenuUpgrade },
-  { id: "koleksi", label: "Koleksi", Icon: IconMenuCollection },
   { id: "dermaga", label: "Dermaga", Icon: IconMenuDock },
 ];
 
@@ -52,8 +54,11 @@ function TabBadge({ tab, buyAmt }: { tab: MainTab; buyAmt: BuyAmt }) {
     }
     if (tab === "kru") return anyGeneratorAffordable(s, buyAmt) ? 1 : 0;
     if (tab === "talenta") return anyUpgradeAffordable(s) ? 1 : 0;
-    if (tab === "item") {
+    if (tab === "joran" || tab === "item") {
+      /* Badge Joran hanya joran terjangkau; badge Item hanya
+         peralatan selain joran (jorannya pindah menu sendiri). */
       return GEAR_OPTIONS.some((o) =>
+        (tab === "joran") === (o.slot === "joran") &&
         !s.gear.owned.includes(o.id) &&
         s.unlockedZoneIds.length >= o.unlockZone &&
         gearCost(o) > 0 && s.coins >= gearCost(o)) ? 1 : 0;

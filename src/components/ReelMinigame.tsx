@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Coins, Fish, Hand, Info, Timer, X } from "lucide-react";
 import { FishShape } from "./FishShape";
+import { FisherBoat, FisherRod } from "./PixelSceneParts";
+import { rodArtFor } from "./RodIcon";
 import { QUALITY_BUDGET, splashParticles } from "../data/art";
 import { getGameState, useGameSelector } from "../hooks/useGameStore";
 import type { Sfx } from "../hooks/useSound";
@@ -88,6 +90,11 @@ export function ReelMinigame({
   );
   const gameReduced = useGameSelector((s) => s.fxReducedMotion, false);
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
+  /* Joran minigame mengikuti joran terpasang: warna batang,
+     gagang, aksen ujung/reel sama dengan ikon menu Item dan
+     joran di sampan; bentuk/ukuran tetap kecil. */
+  const equippedRodId = useGameSelector((s) => s.gear.equipped.joran, "joran-bambu");
+  const rodArt = rodArtFor(equippedRodId) ?? rodArtFor("joran-bambu")!;
   const reducedMotion = systemReduced || gameReduced;
 
   const stateRef = useRef<ReelState>(initialReelState({ startTension }));
@@ -298,10 +305,10 @@ export function ReelMinigame({
      mengikuti tegangan; ikan mendekat mengikuti progress. */
   const bendScale = 0.72 + Math.min(0.75, weightKg / 42);
   const rodTip = {
-    x: 152 - snap.tension * 40 * bendScale,
-    y: 36 + snap.tension * 48 * bendScale,
+    x: 168 - snap.tension * 40 * bendScale,
+    y: 34 + snap.tension * 48 * bendScale,
   };
-  const rodCtrl = { x: 96, y: 58 + snap.tension * 34 * bendScale };
+  const rodCtrl = { x: 112, y: 56 + snap.tension * 34 * bendScale };
   const fishX = 322 - snap.progress * 168;
   const fishY = 140 + (reducedMotion ? 0 : Math.sin(snap.elapsed * (2 + snap.force * 6)) * (3 + snap.force * 7));
   const fishRotate = reducedMotion ? 0 : Math.sin(snap.elapsed * 26) * snap.force * 9;
@@ -322,7 +329,7 @@ export function ReelMinigame({
 
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-3 py-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Minigame tarik ikan">
-      <div className="anim-pop-in relative flex h-full max-h-[660px] w-full max-w-md flex-col ph-sheet rounded-3xl p-3">
+      <div className="anim-pop-in relative flex max-h-full w-full max-w-md flex-col overflow-y-auto ph-sheet rounded-3xl p-3">
         {/* kepala ringkas: nama+rarity, pola satu baris, waktu.
             Detail lain (ukuran, mutasi, hadiah, SEMPURNA,
             instruksi) di popup info tombol i. */}
@@ -360,47 +367,33 @@ export function ReelMinigame({
           </div>
         )}
 
-        {/* adegan tarik-menarik */}
-        <div className="relative mt-2 min-h-[140px] flex-1 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30"
+        {/* Adegan tarik-menarik: rasio tetap 360x200 persis
+            viewBox-nya, jadi pemancing + sampan layar tidak
+            pernah tertarik vertikal/horizontal (gepeng) di
+            layar setinggi apa pun. Kartu menyesuaikan tinggi
+            isinya, bukan adegan yang dipaksa memanjang. */}
+        <div className="relative mt-2 aspect-[9/5] w-full shrink-0 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30"
           style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 50%, ${water[0]} 50.5%, ${water[1]} 100%)` }}>
-          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 200" preserveAspectRatio="none" aria-hidden="true">
-            {/* sampan kayu kecil + layar krem berlogo ikan biru,
-                konsep logo yang sama dengan Beranda */}
-            <path d="M15 64 L15 140 L2 140 Q5 100 15 64 Z" fill="#fff3d6" stroke="#1b2250" strokeWidth="2" strokeLinejoin="round" />
-            <ellipse cx="10" cy="106" rx="5" ry="3.4" fill="#1d8ae0" />
-            <polygon points="6,106 2,102 2,110" fill="#1d8ae0" />
-            <rect x="13" y="58" width="4.5" height="104" rx="2" fill="#8a5a3a" stroke="#1b2250" strokeWidth="1.6" />
-            <g stroke="#1b2250" strokeWidth="2" strokeLinejoin="round">
-              <path d="M0 156 Q48 148 96 156 L86 178 Q48 188 10 178 Z" fill="#a96f42" />
-              <path d="M0 156 Q48 148 96 156 L92 164 Q48 158 4 164 Z" fill="#c98a52" />
+          <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 200" aria-hidden="true">
+            {/* Avatar + sampan + joran minigame = komponen
+                beranda persis (FisherBoat + FisherRod yang
+                sama dengan FisherRig semua zona, acuan avatar
+                default beranda): layar segitiga krem/abu,
+                avatar topi biru logo ikan/rambut cokelat/
+                hoodie biru waist-up di lambung kayu, joran
+                warna terpasang + cincin + reel + tangan.
+                Bukan gambar ulang versi sederhana. Skala
+                seragam 0,27 (x = y) jadi proporsi sama
+                dengan beranda (kapal agak besar, orang agak
+                kecil, box biru di kapal, tanpa dermaga),
+                tidak gepeng; dasar lambung y936 lokal
+                ditaruh di y176 adegan. Joran melengkung
+                mengikuti tegangan senar. */}
+            <g transform="translate(60 176) scale(0.27) translate(-330 -936)">
+              <FisherBoat reduced={reducedMotion} />
             </g>
-            <rect x="30" y="154" width="6" height="22" rx="2" fill="#9aa7c4" stroke="#1b2250" strokeWidth="1.6" />
-            <rect x="66" y="154" width="6" height="20" rx="2" fill="#9aa7c4" stroke="#1b2250" strokeWidth="1.6" />
-            {/* pemancing yang sama persis: rambut cokelat
-                berponi, topi biru logo ikan putih, hoodie biru,
-                celana gelap, dua lengan memegang joran */}
-            <path d="M27 116 Q38 111 49 116 L51 144 L25 144 Z" fill="#1d6fe0" stroke="#1b2250" strokeWidth="2" />
-            <rect x="36.5" y="114" width="3" height="28" fill="#eaf4ff" />
-            <path d="M28 142 Q44 138 56 146 L54 156 L30 154 Z" fill="#26304d" stroke="#1b2250" strokeWidth="2" />
-            <rect x="24" y="100" width="5" height="16" rx="2.5" fill="#6b4028" />
-            <circle cx="38" cy="104" r="12" fill="#ffcf9e" stroke="#1b2250" strokeWidth="2" />
-            <path d="M26 108 Q27 94 38 93 Q49 94 50 108 L44 100 L39 109 L34 100 L29 108 Z" fill="#6b4028" stroke="#1b2250" strokeWidth="1.6" strokeLinejoin="round" />
-            <path d="M25 100 Q27 86 38 86 Q49 86 51 100 Z" fill="#1673e6" stroke="#1b2250" strokeWidth="2" strokeLinejoin="round" />
-            <rect x="47" y="97" width="15" height="5" rx="2.5" fill="#0f5cc4" stroke="#1b2250" strokeWidth="1.6" />
-            <ellipse cx="42" cy="94" rx="4.6" ry="2.9" fill="#ffffff" />
-            <polygon points="38,94 34.5,91.5 34.5,96.5" fill="#ffffff" />
-            <circle cx="44" cy="93.2" r="0.9" fill="#1673e6" />
-            <ellipse cx="43" cy="106" rx="2.2" ry="3" fill="#1450b4" />
-            <circle cx="43.8" cy="104.8" r="0.8" fill="#fff" />
-            <ellipse cx="34" cy="110" rx="3" ry="2" fill="#ffb59e" />
-            <path d="M40 111 q3 2.4 6 0" stroke="#b5632e" strokeWidth="1.6" fill="none" strokeLinecap="round" />
-            <path d="M44 120 L56 128" stroke="#1d6fe0" strokeWidth="7" strokeLinecap="round" />
-            <path d="M47 122 L52 126" stroke="#eaf4ff" strokeWidth="2.4" strokeLinecap="round" />
-            <path d="M40 128 L52 134" stroke="#f2b98a" strokeWidth="6" strokeLinecap="round" />
-            {/* joran melengkung mengikuti tegangan */}
-            <path d={`M48 124 Q ${rodCtrl.x} ${rodCtrl.y} ${rodTip.x} ${rodTip.y}`}
-              stroke="#7c4a21" strokeWidth="4.5" fill="none" strokeLinecap="round" />
-            <circle cx={rodTip.x} cy={rodTip.y} r="3.5" fill="#ffc93c" />
+            <FisherRod start={{ x: 65, y: 141 }} ctrl={rodCtrl}
+              tip={rodTip} rodArt={rodArt} scale={0.55} />
             {/* senar: makin tegang makin lurus, tebal, dan merah */}
             <path d={`M ${rodTip.x} ${rodTip.y} C ${rodTip.x + (fishX - rodTip.x) * 0.32} ${rodTip.y + 34 * (1 - snap.tension)}, ${rodTip.x + (fishX - rodTip.x) * 0.74} ${fishY + 22 * (1 - snap.tension)}, ${fishX} ${fishY}`}
               stroke={lineColor} strokeWidth={1.6 + snap.tension * 1.8} fill="none"

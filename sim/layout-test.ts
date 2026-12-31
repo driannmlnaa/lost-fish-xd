@@ -39,7 +39,7 @@ const skillMap = read("src/components/SkillTreeMap.tsx");
 /* 1: tidak ada label zona menimpa pemancing (koreksi pemilik
    V1); nama zona hanya sr-only + kartu Zona Berikutnya */
 check("tidak ada label zona di atas adegan",
-  home.includes('className="sr-only">Galatamax Abyss — Beranda {zone.name}') &&
+  home.includes('className="sr-only">Lost Fish — Beranda {zone.name}') &&
   !home.includes("absolute right-3 top-3"));
 check("kartu zona berikutnya ringkas di kanan",
   home.includes("MapIconButton") && home.includes("w-[60px]"));
@@ -76,23 +76,30 @@ const lifetimeOnly = { ...fresh, lifetimeEarned: 5000 };
 check("pernah menghasilkan koin: bukan lempar pertama",
   nextGoal(lifetimeOnly).kind !== "lempar");
 
-/* 5: pohon skill */
-const viewW360 = 360 - 24; // padding layar px-3 kiri+kanan
-const initial = skillInitialScale(viewW360);
-check("skala awal 360px: label node 14px tampil >= 12px",
-  14 * initial >= 12, `skala=${initial}`);
-check("skala awal 360px: biaya node 13px tampil >= 12px",
-  13 * initial >= 12, `skala=${initial}`);
-check("skala fit memang lebih kecil (alasan tidak dipakai awal)",
-  skillFitScale(viewW360) < initial &&
-  Math.abs(skillFitScale(viewW360) * SKILL_MAP.width - viewW360) < 1);
-check("kontrol zoom di luar viewport peta",
-  skillMap.includes("Kontrol zoom di luar peta") &&
-  !skillMap.includes("absolute right-2 top-1/2"));
+/* 5: pohon skill layar penuh krem, muat utuh */
+const viewW390 = 390 - 24; // padding layar px-3 kiri+kanan
+const fit390 = skillFitScale(viewW390);
+check("pohon muat utuh lebar layar penuh 390px, label terbaca",
+  Math.abs(fit390 * SKILL_MAP.width - viewW390) < 1 &&
+  15 * fit390 >= 12, `skala=${fit390}`);
+check("skala awal non-layar-penuh tetap besar",
+  skillInitialScale(viewW390) >= fit390);
+check("tanpa zoom: pohon utuh, saldo berlian saja",
+  !skillMap.includes("Perkecil peta skill") &&
+  !skillMap.includes("Perbesar peta skill") &&
+  skillMap.includes("aria-label={`Saldo ${fmt(balance)} ${currency}`}") &&
+  skillMap.includes("onPointerDown={fullscreen ? undefined : onPointerDown}"));
+check("format angka dihapus dari Pengaturan",
+  !read("src/screens/SettingsScreen.tsx").includes("Format angka") &&
+  read("src/engine/save.ts").includes('s.notation = "suffix"'));
 check("garis prasyarat mulai di bawah label node asal",
   skillMap.includes("const startOff = a.r + 44"));
-check("label node berlatar pill menutupi garis capstone",
-  skillMap.includes("bg-[#1b2154]/92"));
+check("pohon krem menyatu menu lain, tanpa legenda bawah",
+  skillMap.includes("#fffdf4") &&
+  skillMap.includes("rgba(255,255,255,0.94)") &&
+  !skillMap.includes("#141a4d") &&
+  !skillMap.includes("Legenda status") &&
+  skillMap.includes("if (fullscreen) { fitView(); return; }"));
 
 /* 6: HUD ringkas */
 check("status simpan sebaris, bukan baris sendiri",
