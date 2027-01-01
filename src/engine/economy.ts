@@ -5,7 +5,7 @@ import {
   goldenBonusFor, manualBonusFor, maxAffordableFor, mutationEvFor, nextGemTargetFor,
   nextMilestoneFor, offlineGainFor, pearlGainFor, prestigeGainFor,
   prestigeMultFor, synergyActiveFor, synergyMultFor, tasMultFor,
-  tickGainFor, upgradeCostFor, v1RarityWeightsFor, zoneBonusFor,
+  tickGainFor, upgradeCostFor, zoneBonusFor, zoneFishWeightsFor,
 } from "../data/balance";
 import {
   GENERATORS, RARITIES, UPGRADES, ZONES, zoneById,
@@ -257,36 +257,61 @@ export const generatorEachCps = (s: GameState, g: GeneratorDef): number =>
   g.cps * genMilestoneMultFor(s.generators[g.id] ?? 0) *
   generatorSynergyMult(s, g.id) * idleCommonMult(s);
 
-/* Bobot 7 rarity di zona aktif (Giliran 6): bobot dasar + Umpan
-   Wangi dari balance.ts (v1RarityWeightsFor, termasuk gerbang
-   zona Ilahi 13 / Kosmik 15), dikali faktor rarity atas dari
-   skill Aroma Langka + gaya Kolektor + jendela Angin Awan zona
-   11. Rarity yang tidak punya spesies di zona ini bobotnya 0,
-   jadi roll tidak pernah menghasilkan rarity tanpa ikan —
-   di zona 1-12 Ilahi/Kosmik karena itu peluangnya 0% persis
-   seperti desain, dan rumus Umpan/skill/gaya tetap berlaku
-   begitu zonanya terbuka. */
-export function rarityWeights(s: GameState): number[] {
+/* Faktor luck rarity atas (Epik ke atas) saat ini: umpan pilihan
+   + skill Aroma Langka + gaya musim + modifier aktif
+   (peralatan/cuaca/fase jam/event) + sistem (pet camar) +
+   jendela mekanik zona (Angin Awan zona 11, Gerbang zona 15).
+   Biasa/Langka tidak ikut dikali faktor ini; Umpan Wangi
+   menaikkan Langka ke atas lewat rarityLuckMultFor. */
+export function rareWeightFactor(s: GameState): number {
   const zone = zoneById(s.zoneId);
-  const zoneNumber = ZONES.findIndex((z) => z.id === zone.id) + 1;
-  const w = v1RarityWeightsFor(up(s, "umpan"), zoneNumber);
-  let rareFactor = baitOf(s).rareWeight *
+  let factor = baitOf(s).rareWeight *
     (hasMusimSkill(s, "aroma-langka") ? G5.effects.aromaLangkaRareWeight : 1) *
     styleOf(s).rareWeight * activeMods(s).rareWeight *
     systemsRareWeightFactor(s);
   if (zone.mechanic?.id === "angin-awan" &&
       s.mechanic.awan < G6.zoneMechanics.anginAwan.window) {
-    rareFactor *= G6.zoneMechanics.anginAwan.rareWeight;
+    factor *= G6.zoneMechanics.anginAwan.rareWeight;
   }
   if (zone.mechanic?.id === "gerbang" && s.mechanic.gerbang < 2) {
-    rareFactor *= G7.zoneMechanics.gerbang.rareWeight;
+    factor *= G7.zoneMechanics.gerbang.rareWeight;
   }
-  const present = new Set(zone.fish.map((f) => f.rarityId));
-  return w.map((weight, i) => {
-    const rarity = RARITIES[i];
-    if (!rarity || !present.has(rarity.id)) return 0;
-    return i >= 2 ? weight * rareFactor : weight;
+  return factor;
+}
+
+/* Bobot roll per ikan di zona aktif, urutan sama dengan fish[]
+   zona itu: base chance ikan itu (1 in X dari balance.ts)
+   dikali luck Umpan Wangi rarity-nya, dan untuk Epik ke atas
+   dikali faktor luck rarity atas. Roll tangkapan memilih ikan
+   langsung dari bobot ini, jadi peluang ikan = bobotnya dibagi
+   total bobot 6 ikan zona itu. */
+export function fishWeights(s: GameState): number[] {
+  const zone = zoneById(s.zoneId);
+  const zoneNumber = ZONES.findIndex((z) => z.id === zone.id) + 1;
+  const base = zoneFishWeightsFor(up(s, "umpan"), zoneNumber);
+  const factor = rareWeightFactor(s);
+  return zone.fish.map((fish, i) => {
+    const rarityIdx = RARITIES.findIndex((r) => r.id === fish.rarityId);
+    return (base[i] ?? 0) * (rarityIdx >= 2 ? factor : 1);
   });
+}
+
+/* Bobot agregat 8 rarity di zona aktif (jumlah bobot ikan
+   rarity itu). Rarity yang tidak punya spesies di zona ini
+   bobotnya 0 — Ilahi 0 di luar zona 13-14, Kosmik 0 di luar
+   zona 15-16. Dipakai nilai rata-rata tangkapan dan tampilan
+   porsi luck; roll-nya sendiri per ikan (fishWeights). */
+export function rarityWeights(s: GameState): number[] {
+  const zone = zoneById(s.zoneId);
+  const weights = RARITIES.map(() => 0);
+  fishWeights(s).forEach((weight, i) => {
+    const rarityIdx = RARITIES.findIndex(
+      (r) => r.id === zone.fish[i]?.rarityId);
+    if (rarityIdx >= 0) {
+      weights[rarityIdx] = (weights[rarityIdx] ?? 0) + weight;
+    }
+  });
+  return weights;
 }
 
 /* Faktor eksternal peluang mutasi saat ini: gaya Kolektor x2 dan
@@ -314,30 +339,30 @@ export function mechanicValueMult(s: GameState): { mult: number; label: string |
   if (mechanic?.id === "gema" && s.mechanic.gema > 0) {
     const mult = 1 + Math.min(G6.zoneMechanics.gema.maxStacks, s.mechanic.gema) *
       G6.zoneMechanics.gema.perStack;
-    return { mult, label: `Gema Gua ×${mult.toFixed(2).replace(".", ",")}` };
+    return { mult, label: `Cave Blessing ×${mult.toFixed(2)}` };
   }
   if (mechanic?.id === "pantulan" &&
       s.mechanic.pantulan >= G6.zoneMechanics.pantulan.every - 1) {
     return {
       mult: G6.zoneMechanics.pantulan.mult,
-      label: `Pantulan Obsidian ×${String(G6.zoneMechanics.pantulan.mult).replace(".", ",")}`,
+      label: `Obsidian Reflection ×${String(G6.zoneMechanics.pantulan.mult)}`,
     };
   }
   if (mechanic?.id === "surya" && s.mechanic.surya > 0) {
     const mult = 1 + Math.min(G7.zoneMechanics.surya.maxStacks, s.mechanic.surya) *
       G7.zoneMechanics.surya.perStack;
-    return { mult, label: `Pasang Matahari ×${mult.toFixed(2).replace(".", ",")}` };
+    return { mult, label: `Solar Tide ×${mult.toFixed(2)}` };
   }
   if (mechanic?.id === "gerbang" && s.mechanic.gerbang >= 4) {
     return {
       mult: G7.zoneMechanics.gerbang.valueMult,
-      label: `Gerbang Nilai Naik ×${String(G7.zoneMechanics.gerbang.valueMult).replace(".", ",")}`,
+      label: `Gate Value Up ×${String(G7.zoneMechanics.gerbang.valueMult)}`,
     };
   }
   if (mechanic?.id === "inti" && s.mechanic.inti > 0) {
     const mult = 1 + Math.min(G7.zoneMechanics.inti.maxStacks, s.mechanic.inti) *
       G7.zoneMechanics.inti.perStack;
-    return { mult, label: `Inti Berdenyut ×${mult.toFixed(2).replace(".", ",")}` };
+    return { mult, label: `Pulsing Core ×${mult.toFixed(2)}` };
   }
   return { mult: 1, label: null };
 }
@@ -608,6 +633,11 @@ export function achievementMetricValue(s: GameState, a: Achievement): number {
     case "species": return collectionCount(s);
     case "ilahi": return s.ilahiCaught;
     case "kosmik": return s.kosmikCaught;
+    /* Forgotten tidak punya penghitung state sendiri; jumlahnya
+       diturunkan dari koleksi (ID forgotten-<zona>). */
+    case "iconic": return Object.entries(s.collection)
+      .filter(([id]) => id.startsWith("forgotten-"))
+      .reduce((sum, [, n]) => sum + n, 0);
     case "mutations": return s.mutationsCaught;
     case "mutationAlbino": return mutationCounts(s).albino ?? 0;
     case "mutationEmas": return mutationCounts(s).emas ?? 0;
@@ -821,17 +851,17 @@ export function bossStatus(
     .filter(([id, day]) => id !== zoneId && day === todayKey).length;
   const reward = bossReward({ ...s, zoneId }, otherWinsToday);
   if (!s.unlockedZoneIds.includes(zoneId)) {
-    return { canFight: false, reason: "Buka zonanya dulu.", wins, reward, firstWinGems };
+    return { canFight: false, reason: "Unlock its zone first.", wins, reward, firstWinGems };
   }
   if (s.boss.lastWinDay[zoneId] === todayKey) {
-    return { canFight: false, reason: "Sudah dikalahkan hari ini. Kembali besok.", wins, reward, firstWinGems };
+    return { canFight: false, reason: "Already defeated today. Come back tomorrow.", wins, reward, firstWinGems };
   }
   const cooldown = s.boss.cooldownUntil[zoneId] ?? 0;
   if (s.clockMs < cooldown) {
     const mins = Math.ceil((cooldown - s.clockMs) / 60000);
     return {
       canFight: false,
-      reason: `Bos sedang bersembunyi sesudah pertarungan terakhir. Coba lagi dalam ${mins} menit.`,
+      reason: `The boss is hiding after the last fight. Try again in ${mins} min.`,
       wins, reward, firstWinGems,
     };
   }
@@ -867,38 +897,8 @@ export function missionMetricValue(
   }
 }
 
-/* Progres syarat ikan rahasia untuk UI Koleksi. */
-export function secretProgress(s: GameState, secretId: string): {
-  current: number; target: number; ready: boolean; caught: boolean;
-} {
-  const caught = (s.collection[secretId] ?? 0) > 0;
-  const flagged = s.secret.ready.includes(secretId);
-  switch (secretId) {
-    case "saksi-aurora-terakhir":
-      return { current: Math.min(s.secret.auroraEpic, G7.secret.auroraEpicNeeded),
-        target: G7.secret.auroraEpicNeeded,
-        ready: flagged || s.secret.auroraEpic >= G7.secret.auroraEpicNeeded,
-        caught };
-    case "penjaga-empat-gerbang":
-      return { current: Math.min(bossDistinctWins(s), G7.secret.bossDistinctNeeded),
-        target: G7.secret.bossDistinctNeeded,
-        ready: flagged || bossDistinctWins(s) >= G7.secret.bossDistinctNeeded,
-        caught };
-    case "ratu-empat-mutasi": {
-      const counts = mutationCounts(s);
-      const kinds = ["albino", "emas", "kristal", "raksasa"]
-        .filter((id) => (counts[id] ?? 0) > 0).length;
-      return { current: kinds, target: 4, ready: flagged || kinds >= 4, caught };
-    }
-    case "anak-pelayaran-kedua":
-      return { current: Math.min(s.pelayaranCount, 2), target: 2,
-        ready: flagged || (s.pelayaranCount >= 2 &&
-          (s.boss.wins["inti-samudra-semesta"] ?? 0) > 0),
-        caught };
-    default:
-      return { current: 0, target: 1, ready: flagged, caught };
-  }
-}
+/* Progres Forgotten sekarang misi NPC di engine/forgotten.ts
+   (secretProgress di sana, kompatibel UI Koleksi). */
 
 export const gearAltOwnedCount = (s: GameState): number =>
   s.gear.owned.filter((id) => (gearById(id)?.tier ?? 0) > 0).length;

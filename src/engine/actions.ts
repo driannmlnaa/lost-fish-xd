@@ -7,29 +7,33 @@ import { petRoleParams } from "../data/systems";
 import { systemsAfterPrestige } from "./systemEconomy";
 import { skillById, type SkillLayer } from "../data/skills";
 import { REEL_CONFIG } from "../data/reel";
-import { redeemCodeByHash } from "../data/redeem";
+import { redeemCodeByHash, type RedeemEffect } from "../data/redeem";
 import {
-  GENERATORS, MUTATIONS, RARITIES, SECRET_FISH, UPGRADES, ZONES,
+  BASE_MUTATIONS, GENERATORS, MUTATIONS, QUEST_MUTATIONS, RARITIES,
+  SECRET_FISH, UPGRADES, ZONES,
   fishById, mutationById, rarityIndex, zoneById, type MutationId,
 } from "../data/gameData";
 import { GEAR_OPTIONS, gearById, gearCost } from "../data/gear";
 import { ALL_FISH } from "../data/gameData";
 import {
   MISSION_TEMPLATES, dailyKeyAt, eventById, eventOfferForSlot,
-  eventSlotAt, missionTemplateById, slotHash, weatherAt, weeklyKeyAt,
-  dayPhaseAt,
+  eventSlotAt, missionTemplateById, slotHash, weeklyKeyAt,
 } from "../data/world";
 import {
   activeMods, baitOf, bossReward, claimableAchievements,
   cpsOf, critChance, critMult, generatorPurchase, generatorUnlocked,
   goldenBonus, hasPelayaranSkill, manualCatchBonus, manualCommonMult,
   mechanicValueMult, petCatchValue,
-  missionMetricValue, mutationCounts, mutationExternalFactor,
-  offlineCapSec, offlineGain, pelayaranGain, prestigeGain, rarityWeights, reelFailMult,
+  missionMetricValue, mutationExternalFactor,
+  fishWeights, offlineCapSec, offlineGain, offlineRate, pelayaranGain, prestigeGain, reelFailMult,
   reelSkipMult, reelWinMult, respecRefund, skillSpent, skillStatus,
   tickGain, unlockedCount, up, upgradePurchase,
-  secretProgress,
 } from "./economy";
+import { forgottenQuestById } from "../data/forgottenQuests";
+import {
+  completeForgottenQuest, forgottenAfterTravel, resetForgottenQuest,
+  trackForgottenCatch, trackPerfectReel,
+} from "./forgotten";
 import {
   defaultMechanic,
   type AutomationSettings, type BuyAmt, type FishRecord, type GameState,
@@ -60,7 +64,23 @@ export function rollMutation(
   let roll = rng();
   for (let i = 0; i < chances.length; i++) {
     roll -= chances[i] ?? 0;
-    if (roll < 0) return MUTATIONS[i]?.id ?? null;
+    if (roll < 0) return BASE_MUTATIONS[i]?.id ?? null;
+  }
+  return null;
+}
+
+/* Mutasi quest Forgotten zona ini (Abyssal Quartz dll):
+   roll terpisah sebelum mutasi umum, satu mutasi per ikan.
+   Faktor eksternal mengali peluang, dibatasi x4. */
+export function rollQuestMutation(
+  s: GameState, rng: () => number,
+): MutationId | null {
+  const factor = Math.min(4, Math.max(0, mutationExternalFactor(s)));
+  let roll = rng();
+  for (const m of QUEST_MUTATIONS) {
+    if (m.zoneId !== s.zoneId) continue;
+    roll -= m.chance * factor;
+    if (roll < 0) return m.id;
   }
   return null;
 }
@@ -91,46 +111,27 @@ export function rollSize(
 
 /* Roll satu lemparan. rng disuntik supaya bisa dites deterministik;
    di game memakai Math.random seperti sebelumnya. Urutan roll:
-   rarity, spesies (bila rarity punya >1 spesies di zona ini —
-   ikan keenam berbagi bobot dengan slot-4 sebesar
-   G6.sixthFishShare), kritis, variasi nilai, mutasi, ukuran. */
-/* Ikan rahasia yang siap ditangkap di zona ini (lemparan
-   penjamin). Syarat zona tiap rahasia sesuai petunjuk Koleksi. */
-export function readySecretForZone(s: GameState): string | null {
-  const zoneNumber = ZONES.findIndex((z) => z.id === s.zoneId) + 1;
-  const readyIds = [...s.secret.ready];
-  /* Retroaktif: syarat yang sudah terpenuhi dari data lama tetap
-     siap walau flag ready belum pernah ditulis. */
-  for (const id of ["saksi-aurora-terakhir", "penjaga-empat-gerbang", "anak-pelayaran-kedua"]) {
-    if (secretProgress(s, id).ready && !readyIds.includes(id)) readyIds.push(id);
-  }
-  for (const id of readyIds) {
-    if ((s.collection[id] ?? 0) > 0) continue;
-    if (id === "saksi-aurora-terakhir" && zoneNumber >= 13) return id;
-    if (id === "penjaga-empat-gerbang" && zoneNumber >= 8) return id;
-    if (id === "ratu-empat-mutasi" && zoneNumber >= 12 &&
-        dayPhaseAt(s.clockMs) === "malam") return id;
-    if (id === "anak-pelayaran-kedua" && zoneNumber >= 16) return id;
-  }
-  /* Ratu Empat Mutasi siap retroaktif begitu keempat mutasi
-     terkumpul (termasuk dari save lama). */
-  if (zoneNumber >= 12 && dayPhaseAt(s.clockMs) === "malam" &&
-      !(s.collection["ratu-empat-mutasi"] ?? 0)) {
-    const counts = mutationCounts(s);
-    if (["albino", "emas", "kristal", "raksasa"]
-      .every((id) => (counts[id] ?? 0) > 0)) {
-      return "ratu-empat-mutasi";
-    }
-  }
-  return null;
+   ikan (langsung dari bobot base chance per ikan zona ini,
+   fishWeights), kritis, variasi nilai, mutasi, ukuran. */
+/* Umpan Khusus Forgotten yang terpasang: lemparan MANUAL
+   berikutnya di zona quest pasti mengait ikan Forgotten
+   misi itu (Guaranteed Hook). Auto-cast tidak pernah
+   memicu/mengonsumsi umpan, lemparan di zona lain juga
+   tidak membuangnya. */
+export function armedForgottenQuest(s: GameState) {
+  const quest = s.secret.forgotten.baitQuestId
+    ? forgottenQuestById(s.secret.forgotten.baitQuestId)
+    : undefined;
+  return quest && quest.zoneId === s.zoneId ? quest : null;
 }
 
 export function rollCatch(
   s: GameState, rng: () => number, source: "manual" | "auto" = "manual",
 ): PendingCatch {
   const zone = zoneById(s.zoneId);
-  const secretId = readySecretForZone(s);
-  if (secretId) {
+  const quest = source === "manual" ? armedForgottenQuest(s) : null;
+  if (quest) {
+    const secretId = quest.fishId;
     const fish = SECRET_FISH.find((f) => f.id === secretId) ?? SECRET_FISH[0]!;
     const rarity = RARITIES[rarityIndex(fish.rarityId)] ?? RARITIES[0]!;
     const crit = rng() < critChance(s);
@@ -151,28 +152,23 @@ export function rollCatch(
       crit, isNew: !(s.collection[fish.id]),
       zoneId: zone.id, mutationId, weightKg, lengthCm,
       mechanicMult: mechanic.mult,
-      mechanicLabel: "Ikan rahasia legenda!",
+      mechanicLabel: "Forgotten fish!",
       secretId,
+      forgottenQuestId: quest.id,
     };
   }
-  const w = rarityWeights(s);
+  const w = fishWeights(s);
   const total = w.reduce((a, b) => a + b, 0);
   let roll = rng() * total;
-  let rarityIdx = 0;
+  let fishIdx = 0;
   for (let i = 0; i < w.length; i++) {
     roll -= w[i] ?? 0;
-    if (roll <= 0) { rarityIdx = i; break; }
-    rarityIdx = i;
+    if (roll <= 0) { fishIdx = i; break; }
+    fishIdx = i;
   }
+  const fish = zone.fish[fishIdx] ?? zone.fish[0]!;
+  const rarityIdx = rarityIndex(fish.rarityId);
   const rarity = RARITIES[rarityIdx] ?? RARITIES[0]!;
-  const candidates = zone.fish.filter((f) => f.rarityId === rarity.id);
-  let fish = candidates[0] ?? zone.fish[0]!;
-  if (candidates.length > 1) {
-    const sixth = candidates.find((f) => f.sixth);
-    const shareRoll = rng();
-    if (sixth && shareRoll < G6.sixthFishShare) fish = sixth;
-    else fish = candidates.find((f) => !f.sixth) ?? fish;
-  }
   const crit = rng() < critChance(s);
   const variance = LIVE.catchVarianceMin + rng() * LIVE.catchVarianceSpread;
   /* Pantulan Mutasi zona 14: mutasi tangkapan sebelumnya bisa
@@ -183,7 +179,8 @@ export function rollCatch(
       rng() < G7.zoneMechanics.cermin.reflectChance) {
     mutationId = mirror as MutationId;
   } else {
-    mutationId = rollMutation(mutationExternalFactor(s), s.mutationPity, rng);
+    mutationId = rollQuestMutation(s, rng) ??
+      rollMutation(mutationExternalFactor(s), s.mutationPity, rng);
   }
   const { weightKg, lengthCm } = rollSize(
     rarityIndex(fish.rarityId), fish.sizeFactor, mutationId, rng);
@@ -215,6 +212,7 @@ export function rollCatch(
     mechanicMult: mechanic.mult,
     mechanicLabel: mechanic.label,
     secretId: null,
+    forgottenQuestId: null,
   };
 }
 
@@ -372,31 +370,24 @@ export function awardCatch(
   s: GameState, data: PendingCatch, value: number, wonMinigame = false,
   source: CatchSource = "manual", nowMs: number = s.clockMs,
 ): GameState {
-  const zoneNumber = ZONES.findIndex((z) => z.id === data.zoneId) + 1;
-  const secret = { ...s.secret, ready: [...s.secret.ready] };
-  /* Progres Saksi Aurora: Epik ke atas saat aurora di zona 13+. */
-  if (!data.secretId && zoneNumber >= 13 &&
-      weatherAt(s.clockMs) === "aurora" &&
-      rarityIndex(data.rarityId) >= 2 &&
-      !(s.collection["saksi-aurora-terakhir"] ?? 0)) {
-    secret.auroraEpic += 1;
-    if (secret.auroraEpic >= G7.secret.auroraEpicNeeded &&
-        !secret.ready.includes("saksi-aurora-terakhir")) {
-      secret.ready.push("saksi-aurora-terakhir");
-    }
+  /* Counter misi Forgotten bergerak dari tangkapan mendarat
+     ini (state sebelum koleksi bertambah, supaya Pity Meter
+     membaca Singularity Whale yang sudah di backpack).
+     Menang minigame Forgotten menyelesaikan misinya dan
+     mengosongkan counter buat pengulangan. */
+  let secret = trackForgottenCatch(s, data, {
+    source: source === "manual" ? "manual" : "auto",
+    biteGrade: data.biteGrade ?? null,
+  }).secret;
+  if (data.forgottenQuestId) {
+    secret = completeForgottenQuest(
+      { ...s, secret }, data.forgottenQuestId).secret;
   }
-  /* Anak Pelayaran Kedua: Kosmik malam hari di zona 16 sesudah
-     Pelayaran kedua. */
-  if (!data.secretId && s.pelayaranCount >= 2 && zoneNumber >= 16 &&
-      data.rarityId === "kosmik" && dayPhaseAt(s.clockMs) === "malam" &&
-      !(s.collection["anak-pelayaran-kedua"] ?? 0) &&
-      !secret.ready.includes("anak-pelayaran-kedua")) {
-    secret.ready.push("anak-pelayaran-kedua");
-  }
-  if (data.secretId) {
-    secret.ready = secret.ready.filter((id) => id !== data.secretId);
-  }
-  const stored = shouldStoreCatch(s, data, source);
+  /* Ikan Forgotten hasil quest selalu masuk backpack (bisa
+     diserahkan ke NPC berikutnya), apa pun mode keranjang
+     dan walau keranjang penuh. */
+  const stored = data.forgottenQuestId
+    ? true : shouldStoreCatch(s, data, source);
   /* Spesimen hanya menyimpan nilai ikan (termasuk premium hasil
      minigame pada komponen ikan), bukan bonus manual: menyimpan
      ikan berarti melepas bonus tangan lemparan itu, dan pasar
@@ -455,18 +446,54 @@ export function resolveReelCatch(
   state: GameState; value: number; data: PendingCatch;
   perfect: boolean; stored: boolean;
 } {
+  if (outcome !== "win" && data.forgottenQuestId) {
+    /* Gagal/mundur di minigame Forgotten: umpan khusus
+       hancur, ikan lepas tanpa hadiah, seluruh progres misi
+       reset ke 0 (ikan serahan yang sudah dikonsumsi
+       hilang). Skip tidak pernah menangkap ikan Forgotten. */
+    const quest = forgottenQuestById(data.forgottenQuestId);
+    return {
+      value: 0,
+      data,
+      perfect: false,
+      stored: false,
+      state: {
+        ...resetForgottenQuest(s, data.forgottenQuestId),
+        casts: s.casts + 1,
+        reelFails: s.reelFails + 1,
+        mechanic: mechanicAfterCatch(s, data, false),
+        secret: {
+          ...resetForgottenQuest(s, data.forgottenQuestId).secret,
+          ready: s.secret.ready.filter((id) => id !== quest?.fishId),
+        },
+      },
+    };
+  }
   if (outcome === "fail") {
     const value = data.value * reelFailMult(s);
+    /* Ikan lepas memutus rentetan luck Misi 1 dan rentetan
+       Perfect Reel Misi 3. */
+    const broken = trackPerfectReel(s, false);
     return {
       value,
       data,
       perfect: false,
       stored: false,
       state: {
-        ...earn(s, value),
+        ...earn(broken, value),
         casts: s.casts + 1,
         reelFails: s.reelFails + 1,
         mechanic: mechanicAfterCatch(s, data, false),
+        secret: {
+          ...broken.secret,
+          forgotten: {
+            ...broken.secret.forgotten,
+            counters: {
+              ...broken.secret.forgotten.counters,
+              "forgotten-1:luckStreak": 0,
+            },
+          },
+        },
       },
     };
   }
@@ -505,7 +532,7 @@ export function resolveReelCatch(
     }
   }
   const counted: GameState = {
-    ...s,
+    ...trackPerfectReel(s, perfect),
     reelWins: s.reelWins + (outcome === "win" ? 1 : 0),
     reelSkips: s.reelSkips + (outcome === "skip" ? 1 : 0),
     perfectReels: s.perfectReels + (perfect ? 1 : 0),
@@ -528,7 +555,8 @@ export function resolveReelCatch(
   const source = opts.source ?? "manual";
   return {
     value, data: finalData, perfect,
-    stored: shouldStoreCatch(counted, finalData, source),
+    stored: finalData.forgottenQuestId
+      ? true : shouldStoreCatch(counted, finalData, source),
     state: awardCatch(
       counted, finalData, value, outcome === "win", source, opts.nowMs),
   };
@@ -549,17 +577,17 @@ export function applyCastSkill(
   const mult = aimMultFor(aimGrade) * biteMultFor(biteGrade, streakBefore);
   const parts: string[] = [];
   if (aimGrade === "tepat") {
-    parts.push(`BIDIK TEPAT ×${GF.aim.tepatMult.toFixed(2).replace(".", ",")}`);
+    parts.push(`PERFECT AIM ×${GF.aim.tepatMult.toFixed(2)}`);
   } else if (aimGrade === "dekat") {
-    parts.push(`BIDIK DEKAT ×${GF.aim.dekatMult.toFixed(2).replace(".", ",")}`);
+    parts.push(`NEAR AIM ×${GF.aim.dekatMult.toFixed(2)}`);
   }
   if (biteGrade === "sempurna") {
     const streakAfter = streakAfterBite(streakBefore, biteGrade);
     parts.push(
-      `SAMBARAN SEMPURNA ×${biteMultFor(biteGrade, streakBefore).toFixed(2).replace(".", ",")}` +
-      ` (rentetan ${streakAfter}/${GF.bite.streakCap})`);
+      `PERFECT BITE ×${biteMultFor(biteGrade, streakBefore).toFixed(2)}` +
+      ` (streak ${streakAfter}/${GF.bite.streakCap})`);
   } else if (biteGrade === "bagus") {
-    parts.push(`SAMBARAN BAGUS ×${GF.bite.goodMult.toFixed(2).replace(".", ",")}`);
+    parts.push(`GOOD BITE ×${GF.bite.goodMult.toFixed(2)}`);
   }
   return {
     ...data,
@@ -658,7 +686,10 @@ export function tapZone(s: GameState, zoneId: string): ZoneTapResult {
       : s.mechanic;
     return {
       kind: "travel",
-      state: { ...s, zoneId: zone.id, mechanic },
+      state: {
+        ...forgottenAfterTravel(s, s.zoneId, zone.id),
+        zoneId: zone.id, mechanic,
+      },
       zoneName: zone.name, mult: zone.mult,
     };
   }
@@ -669,7 +700,7 @@ export function tapZone(s: GameState, zoneId: string): ZoneTapResult {
       kind: "unlock",
       zoneName: zone.name,
       state: {
-        ...s,
+        ...forgottenAfterTravel(s, s.zoneId, zone.id),
         coins: s.coins - zone.cost,
         unlockedZoneIds: [...s.unlockedZoneIds, zone.id],
         zoneId: zone.id,
@@ -689,7 +720,7 @@ export function catchGolden(s: GameState): { state: GameState; bonus: number } {
 
 /* Awal run baru setelah reset lapis mana pun: zona awal dari skill
    Peta Lama / Pelayaran Cepat, pembantu awal dari Dermaga Siap. */
-function startRun(s: GameState): Pick<GameState, "coins" | "runEarned" | "zoneId" | "unlockedZoneIds" | "generators" | "upgrades" | "mechanic"> {
+function startRun(s: GameState): Pick<GameState, "coins" | "runEarned" | "zoneId" | "unlockedZoneIds" | "generators" | "upgrades" | "mechanic" | "offlineBox"> {
   const startZones = hasPelayaranSkill(s, "pelayaran-cepat")
     ? ZONES.slice(0, 3)
     : hasPelayaranSkill(s, "peta-lama")
@@ -697,6 +728,9 @@ function startRun(s: GameState): Pick<GameState, "coins" | "runEarned" | "zoneId
       : ZONES.slice(0, 1);
   return {
     coins: 0,
+    /* Box freezer belum dibuka ikut reset run: koin offline
+       run lama tidak jadi bekal run baru. */
+    offlineBox: null,
     runEarned: 0,
     zoneId: startZones[startZones.length - 1]?.id ?? ZONES[0]!.id,
     unlockedZoneIds: startZones.map((z) => z.id),
@@ -843,27 +877,96 @@ export function claimAllAchievements(
 
 /* Code redeem dari Pengaturan: menerima HASH code (teks
    code tidak pernah disimpan/ditampilkan). Code salah
-   ditolak tanpa mengubah state, code yang sama tidak bisa
-   diklaim dua kali (jejak hash di redeemedCodes save).
-   Hadiah koin = maks(lantai, menit cps penghasilan
-   otomatis sekarang). */
+   ditolak tanpa mengubah state. Code hadiah tidak bisa
+   diklaim dua kali (jejak hash di redeemedCodes save);
+   hadiah koin = maks(lantai, menit cps penghasilan
+   otomatis sekarang).
+   Code tester index bisa dipakai berulang dan tidak
+   dicatat di redeemedCodes:
+   - index-empty mengosongkan collection jadi 0 spesies,
+     tetapi menggabungkan jumlah tangkapan sekarang ke
+     indexTesterBackup (nilai terbesar menang) supaya tidak
+     ada jumlah lama yang hilang saat memeriksa preview.
+   - index-full membuka semua ALL_FISH (zona + rahasia +
+     Lost) minimal ×1, memulihkan jumlah terbesar dari
+     collection sekarang/cadangan tester, lalu menghapus
+     cadangan. Rekor berat/panjang/mutasi tidak dihapus
+     dan tidak dikarang untuk ikan yang baru dibuka tester. */
 export type RedeemResult = {
   state: GameState;
   ok: boolean;
   reason: "ok" | "salah" | "sudah";
+  effect: RedeemEffect | null;
   coins: number;
   gems: number;
+  collectionCount: number;
+  collectionTotal: number;
 };
 
 export function redeemCode(s: GameState, hash: string): RedeemResult {
   const def = redeemCodeByHash(hash);
-  if (!def) return { state: s, ok: false, reason: "salah", coins: 0, gems: 0 };
-  if (s.redeemedCodes.includes(def.hash)) {
-    return { state: s, ok: false, reason: "sudah", coins: 0, gems: 0 };
+  const currentCount = ALL_FISH
+    .filter((fish) => (s.collection[fish.id] ?? 0) > 0).length;
+  if (!def) {
+    return {
+      state: s, ok: false, reason: "salah", effect: null,
+      coins: 0, gems: 0,
+      collectionCount: currentCount, collectionTotal: ALL_FISH.length,
+    };
   }
+  if (!def.repeatable && s.redeemedCodes.includes(def.hash)) {
+    return {
+      state: s, ok: false, reason: "sudah", effect: def.effect,
+      coins: 0, gems: 0,
+      collectionCount: currentCount, collectionTotal: ALL_FISH.length,
+    };
+  }
+
+  if (def.effect === "index-empty") {
+    const backup: Record<string, number> = { ...(s.indexTesterBackup ?? {}) };
+    for (const fish of ALL_FISH) {
+      const count = Math.floor(s.collection[fish.id] ?? 0);
+      if (count > 0) backup[fish.id] = Math.max(backup[fish.id] ?? 0, count);
+    }
+    return {
+      ok: true, reason: "ok", effect: def.effect, coins: 0, gems: 0,
+      collectionCount: 0, collectionTotal: ALL_FISH.length,
+      state: {
+        ...s,
+        collection: {},
+        indexTesterBackup: backup,
+      },
+    };
+  }
+
+  if (def.effect === "index-full") {
+    const collection: Record<string, number> = {};
+    for (const fish of ALL_FISH) {
+      collection[fish.id] = Math.max(
+        1,
+        Math.floor(s.collection[fish.id] ?? 0),
+        Math.floor(s.indexTesterBackup?.[fish.id] ?? 0),
+      );
+    }
+    return {
+      ok: true, reason: "ok", effect: def.effect, coins: 0, gems: 0,
+      collectionCount: ALL_FISH.length, collectionTotal: ALL_FISH.length,
+      state: {
+        ...s,
+        collection,
+        indexTesterBackup: null,
+        /* Ikan Forgotten yang tadinya siap ditangkap sekarang
+           sudah terbuka di index, jadi penjaminnya tidak
+           perlu memaksa tangkapan duplikat berikutnya. */
+        secret: { ...s.secret, ready: [] },
+      },
+    };
+  }
+
   const coins = Math.max(def.minCoins, def.cpsMinutes * 60 * cpsOf(s));
   return {
-    ok: true, reason: "ok", coins, gems: def.gems,
+    ok: true, reason: "ok", effect: def.effect, coins, gems: def.gems,
+    collectionCount: currentCount, collectionTotal: ALL_FISH.length,
     state: {
       ...earn(s, coins),
       gems: s.gems + def.gems,
@@ -872,8 +975,13 @@ export function redeemCode(s: GameState, hash: string): RedeemResult {
   };
 }
 
-/* Koin offline langsung masuk dompet saat load (bukan menunggu
-   klaim), lastSeen dimajukan supaya reload cepat tidak dobel. */
+/* Penghasilan offline masuk box freezer di belakang
+   character, BUKAN langsung dompet: tanpa tanda apa pun,
+   uang baru nambah saat box dipencet
+   (claimOfflineBox). Box tersimpan di save dan menumpuk
+   antar login bila belum dibuka; lastSeen dimajukan supaya
+   reload tidak dobel. Semua penghasilan offline masuk box,
+   tanpa pengecualian jeda sebentar. */
 export function applyOffline(
   s: GameState, nowMs: number,
 ): { state: GameState; gain: number; elapsedSec: number; petGain: number } {
@@ -892,9 +1000,33 @@ export function applyOffline(
   }
   const total = gain + petGain;
   if (total <= 0) return { state: s, gain: 0, elapsedSec, petGain: 0 };
+  const prev = s.offlineBox;
   return {
     gain: total, elapsedSec, petGain,
-    state: { ...earn(s, total), lastSeen: nowMs },
+    state: {
+      ...s,
+      lastSeen: nowMs,
+      offlineBox: {
+        coins: (prev?.coins ?? 0) + total,
+        petGain: (prev?.petGain ?? 0) + petGain,
+        elapsedSec: (prev?.elapsedSec ?? 0) + elapsedSec,
+        capSec: offlineCapSec(s),
+        ratePct: Math.round(offlineRate(s) * 100),
+      },
+    },
+  };
+}
+
+/* Buka box freezer: koin offline baru masuk dompet di sini,
+   sekali saja — box kosong sesudahnya, pencet lagi nol. */
+export function claimOfflineBox(
+  s: GameState,
+): { state: GameState; gain: number } {
+  const box = s.offlineBox;
+  if (!box || box.coins <= 0) return { state: s, gain: 0 };
+  return {
+    gain: box.coins,
+    state: { ...earn(s, box.coins), offlineBox: null },
   };
 }
 
@@ -911,19 +1043,19 @@ export function buyGear(
   s: GameState, id: string,
 ): { state: GameState; ok: boolean; name: string; cost: number; reason: string } {
   const option = gearById(id);
-  if (!option) return { state: s, ok: false, name: "", cost: 0, reason: "Peralatan tidak dikenal." };
+  if (!option) return { state: s, ok: false, name: "", cost: 0, reason: "Unknown gear." };
   const cost = gearCost(option);
   if (s.gear.owned.includes(id)) {
-    return { state: s, ok: false, name: option.name, cost, reason: "Sudah dimiliki." };
+    return { state: s, ok: false, name: option.name, cost, reason: "Already owned." };
   }
   if (unlockedCount(s) < option.unlockZone) {
     return {
       state: s, ok: false, name: option.name, cost,
-      reason: `Buka zona ${option.unlockZone} dulu.`,
+      reason: `Unlock Zone ${option.unlockZone} first.`,
     };
   }
   if (s.coins < cost) {
-    return { state: s, ok: false, name: option.name, cost, reason: "Koin belum cukup." };
+    return { state: s, ok: false, name: option.name, cost, reason: "Not enough coins yet." };
   }
   return {
     ok: true, name: option.name, cost, reason: "",
@@ -1326,25 +1458,14 @@ export function resolveBoss(
   const gems = winsBefore === 0
     ? (G7.boss.firstWinGemsByGroup[group] ?? 0) : 0;
   const coins = opts.reward ?? bossReward({ ...s, zoneId });
-  const secret = { ...s.secret, ready: [...s.secret.ready] };
+  /* Kemenangan bos tidak lagi syarat Forgotten: misi NPC
+     di engine/forgotten.ts yang menentukan. */
   const wins = { ...s.boss.wins, [zoneId]: winsBefore + 1 };
-  const distinct = Object.values(wins).filter((n) => n > 0).length;
-  if (distinct >= G7.secret.bossDistinctNeeded &&
-      !(s.collection["penjaga-empat-gerbang"] ?? 0) &&
-      !secret.ready.includes("penjaga-empat-gerbang")) {
-    secret.ready.push("penjaga-empat-gerbang");
-  }
-  if (s.pelayaranCount >= 2 && zoneId === "inti-samudra-semesta" &&
-      !(s.collection["anak-pelayaran-kedua"] ?? 0) &&
-      !secret.ready.includes("anak-pelayaran-kedua")) {
-    secret.ready.push("anak-pelayaran-kedua");
-  }
   return {
     coins, gems,
     state: {
       ...earn(s, coins),
       gems: s.gems + gems,
-      secret,
       boss: {
         ...s.boss,
         wins,

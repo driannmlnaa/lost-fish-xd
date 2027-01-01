@@ -93,10 +93,11 @@ console.log(
   "bonus minigame tidak bisa mengalahkan idle/offline.",
 );
 
-/* Giliran 6: Ilahi/Kosmik harus tetap masuk akal 5-15 detik untuk
-   pemain terampil dan tidak bisa dimenangkan tahan-terus. */
+/* Giliran 6 + Iconic: Ilahi/Kosmik/Iconic harus tetap masuk akal
+   5-15 detik untuk pemain terampil dan tidak bisa dimenangkan
+   tahan-terus. */
 let reelFailures = 0;
-for (const rarity of [5, 6]) {
+for (const rarity of [5, 6, 7]) {
   for (const pattern of REEL_PATTERNS) {
     const runs = Array.from({ length: 200 }, (_, i) =>
       simulate(pattern.id, rarity, 1000 + i * 37, "terampil"));

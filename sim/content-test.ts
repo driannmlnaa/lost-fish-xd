@@ -1,5 +1,6 @@
-/* Tes konten Giliran 6 yang diperbarui Giliran 7: 16 zona,
-   100 ikan, rarity Ilahi/Kosmik aktif di gerbangnya, mutasi +
+/* Tes konten Giliran 6 yang diperbarui Giliran 7 + base chance
+   per ikan: 16 zona, 121 ikan, 8 rarity (Kosmik semua zona,
+   Forgotten Iconic zona 10-16), mutasi +
    pity, berat/panjang/rekor, mekanik zona 9-12, pembantu
    tier 10-16. Detail sistem Giliran 7 di sim/g7-test.ts.
    Jalankan: bun sim/content-test.ts
@@ -56,17 +57,18 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
 /* ---------- Struktur konten ---------- */
 {
   eq("16 zona", ZONES.length, 16);
-  eq("100 ikan total", ALL_FISH.length, 100);
-  eq("ID ikan unik", new Set(ALL_FISH.map((f) => f.id)).size, 100);
-  eq("16 zona masing-masing 6 ikan", ZONES.map((z) => z.fish.length),
-    Array(16).fill(6));
-  const rarityCounts = [0, 0, 0, 0, 0, 0, 0];
+  eq("130 ikan total", ALL_FISH.length, 130);
+  eq("ID ikan unik", new Set(ALL_FISH.map((f) => f.id)).size, 130);
+  eq("ikan per zona 7 (1-9) / 9 (10-16)",
+    ZONES.map((z) => z.fish.length),
+    [7, 7, 7, 7, 7, 7, 7, 7, 7, 9, 9, 9, 9, 9, 9, 9]);
+  const rarityCounts = [0, 0, 0, 0, 0, 0, 0, 0];
   for (const f of ALL_FISH) {
     const idx = RARITIES.findIndex((r) => r.id === f.rarityId);
     rarityCounts[idx] = (rarityCounts[idx] ?? 0) + 1;
   }
-  eq("distribusi rarity 16/20/20/20/18/3/3", rarityCounts,
-    [16, 20, 20, 20, 18, 3, 3]);
+  eq("distribusi rarity 39/21/17/16/14/8/8/7", rarityCounts,
+    [39, 21, 17, 16, 14, 8, 8, 7]);
   const oldIds = [
     "lele-kampung", "nila-ceria", "gurame-sultan", "koi-emas", "naga-kolam",
     "wader-kilat", "ikan-mas-sungai", "baung-perak", "arwana-sungai", "siluman-arus",
@@ -80,21 +82,23 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   eq("40 ID ikan lama utuh di slot 1-5 zona 1-8",
     ZONES.slice(0, 8).flatMap((z) => z.fish.slice(0, 5).map((f) => f.id)),
     oldIds);
-  for (const zone of ZONES.slice(8, 12)) {
+  for (const [i, zone] of ZONES.slice(8, 12).entries()) {
     eq(`${zone.name} distribusi slot`,
       zone.fish.map((f) => f.rarityId),
-      ["biasa", "langka", "epik", "legendaris", "mitos", "legendaris"]);
+      i === 0
+        ? ["biasa", "biasa", "langka", "epik", "legendaris", "legendaris", "mitos"]
+        : ["biasa", "biasa", "langka", "epik", "legendaris", "mitos", "kosmik", "ilahi", "iconic"]);
   }
   for (const zone of ZONES) {
-    check(`${zone.name} ikan keenam ditandai khas`,
-      zone.fish[5]?.sixth === true && zone.fish.slice(0, 5).every((f) => !f.sixth));
+    check(`${zone.name} tepat satu ikan khas (signature)`,
+      zone.fish.filter((f) => f.sixth).length === 1);
     check(`${zone.name} cerita + bos`, zone.story.body.length >= 80 && !!zone.boss.name);
   }
   check("zona 9-16 punya mekanik khusus",
     ZONES.slice(8).every((z) => !!z.mechanic));
   check("semua ikan punya deskripsi sendiri",
     ALL_FISH.every((f) => f.desc.length >= 20) &&
-    new Set(ALL_FISH.map((f) => f.desc)).size === 100);
+    new Set(ALL_FISH.map((f) => f.desc)).size === 130);
   check("siluet bervariasi nyata (>=8 bentuk dipakai)",
     new Set(ALL_FISH.map((f) => f.shape)).size >= 8,
     [...new Set(ALL_FISH.map((f) => f.shape))].join(","));
@@ -104,10 +108,11 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   eq("pengali zona 9-16 sesuai balance.ts",
     ZONES.slice(8).map((z) => z.mult),
     V1.zones9to16.map((z) => z.mult));
-  eq("7 rarity dengan simbol beda",
-    [RARITIES.length, new Set(RARITIES.map((r) => r.symbol)).size], [7, 7]);
-  eq("gerbang Ilahi 13 Kosmik 15",
-    [RARITIES[5]?.zoneGate, RARITIES[6]?.zoneGate], [13, 15]);
+  eq("8 rarity dengan simbol beda",
+    [RARITIES.length, new Set(RARITIES.map((r) => r.symbol)).size], [8, 8]);
+  eq("gerbang Secret/Divine/Lost 10",
+    [RARITIES[5]?.zoneGate, RARITIES[6]?.zoneGate, RARITIES[7]?.zoneGate],
+    [10, 10, 10]);
 }
 
 /* ---------- Zona dibuka berurutan dari zona 8 ---------- */
@@ -135,23 +140,31 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   check("Pelayaran tetap bisa dari zona 8", pelayaranGain(rich8) >= 3);
 }
 
-/* ---------- Bobot rarity + peluang ikan keenam ---------- */
+/* ---------- Base chance per ikan + bobot rarity ---------- */
 {
+  /* Zona 1 dasar: Biasa mendominasi, Kosmik nyaris tidak
+     terlihat, Ilahi/Iconic nol. */
+  const w1 = rarityWeights(stateInZone(0));
+  const t1 = w1.reduce((a, b) => a + b, 0);
+  const pct1 = w1.map((x) => (x / t1) * 100);
+  near("zona 1 Common ~96,7%", pct1[0] ?? 0, 96.74, 0.2);
+  near("zona 1 Rare ~3,0%", pct1[1] ?? 0, 2.96, 0.2);
+  near("zona 1 Epic ~0,30%", pct1[2] ?? 0, 0.30, 0.05);
+  check("zona 1 Secret/Divine/Lost 0 (mulai zona 10)",
+    pct1[5] === 0 && pct1[6] === 0 && pct1[7] === 0, JSON.stringify(pct1));
   for (let zi = 8; zi < 12; zi++) {
     const s = stateInZone(zi);
     const w = rarityWeights(s);
     const total = w.reduce((a, b) => a + b, 0);
     const pct = w.map((x) => (x / total) * 100);
-    /* Zona 11 lemparan pertama Angin Naik: Epik+ x1,35. */
-    if (zi !== 10) {
-      near(`zona ${zi + 1} Biasa 70%`, pct[0] ?? 0, 70, 0.01);
-      near(`zona ${zi + 1} Langka 20%`, pct[1] ?? 0, 20, 0.01);
-      near(`zona ${zi + 1} Epik 7,5%`, pct[2] ?? 0, 7.5, 0.01);
-      near(`zona ${zi + 1} Legendaris 2%`, pct[3] ?? 0, 2, 0.01);
-      near(`zona ${zi + 1} Mitos 0,5%`, pct[4] ?? 0, 0.5, 0.01);
-    }
-    eq(`zona ${zi + 1} Ilahi/Kosmik 0% (gerbang desain)`,
-      [pct[5], pct[6]], [0, 0]);
+    check(`zona ${zi + 1} urutan porsi rarity menurun`,
+      (pct[0] ?? 0) > (pct[1] ?? 0) && (pct[1] ?? 0) > (pct[2] ?? 0) &&
+      (pct[2] ?? 0) > (pct[3] ?? 0) && (pct[3] ?? 0) > (pct[4] ?? 0),
+      JSON.stringify(pct));
+    check(`zona ${zi + 1} Secret/Divine/Lost ${zi >= 9 ? "ada" : "belum"}`,
+      zi >= 9
+        ? (pct[5] ?? 0) > 0 && (pct[6] ?? 0) > 0 && (pct[7] ?? 0) > 0
+        : pct[5] === 0 && pct[6] === 0 && pct[7] === 0);
   }
   /* Umpan Wangi + Aroma Langka + gaya Kolektor menaikkan Epik+. */
   const base = rarityWeights(stateInZone(8));
@@ -165,7 +178,9 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
     share(boosted) > share(base) * 1.5,
     `${share(base)} -> ${share(boosted)}`);
 
-  /* Distribusi seed: ikan keenam 0,7%, slot-4 1,3%, Mitos 0,5%. */
+  /* Distribusi seed zona 9 dari base chance per ikan:
+     Biasa ~89,7%, ikan keenam Legendaris ~0,35%, slot-4
+     Legendaris ~0,38%, Mitos ~0,064%, Kosmik nyaris nol. */
   const s = stateInZone(8);
   const rng = mulberry32(20261231);
   const counts: Record<string, number> = {};
@@ -173,16 +188,16 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   for (let i = 0; i < N; i++) {
     const data = rollCatch(s, rng);
     counts[data.fishId] = (counts[data.fishId] ?? 0) + 1;
-    if (data.rarityId === "ilahi" || data.rarityId === "kosmik") {
+    if (data.rarityId === "ilahi" || data.rarityId === "iconic") {
       counts.__terlarang = (counts.__terlarang ?? 0) + 1;
     }
   }
   const pctOf = (id: string) => ((counts[id] ?? 0) / N) * 100;
-  near("ikan keenam zona 9 ~0,7%", pctOf("ratu-sungai-gelap"), 0.7, 0.12);
-  near("slot-4 zona 9 ~1,3%", pctOf("arwana-kristal-gua"), 1.3, 0.16);
-  near("Mitos zona 9 ~0,5%", pctOf("naga-bawah-tanah"), 0.5, 0.1);
-  near("Biasa zona 9 ~70%", pctOf("lele-gua-buta"), 70, 0.8);
-  eq("Ilahi/Kosmik tidak pernah ter-roll di zona 9", counts.__terlarang ?? 0, 0);
+  near("Stygian Empress zona 9 ~0,20%", pctOf("ratu-sungai-gelap"), 0.20, 0.08);
+  near("Slate Ray zona 9 ~0,80%", pctOf("arwana-kristal-gua"), 0.80, 0.12);
+  near("Geode Arowana zona 9 ~0,21%", pctOf("naga-bawah-tanah"), 0.21, 0.08);
+  near("Blind Cavern Catfish zona 9 ~49,9%", pctOf("lele-gua-buta"), 49.9, 0.8);
+  eq("Ilahi/Iconic tidak pernah ter-roll di zona 9", counts.__terlarang ?? 0, 0);
 }
 
 /* ---------- Mutasi: distribusi, pity, cap, tidak menumpuk ---------- */
@@ -323,7 +338,7 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   eq("penghitung pantulan 4/5", s.mechanic.pantulan, 4);
   const fifth = rollCatch(s, rng);
   near("lemparan ke-5 pantulan x2,2", fifth.mechanicMult, 2.2, 1e-9);
-  check("label pantulan tampil", (fifth.mechanicLabel ?? "").includes("Pantulan"));
+  check("label pantulan tampil", (fifth.mechanicLabel ?? "").includes("Reflection"));
   s = awardCatch(s, fifth, fifth.value);
   eq("penghitung pantulan berputar ke 0", s.mechanic.pantulan, 0);
   /* Gagal di lemparan pantulan menghabiskannya. */

@@ -30,14 +30,17 @@
    ------------------------------------------------------------------ */
 
 export const LIVE = {
-  /* Rarity live: 5 tingkat. base = nilai dasar ikan sebelum pengali
-     zona; weight = bobot peluang dasar (total 100). */
+  /* Rarity live: 5 tingkat pertama. base = nilai dasar ikan sebelum
+     pengali zona; chanceOneIn = rentang peluang dasar per ikan
+     ("1 in X") tingkat itu. Rentang 7 tingkat lengkap ada di
+     V1.rarities; tiap ikan dapat satu angka X di dalam rentang
+     rarity-nya (lihat zoneFishChances di bawah). */
   rarities: [
-    { id: "biasa", base: 2, weight: 70 },
-    { id: "langka", base: 9, weight: 20 },
-    { id: "epik", base: 40, weight: 7.5 },
-    { id: "legendaris", base: 220, weight: 2 },
-    { id: "mitos", base: 1200, weight: 0.5 },
+    { id: "biasa", base: 2, chanceOneIn: [2, 26] },
+    { id: "langka", base: 9, chanceOneIn: [50, 125] },
+    { id: "epik", base: 40, chanceOneIn: [250, 750] },
+    { id: "legendaris", base: 220, chanceOneIn: [1000, 4500] },
+    { id: "mitos", base: 1200, chanceOneIn: [7109, 25000] },
   ] as const,
 
   /* Zona live 1-8: mult = pengali nilai ikan, cost = harga buka.
@@ -99,15 +102,6 @@ export const LIVE = {
   offlineCap: 0.12,
   offlineMaxSec: 12 * 3600, // batas offline per jeda: 12 jam
   tickFullSec: 5, // tick: 5 detik pertama cps penuh, sisanya offlineRate
-
-  /* Bobot rarity sebagai fungsi level Umpan Wangi (luck). */
-  rarityWeightFn: {
-    biasaBase: 70, biasaPerLuck: -1.2, biasaFloor: 35,
-    langkaBase: 20, langkaPerLuck: 0.5,
-    epikBase: 7.5, epikPerLuck: 0.35,
-    legendarisBase: 2, legendarisPerLuck: 0.15,
-    mitosBase: 0.5, mitosPerLuck: 0.05,
-  },
 
   /* Variasi nilai tangkapan: 0,85 + acak(0..1) x 0,45 (rata-rata 1,075). */
   catchVarianceMin: 0.85,
@@ -179,18 +173,6 @@ export const critMultFor = (magnetLevel: number): number =>
 export const offlineRateFor = (lampuLevel: number): number =>
   Math.min(LIVE.offlineCap, LIVE.offlineBase + LIVE.offlinePerLevel * lampuLevel);
 
-/* Bobot 5 rarity live sebagai fungsi level Umpan Wangi. */
-export function rarityWeightsFor(luck: number): number[] {
-  const w = LIVE.rarityWeightFn;
-  return [
-    Math.max(w.biasaFloor, w.biasaBase + w.biasaPerLuck * luck),
-    w.langkaBase + w.langkaPerLuck * luck,
-    w.epikBase + w.epikPerLuck * luck,
-    w.legendarisBase + w.legendarisPerLuck * luck,
-    w.mitosBase + w.mitosPerLuck * luck,
-  ];
-}
-
 /* Harga bulk pembantu: cost x growth^dimiliki x (growth^n - 1)/(growth - 1). */
 export function bulkCostFor(base: number, owned: number, amount: number): number {
   const r = LIVE.genGrowth;
@@ -250,31 +232,35 @@ export function tickGainFor(
    dari sini; kalau angka berubah, simulator wajib diulang. */
 
 export const V1 = {
-  /* --- Rarity 7 tingkat -------------------------------------------
-     Ikan keenam tiap zona (penghuni khas) rarity-nya naik per
-     kelompok zona; 4 ikan rahasia = 2 Ilahi + 2 Kosmik.
-     Hitungan akhir 100 ikan:
-       Biasa 16, Langka 20, Epik 20, Legendaris 20, Mitos 18,
-       Ilahi 3, Kosmik 3.
-     Bobot Ilahi/Kosmik hanya aktif di zona dalam (gerbang zona),
-     supaya nilai rata-rata tangkapan tidak meledak di awal. */
-  /* Bobot 5 rarity pertama sama dengan live (pacing awal tidak
-     berubah); Ilahi/Kosmik ditambahkan dengan gerbang zona. */
+  /* --- Rarity: 8 tiers (Andrian's list, 1 Jan 2027) ------------
+     Order: Common, Rare, Epic, Legendary, Mythic, Secret,
+     Divine, Lost. Internal IDs stay the old ones for saves
+     (kosmik = Secret, ilahi = Divine, iconic = Lost).
+     126 zone fish: Zone 1-9 have 7, Zone 10-16 have 9.
+     Counts: Common 39, Rare 21, Epic 17, Legendary 16,
+     Mythic 12, Secret 7, Divine 7, Lost 7, plus 4 Forgotten
+     outside the RNG pool (guaranteed cast). Secret, Divine
+     and Lost only live in Zone 10-16; Mythic starts Zone 5.
+     chanceOneIn = the tier's "1 in X" range across its fish;
+     each fish's exact number is in ZONE_FISH_CHANCES below,
+     transcribed from Andrian's list. Roll weight = 1/X,
+     normalized against the other fish in the same zone,
+     then multiplied by luck. */
   rarities: [
-    { id: "biasa", base: 2, weight: 70 },
-    { id: "langka", base: 9, weight: 20 },
-    { id: "epik", base: 40, weight: 7.5 },
-    { id: "legendaris", base: 220, weight: 2 },
-    { id: "mitos", base: 1200, weight: 0.5 },
-    { id: "ilahi", base: 8000, weight: 0.8 },
-    { id: "kosmik", base: 60000, weight: 0.2 },
+    { id: "biasa", base: 2, chanceOneIn: [2, 26] },
+    { id: "langka", base: 9, chanceOneIn: [50, 125] },
+    { id: "epik", base: 40, chanceOneIn: [250, 750] },
+    { id: "legendaris", base: 220, chanceOneIn: [1000, 4500] },
+    { id: "mitos", base: 1200, chanceOneIn: [7109, 25000] },
+    { id: "kosmik", base: 60000, chanceOneIn: [1508544, 5000000] },
+    { id: "ilahi", base: 180000, chanceOneIn: [2650000, 10700000] },
+    { id: "iconic", base: 1000000, chanceOneIn: [5000000, 20000000] },
   ] as const,
-  /* Zona minimum (1-based) agar rarity indeks i bisa muncul.
-     Ilahi mulai zona 13, Kosmik zona 15; ikan rahasia punya syarat
-     sendiri (lihat DESIGN.md) dan tidak masuk bobot biasa. */
-  rarityZoneGate: [1, 1, 1, 1, 1, 13, 15] as const,
-  /* Rarity ikan keenam per zona 1-16 (indeks rarity). */
-  sixthFishRarity: [1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 6, 6] as const,
+  /* Minimum zone (1-based) where rarity index i first appears:
+     Legendary Zone 2, Mythic Zone 5, Secret/Divine/Lost
+     Zone 10. Forgotten fish have their own conditions and
+     never enter the normal roll. */
+  rarityZoneGate: [1, 1, 1, 2, 5, 10, 10, 10] as const,
 
   /* --- Zona 9-16 (zona 1-8 = LIVE.zones) --------------------------
      mult naik ~x9-13 per zona; cost disetel simulator supaya zona
@@ -352,7 +338,7 @@ export const V1 = {
   ] as const,
   /* Berat ikan: basis per rarity (kg, median) x lognormal(sigma)
      x weightMult mutasi; rekor pribadi per spesies disimpan. */
-  weightBaseKg: [0.4, 1.2, 4, 15, 60, 250, 1000] as const,
+  weightBaseKg: [0.4, 1.2, 4, 15, 60, 600, 1500, 5000] as const,
   weightSigma: 0.55,
 
   /* --- Peralatan 6 jenis (level, dibeli koin) ----------------------
@@ -579,16 +565,96 @@ export function mutationEvFor(chanceFactor: number): number {
   return ev;
 }
 
-/* Bobot rarity versi 1: bobot dasar + luck umpan, dengan gerbang
-   zona untuk Ilahi/Kosmik. Luck menaikkan rarity atas dan
-   menurunkan Biasa (lantai 35). */
+/* --- Base chance per fish -----------------------------------
+   Exact "1 in X" per fish from Andrian's Zone 1-16 list
+   (1 Jan 2027), in the same order as each zone's fish[] in
+   data/gameData.ts: [rarityIdx, oneIn] per fish. Zone 1-9
+   have 7 fish, Zone 10-16 have 9. Forgotten fish are not in
+   this table: they are guaranteed casts, not normal rolls. */
+export type ZoneFishChance = {
+  rarityIdx: number;
+  sixth: boolean;
+  oneIn: number;
+};
+
+const ZONE_FISH_CHANCE_TABLE: readonly (readonly (readonly [number, number])[])[] = [
+  [[0, 2], [0, 3], [0, 4], [0, 5], [1, 50], [1, 52], [2, 250]], // Zone 1
+  [[0, 2], [0, 3], [0, 4], [1, 55], [1, 58], [2, 265], [3, 1082]], // Zone 2
+  [[0, 3], [0, 4], [0, 5], [1, 61], [1, 64], [2, 281], [3, 1172]], // Zone 3
+  [[0, 3], [0, 4], [0, 5], [1, 67], [1, 70], [2, 297], [3, 1268]], // Zone 4
+  [[0, 4], [0, 5], [0, 6], [1, 74], [2, 315], [3, 1373], [4, 7109]], // Zone 5
+  [[0, 5], [0, 6], [0, 7], [1, 77], [2, 354], [3, 1486], [4, 7970]], // Zone 6
+  [[0, 5], [0, 6], [1, 81], [1, 85], [2, 397], [3, 1608], [4, 8935]], // Zone 7
+  [[0, 7], [0, 8], [1, 85], [2, 446], [2, 472], [3, 1740], [4, 10017]], // Zone 8
+  [[0, 8], [0, 9], [1, 89], [2, 500], [3, 1884], [3, 2039], [4, 11231]], // Zone 9
+  [[0, 9], [0, 10], [1, 94], [2, 530], [3, 2207], [4, 12591], [5, 1508544], [6, 2650000], [7, 5000000]], // Zone 10
+  [[0, 11], [0, 12], [1, 98], [2, 562], [3, 2586], [4, 14116], [5, 1842016], [6, 3350000], [7, 6299605]], // Zone 11
+  [[0, 13], [0, 14], [1, 103], [2, 595], [3, 3029], [4, 15825], [5, 2249203], [6, 4250000], [7, 7937005]], // Zone 12
+  [[0, 15], [0, 16], [1, 108], [2, 631], [3, 3549], [4, 17742], [5, 2746401], [6, 5350000], [7, 10000000]], // Zone 13
+  [[0, 18], [0, 19], [1, 114], [2, 668], [3, 3841], [4, 19890], [5, 3353508], [6, 6750000], [7, 12599210]], // Zone 14
+  [[0, 21], [0, 22], [1, 119], [2, 708], [3, 4158], [4, 22299], [5, 4094819], [6, 8500000], [7, 15874011]], // Zone 15
+  [[0, 25], [0, 26], [1, 125], [2, 750], [3, 4500], [4, 25000], [5, 5000000], [6, 10700000], [7, 20000000]], // Zone 16
+];
+
+const ZONE_FISH_CHANCES: readonly (readonly ZoneFishChance[])[] =
+  ZONE_FISH_CHANCE_TABLE.map((zone) =>
+    zone.map(([rarityIdx, oneIn]) => ({ rarityIdx, sixth: false, oneIn })));
+
+/* Base chances for one zone's fish (1-based), same order as
+   that zone's fish[] in gameData. */
+export function zoneFishChances(
+  zoneNumber: number,
+): readonly ZoneFishChance[] {
+  const idx = Math.max(0, Math.min(15, Math.floor(zoneNumber) - 1));
+  return ZONE_FISH_CHANCES[idx] ?? [];
+}
+
+/* Exact base chance "1 in X" for one fish by its index in the
+   zone's fish[]; null when the zone has no such fish. */
+export function fishChanceOneIn(
+  zoneNumber: number, fishIndex: number,
+): number | null {
+  return zoneFishChances(zoneNumber)[fishIndex]?.oneIn ?? null;
+}
+
+/* Luck Umpan Wangi per level: bobot ikan rarity itu naik sebesar
+   fraksi ini dari bobot dasarnya per level (aditif, bukan
+   majemuk). Angkanya meneruskan laju relatif sistem bobot lama
+   (tambahan per level dibagi bobot dasar lama), dibatasi 10%
+   untuk Mitos ke atas supaya Ilahi/Kosmik tidak tertinggal
+   Mitos. Biasa tidak naik: porsinya menyusut sendiri saat
+   rarity atas membesar. */
+export const RARITY_LUCK_PER_LEVEL: readonly number[] = [
+  0, 0.025, 0.35 / 7.5, 0.075, 0.1, 0.1, 0.1, 0.1,
+];
+
+export const rarityLuckMultFor = (rarityIdx: number, luck: number): number =>
+  1 + Math.max(0, luck) * (RARITY_LUCK_PER_LEVEL[rarityIdx] ?? 0);
+
+/* Bobot roll per ikan satu zona pada level Umpan Wangi tertentu:
+   (1 / oneIn) x pengali luck rarity-nya. Faktor rarity atas
+   lain (umpan pilihan, cuaca, gaya, mekanik zona) dikalikan di
+   engine/economy.ts untuk Epik ke atas. */
+export function zoneFishWeightsFor(
+  luck: number, zoneNumber: number,
+): number[] {
+  return zoneFishChances(zoneNumber).map(
+    (e) => (1 / e.oneIn) * rarityLuckMultFor(e.rarityIdx, luck));
+}
+
+/* Bobot agregat per rarity di satu zona (jumlah bobot ikan
+   rarity itu). Rarity yang tidak hidup di zona ini bobotnya 0,
+   jadi Ilahi/Kosmik otomatis 0 di zona awal. Dipakai simulator
+   dan tampilan porsi luck; roll tangkapan memakai bobot per
+   ikan (zoneFishWeightsFor lewat engine/economy.ts). */
 export function v1RarityWeightsFor(luck: number, zoneNumber: number): number[] {
-  const perLuck = [-1.2, 0.5, 0.35, 0.15, 0.05, 0.02, 0.008];
-  return V1.rarities.map((r, i) => {
-    if (zoneNumber < (V1.rarityZoneGate[i] ?? 1)) return 0;
-    const w = r.weight + (perLuck[i] ?? 0) * luck;
-    return i === 0 ? Math.max(35, w) : Math.max(0, w);
+  const weights = V1.rarities.map(() => 0);
+  const fishWeights = zoneFishWeightsFor(luck, zoneNumber);
+  zoneFishChances(zoneNumber).forEach((entry, i) => {
+    weights[entry.rarityIdx] =
+      (weights[entry.rarityIdx] ?? 0) + (fishWeights[i] ?? 0);
   });
+  return weights;
 }
 
 /* Nilai dasar rata-rata tangkapan (sebelum mult zona/pengali lain). */
@@ -762,14 +828,11 @@ export function nextMilestoneFor(count: number): number | null {
    ================================================================== */
 
 export const G6 = {
-  /* Ikan keenam (penghuni khas) berbagi bobot rarity-nya dengan
-     ikan slot-4 di zona 9-12 (sama-sama Legendaris): bila rarity
-     itu ter-roll, peluang ikan keenam = sixthFishShare. Peluang
-     dasar per lemparan (bobot total 100, tanpa Umpan/skill/gaya):
-     Biasa 70%, Langka 20%, Epik 7,5%, Legendaris 2% (slot-4 1,3%
-     + ikan keenam 0,7%), Mitos 0,5%, Ilahi 0% (gerbang zona 13),
-     Kosmik 0% (gerbang zona 15) — sesuai DESIGN.md. */
-  sixthFishShare: 0.35,
+  /* Ikan keenam (penghuni khas) tidak lagi berbagi roll rarity:
+     sejak base chance per ikan (1 Jan 2027) dia punya angka
+     "1 in X" sendiri di rentang rarity-nya, sedikit lebih
+     langka dari ikan slot rarity yang sama di zonanya
+     (zoneFishChances di atas). */
 
   /* Mutasi: satu mutasi per ikan (tidak menumpuk), di-roll sekali
      per tangkapan yang mendarat. Faktor eksternal (gaya Kolektor
@@ -788,7 +851,7 @@ export const G6 = {
      pengali mutasi. Panjang = basis rarity di bawah x faktor
      ukuran spesies x lognormal(lengthSigma) searah roll berat,
      x akar pengali berat mutasi. */
-  lengthBaseCm: [25, 40, 70, 120, 250, 600, 1500] as const,
+  lengthBaseCm: [25, 40, 70, 120, 250, 1000, 1800, 3000] as const,
   lengthSigma: 0.35,
   weightCapFactor: 6,
 
@@ -1001,17 +1064,23 @@ export const G7 = {
     simCompletion: 0.8,
   } as const,
 
-  /* Ikan rahasia: syarat berupa progres yang terlihat di Koleksi;
-     terpenuhi = lemparan berikutnya di zona syarat PASTI ikan
-     rahasia itu (minigame tetap dimainkan; lepas tidak
-     menghabiskan kesempatan, dilewati tetap mendarat). */
+  /* Ikan Forgotten (dulu Ikan Rahasia Legenda, kartu hitam-abu):
+     syarat berlapis yang jauh lebih sulit, progresnya terlihat
+     per bagian di Koleksi. Semua syarat utama terpenuhi =
+     lemparan penjamin berikutnya sesuai petunjuknya (zona/
+     cuaca/fase jam) PASTI ikan Forgotten itu (minigame tetap
+     dimainkan; lepas tidak menghabiskan kesempatan, dilewati
+     tetap mendarat). Progres lama tetap dihitung (penghitung
+     Aurora, kemenangan bos, rekor mutasi, Pelayaran), tetapi
+     flag siap dari syarat lama yang lebih gampang tidak lagi
+     membuka penjaminnya. */
   /* Achievement Giliran 7: 41 baru, total 402 permata sekali
      klaim (jadwal V1.achievementGemSchedule), di atas 69 permata
      19 misi lama. Sekali klaim per id, progres retroaktif dari
      statistik/koleksi yang sudah ada sejauh datanya tersedia. */
   achievementGems: {
     catch50000: 8, crit1000: 6, species25: 3, species50: 6,
-    species80: 12, species100: 40, ilahi1: 8, kosmik1: 24,
+    species80: 12, species100: 40, ilahi1: 8, kosmik1: 24, iconic1: 50,
     mutasi10: 3, mutasi100: 9, albino1: 2, emasMutasi1: 3,
     kristal1: 5, raksasa1: 7, rekor100: 4, rekor1000: 9,
     zone12: 7, zone16: 30, gen500: 7, milestone200: 5,
@@ -1024,8 +1093,24 @@ export const G7 = {
   } as const,
 
   secret: {
-    auroraEpicNeeded: 3,
-    bossDistinctNeeded: 4,
+    /* Forgotten fish (outside the RNG pool, guaranteed cast
+       in their home zone): Aetherial Relic Zone 10, Chrono
+       Leviathan Zone 12, Solaris Sovereign Zone 14,
+       Singularity Remnant Zone 16. */
+    /* Aetherial Relic: 25 Epic+ during Aurora in Zone 10+
+       + Zone 10 boss; guaranteed cast Zone 10 during Aurora. */
+    auroraEpicNeeded: 25,
+    /* Chrono Leviathan: bosses in 10 different zones
+       including Zone 10, 11 and 12; guaranteed cast Zone 12. */
+    bossDistinctNeeded: 10,
+    chronoBossNeeded: 3,
+    /* Solaris Sovereign: each mutation at least 5 times;
+       guaranteed cast at night in Zone 14. */
+    mutationEachNeeded: 5,
+    /* Singularity Remnant: second Voyage + all Zone 13-16
+       bosses; guaranteed cast at night in Zone 16. */
+    lateBossNeeded: 4,
+    pelayaranNeeded: 2,
   } as const,
 } as const;
 

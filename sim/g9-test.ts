@@ -1,6 +1,6 @@
 /* Tes Giliran 9 (visual, animasi, suara): fungsi presentasi
    murni yang sama persis dengan game. Jalankan: bun sim/g9-test.ts
-   Membuktikan: 20 siluet terpakai di 100 ikan, pola per spesies
+   Membuktikan: 20 siluet terpakai di 121 ikan, pola per spesies
    berbeda, properti unik 16 zona, grading waktu kontinu,
    bayangan mengikuti matahari, anggaran kualitas menurun
    nyata, pengaturan presentasi tersimpan/termigrasi aman,
@@ -25,7 +25,7 @@ function check(label: string, ok: boolean, detail = "") {
 }
 
 /* 41: minimal 20 siluet dasar, semuanya benar-benar terpakai */
-check("100 ikan total", ALL_FISH.length === 100, String(ALL_FISH.length));
+check("130 ikan total", ALL_FISH.length === 130, String(ALL_FISH.length));
 const shapesUsed = new Set(ALL_FISH.map((f) => f.shape));
 check("siluet terpakai >= 20", shapesUsed.size >= 20, [...shapesUsed].join(","));
 for (const shape of shapesUsed) {
@@ -39,6 +39,12 @@ const kinds = new Set(ALL_FISH.map((f) => patternForSpecies(f.id).kind));
 check("5 jenis pola terpakai", kinds.size === 5, [...kinds].join(","));
 check("pola deterministik",
   patternSignature("naga-kolam") === patternSignature("naga-kolam"));
+check("pola semua ikan dalam rentang (count 3-7, phase 0-0,99, strength 0,35-0,84)",
+  ALL_FISH.every((f) => {
+    const p = patternForSpecies(f.id);
+    return p.count >= 3 && p.count <= 7 && p.phase >= 0 && p.phase < 1 &&
+      p.strength >= 0.35 && p.strength <= 0.84;
+  }));
 
 /* 39: properti unik 16 zona (V6: adegan voxel Pixel Harbor
    menggantikan properti adegan lama; tiap zona punya fungsi
@@ -148,14 +154,15 @@ check("pengaturan presentasi round-trip save",
   roundTrip.ok && roundTrip.state.fxQuality === "rendah" &&
   roundTrip.state.fxReducedMotion === true);
 
-/* Hash balance sesudah perbaikan Giliran 11 (lewati x0,35,
-   Raja Tarik x0,55, harga zona 9 -15%). Penjaga perubahan
-   angka tanpa sengaja; perbarui hanya bersama simulator. */
+/* Hash balance sesudah Lost maks 1 in 20.000.000 (1 Jan 2027,
+   simulator santai diulang: milestone sama persis, Dc hari
+   ke-31,9, zona 16 hari ke-24,0). Penjaga perubahan angka
+   tanpa sengaja; perbarui hanya bersama simulator. */
 const balance = readFileSync(
   new URL("../src/data/balance.ts", import.meta.url));
 const hash = new Bun.CryptoHasher("sha256").update(balance).digest("hex");
-check("balance.ts hash rebalance 1.1.1 (harga/buff seimbang)",
-  hash === "85dceed9a47c4ea93d811097d7d51525ebf3341dae1082dfc709a4047c77c0ef",
+check("balance.ts hash base chance + Iconic (simulator santai)",
+  hash === "db9b7e97d931b5b4926b012e044dcabea625687d1e2e2086c55fad7ec79dd6b4",
   hash);
 
 console.log(`\nGiliran 9: ${passed} lolos, ${failed} gagal`);

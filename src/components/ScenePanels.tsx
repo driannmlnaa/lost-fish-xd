@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Cloud, Lock, Sparkles, Store, Swords, type LucideIcon,
+  ChevronDown, Cloud, Lock, Sparkles, Store, Swords, type LucideIcon,
 } from "lucide-react";
 import { petById } from "../data/systems";
 import { dailyKeyAt, eventById } from "../data/world";
@@ -21,17 +21,17 @@ import { BossCard, EventPanel, WeatherStrip } from "./WorldSections";
    ditantang, buff masakan berjalan). */
 
 const PANELS: { id: ScenePanelId; label: string; Icon: LucideIcon }[] = [
-  { id: "cuaca", label: "Cuaca", Icon: Cloud },
+  { id: "cuaca", label: "Weather", Icon: Cloud },
   { id: "event", label: "Event", Icon: Sparkles },
-  { id: "bos", label: "Bos", Icon: Swords },
-  { id: "pasar", label: "Pasar", Icon: Store },
+  { id: "bos", label: "Boss", Icon: Swords },
+  { id: "pasar", label: "Market", Icon: Store },
 ];
 
 const PANEL_TITLES: Record<ScenePanelId, string> = {
-  cuaca: "Cuaca & Fase Jam",
-  event: "Event Keputusan",
-  bos: "Bos Zona",
-  pasar: "Pasar & Dermaga",
+  cuaca: "Weather & Time of Day",
+  event: "Decision Event",
+  bos: "Zone Boss",
+  pasar: "Market & Dock",
 };
 
 function usePanelBadge(id: ScenePanelId): number {
@@ -68,10 +68,10 @@ function PanelIcon({ id, label, Icon, open, onToggle }: {
       aria-expanded={open}
       aria-pressed={open}
       aria-label={locked
-        ? `${label} terkunci, ketuk untuk melihat syaratnya`
+        ? `${label} locked, tap to see the requirement`
         : badge > 0
-          ? `${label}, ada yang butuh perhatian, ketuk untuk membuka popup`
-          : `Buka popup ${label}`}
+          ? `${label}, something needs attention, tap to open the popup`
+          : `Open ${label} popup`}
       className={`ph-btn relative flex h-[52px] w-14 flex-col items-center justify-center gap-0.5 rounded-2xl text-[12px] font-bold ${
         open
           ? "ph-nav-active ring-[#8a5a00]"
@@ -83,10 +83,14 @@ function PanelIcon({ id, label, Icon, open, onToggle }: {
             className="absolute -bottom-1 -right-2 rounded-full bg-[#12163d] p-0.5 text-[#ffd23c]" />
         )}
       </span>
-      {label}
+      <span className="flex items-center gap-0.5">
+        {label}
+        <ChevronDown size={12} aria-hidden="true"
+          className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
+      </span>
       {badge > 0 && (
         <span className="ph-badge absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
-          {badge}
+          !
         </span>
       )}
     </button>
@@ -110,10 +114,10 @@ function MarketSummary({ controller }: { controller: GameController }) {
     .filter((b) => b.until > s.clockMs)
     .map((b) => {
       const mins = Math.max(1, Math.ceil((b.until - s.clockMs) / 60000));
-      const label = b.category === "semua" ? "Semua penghasilan"
+      const label = b.category === "semua" ? "All"
         : b.category === "manual" ? "Manual"
-        : b.category === "mutasi" ? "Mutasi" : "Bos";
-      return `${label} +${Math.round(b.magnitude * 100)}% (${mins} mnt)`;
+        : b.category === "mutasi" ? "Mutation" : "Boss";
+      return `${label} +${Math.round(b.magnitude * 100)}% (${mins} min)`;
     }).join(" • "), "");
   const summary = useGameSelector((s) => ({
     mode: s.systems.basketMode,
@@ -124,38 +128,37 @@ function MarketSummary({ controller }: { controller: GameController }) {
     marketLevel: s.systems.market.level,
   }), { mode: "jual" as const, count: 0, petId: null, petLevel: 0, marketLevel: 0 });
   const { mode, count, petId, petLevel, marketLevel } = summary;
-  const modeLabel = mode === "jual" ? "jual semua"
-    : mode === "umum" ? "umum"
-    : mode === "pilihan" ? "pilihan" : "semua";
+  const modeLabel = mode === "jual" ? "auto sell"
+    : mode === "umum" ? "common"
+    : mode === "pilihan" ? "chosen" : "all";
   return (
     <div>
       {buffText && (
-        <p className="pb-1 text-sm font-semibold text-[#7ef0c1]">
-          Buff masakan: {buffText}
-        </p>
+        <p className="pb-1 text-sm font-bold text-[#1d7a16]">{buffText}</p>
       )}
       <p className="text-sm leading-relaxed">
-        Keranjang {count} ikan • mode {modeLabel}
+        Backpack: {count} fish • mode {modeLabel}
         {petId
           ? ` • ${petById(petId).name} Lv${petLevel}`
-          : " • belum ada pet aktif"}
+          : " • no active pet yet"}
         {marketLevel > 0
-          ? ` • Pasar Lv${marketLevel}`
-          : " • pasar belum dibangun"}
+          ? ` • Market Lv${marketLevel}`
+          : " • market not built yet"}
       </p>
       <button type="button"
         onClick={() => controller.openDermaga("pasar")}
-        aria-label="Buka Pasar Ikan di tab Dermaga"
+        aria-label="Open the Fish Market in the Dock tab"
         className="font-game mt-2 min-h-11 rounded-full btn-sambal px-4 py-2 font-bold">
-        Buka Pasar di Dermaga
+        Open Market in Dock
       </button>
     </div>
   );
 }
 
-function PanelBody({ id, controller }: {
+function PanelBody({ id, controller, onClose }: {
   id: ScenePanelId;
   controller: GameController;
+  onClose: () => void;
 }) {
   const unlockKey = useGameSelector((s) => {
     const u = scenePanelUnlock(s, id);
@@ -165,7 +168,11 @@ function PanelBody({ id, controller }: {
     return <LockedNote reason={unlockKey.slice(2)} />;
   }
   if (id === "cuaca") return <WeatherStrip />;
-  if (id === "bos") return <BossCard controller={controller} />;
+  /* Challenge berhasil: popup Bos langsung hilang, masuk
+     popup minigame (tidak ditumpuk di belakangnya). */
+  if (id === "bos") {
+    return <BossCard controller={controller} onStarted={onClose} />;
+  }
   if (id === "pasar") return <MarketSummary controller={controller} />;
   return <EventBody controller={controller} />;
 }
@@ -176,11 +183,7 @@ function EventBody({ controller }: { controller: GameController }) {
     (s.event.activeId !== "" && s.clockMs < s.event.activeUntil), false);
   if (!hasEvent) {
     return (
-      <p className="text-sm leading-relaxed">
-        Belum ada tawaran event sekarang. Tawaran muncul berkala
-        dan badge di ikon Event menyala saat ada yang harus kamu
-        putuskan — auto-cast tidak memilih sendiri.
-      </p>
+      <p className="text-sm font-semibold">No event yet.</p>
     );
   }
   return <EventPanel controller={controller} />;
@@ -212,9 +215,9 @@ export function SceneOverlays({ controller, hideIcons = false,
   useEffect(() => {
     if (offerId && announcedRef.current !== offerId) {
       announcedRef.current = offerId;
-      const name = eventById(offerId)?.name ?? "baru";
+      const name = eventById(offerId)?.name ?? "new";
       controller.showNotice(
-        `Event ${name} menunggu keputusanmu — ketuk ikon Event di adegan.`);
+        `Event: ${name} — tap the Event icon.`);
     }
     if (!offerId) announcedRef.current = "";
   }, [offerId, controller]);
@@ -222,7 +225,7 @@ export function SceneOverlays({ controller, hideIcons = false,
     <>
       {!hideIcons && (
         <div className="absolute bottom-2 right-2 z-20 flex gap-1.5"
-          role="group" aria-label="Panel adegan: cuaca, event, bos, pasar">
+          role="group" aria-label="Scene panels: weather, event, boss, market">
           {PANELS.map(({ id, label, Icon }) => (
             <PanelIcon key={id} id={id} label={label} Icon={Icon}
               open={open === id}
@@ -233,7 +236,8 @@ export function SceneOverlays({ controller, hideIcons = false,
       {open && (
         <PopupCard title={PANEL_TITLES[open]}
           onClose={() => setOpen(null)} scroll>
-          <PanelBody id={open} controller={controller} />
+          <PanelBody id={open} controller={controller}
+            onClose={() => setOpen(null)} />
         </PopupCard>
       )}
     </>

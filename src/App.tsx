@@ -22,6 +22,9 @@ import { Tutorial } from "./components/Tutorial";
 import { ReelMinigame } from "./components/ReelMinigame";
 import { PopupCard } from "./components/PopupCard";
 import { TabBar } from "./components/TabBar";
+import { SkillTrees } from "./components/SkillTreeMap";
+import { PetPanel } from "./components/PetPanel";
+import { forgottenQuestById } from "./data/forgottenQuests";
 import {
   mutationById, rarityById, rarityIndex, zoneById, zoneIndexById,
 } from "./data/gameData";
@@ -72,6 +75,10 @@ function ReelOverlays({ controller }: { controller: GameController }) {
     const pendingZone = zoneById(pending.zoneId);
     const rarity = rarityById(pending.rarityId);
     const slotIndex = Math.max(0, pendingZone.fish.findIndex((f) => f.id === pending.fishId));
+    /* Cast penentu Forgotten: kesulitan ekstrem indeks
+       8-11 per nomor misi, pola Trickster tidak stabil. */
+    const quest = pending.forgottenQuestId
+      ? forgottenQuestById(pending.forgottenQuestId) : undefined;
     return (
       <ReelMinigame
         mode="real"
@@ -82,18 +89,22 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         fishShape={pending.shape}
         mutationId={pending.mutationId}
         mutationText={pending.mutationId
-          ? `${mutationById(pending.mutationId).symbol} Mutasi ${mutationById(pending.mutationId).name} ×${mutationById(pending.mutationId).valueMult}`
+          ? `${mutationById(pending.mutationId).symbol} ${mutationById(pending.mutationId).name} mutation ×${mutationById(pending.mutationId).valueMult}`
           : null}
-        sizeText={`${pending.weightKg.toFixed(1).replace(".", ",")} kg • ${Math.round(pending.lengthCm)} cm`}
-        rarity={rarityIndex(pending.rarityId)}
-        rarityName={`${rarity.symbol} ${rarity.name}`}
+        sizeText={`${pending.weightKg.toFixed(1)} kg • ${Math.round(pending.lengthCm)} cm`}
+        rarity={quest ? 7 + quest.order : rarityIndex(pending.rarityId)}
+        rarityName={quest
+          ? `${rarity.symbol} FORGOTTEN ${quest.order}`
+          : `${rarity.symbol} ${rarity.name}`}
         rarityColor={rarity.color}
-        initialPattern={patternForFish(zoneIndexById(pending.zoneId), rarityIndex(pending.rarityId), slotIndex)}
+        forgotten={!!quest}
+        initialPattern={quest ? "pengecoh"
+          : patternForFish(zoneIndexById(pending.zoneId), rarityIndex(pending.rarityId), slotIndex)}
         sky={pendingZone.sky}
         water={pendingZone.water}
         winValueText={fmt(pending.value * winMult, notation)}
-        skipValueText={fmt(pending.value * skipMult, notation)}
-        failValueText={fmt(pending.value * failMult, notation)}
+        skipValueText={quest ? "0" : fmt(pending.value * skipMult, notation)}
+        failValueText={quest ? "0" : fmt(pending.value * failMult, notation)}
         beep={controller.beep}
         sfx={controller.sfx}
         onResolve={controller.resolveReel}
@@ -102,9 +113,9 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         tensionGainFactor={tensionGainFactor}
         reelRateFactor={reelRate}
         recoverFactor={recover}
-        winMultText={`×${winMult.toFixed(2).replace(".", ",")}`}
-        skipMultText={`×${skipMult.toFixed(2).replace(".", ",")}`}
-        failMultText={`×${failMult.toFixed(2).replace(".", ",")}`}
+        winMultText={`×${winMult.toFixed(2)}`}
+        skipMultText={`×${skipMult.toFixed(2)}`}
+        failMultText={`×${failMult.toFixed(2)}`}
       />
     );
   }
@@ -112,7 +123,7 @@ function ReelOverlays({ controller }: { controller: GameController }) {
     const bossZone = zoneById(controller.pendingBoss.zoneId);
     const zoneIdx = zoneIndexById(bossZone.id);
     const patterns: ReelPatternId[] = ["penarik", "pemberontak", "pengecoh"];
-    const phaseNames = ["Tenang Mengintai", "Melawan Arus", "Berontak Terakhir"];
+    const phaseNames = ["Quiet Stalking", "Against the Current", "Final Rebellion"];
     /* Kesulitan fase naik tetapi dibatasi: rarity efektif maks
        Kosmik, pola berganti tiap fase. Dites sim/g7-test.ts
        supaya tiap bos bisa dikalahkan peralatan wajar. */
@@ -131,13 +142,13 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         fishShape={bossZone.boss.shape}
         mutationId={null}
         mutationText={null}
-        sizeText={bossZone.boss.desc}
+        sizeText={null}
         rarity={bossPhases[0]!.rarity}
-        rarityName="★ BOS ZONA"
+        rarityName="★ ZONE BOSS"
         rarityColor="#ff5d5d"
         initialPattern={bossPhases[0]!.pattern}
         bossPhases={bossPhases}
-        bossRewardText={`${fmt(controller.pendingBoss.reward, notation)} koin`}
+        bossRewardText={`${fmt(controller.pendingBoss.reward, notation)} coins`}
         sky={bossZone.sky}
         water={bossZone.water}
         winValueText={fmt(controller.pendingBoss.reward, notation)}
@@ -158,7 +169,7 @@ function ReelOverlays({ controller }: { controller: GameController }) {
     return (
       <ReelMinigame
         mode="practice"
-        fishName={zone.fish[2]?.name ?? "Ikan Latihan"}
+        fishName={zone.fish[2]?.name ?? "Practice Fish"}
         fishId={zone.fish[2]?.id ?? "latihan"}
         weightKg={6}
         fishColor={zone.fish[2]?.color ?? "#ffc93c"}
@@ -167,7 +178,7 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         mutationText={null}
         sizeText={null}
         rarity={2}
-        rarityName="Latihan"
+        rarityName="Practice"
         rarityColor="#ffc93c"
         initialPattern="pemberontak"
         sky={zone.sky}
@@ -183,9 +194,9 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         tensionGainFactor={tensionGainFactor}
         reelRateFactor={reelRate}
         recoverFactor={recover}
-        winMultText={`×${winMult.toFixed(2).replace(".", ",")}`}
-        skipMultText={`×${skipMult.toFixed(2).replace(".", ",")}`}
-        failMultText={`×${failMult.toFixed(2).replace(".", ",")}`}
+        winMultText={`×${winMult.toFixed(2)}`}
+        skipMultText={`×${skipMult.toFixed(2)}`}
+        failMultText={`×${failMult.toFixed(2)}`}
       />
     );
   }
@@ -325,7 +336,7 @@ function LoadingScreen({ controller, onFull }: {
           width={941} height={823} fetchPriority="high" decoding="async"
           className="h-auto max-h-[24dvh] w-[min(62vw,290px)] shrink-0 select-none object-contain"
           draggable={false} />
-        <div role="progressbar" aria-label="Memuat game"
+        <div role="progressbar" aria-label="Loading game"
           className="h-3.5 w-[min(68vw,300px)] shrink-0 overflow-hidden rounded-full border border-white/80 bg-white/30">
           <div className="h-full rounded-full bg-white"
             style={{ width: `${fill * 100}%` }} />
@@ -335,13 +346,13 @@ function LoadingScreen({ controller, onFull }: {
           {slow && (
             <>
               <p className="font-game text-center text-base font-bold leading-snug">
-                Koneksi lagi lambat, game nyoba sendiri…
+                Connection is slow, the game is retrying on its own…
               </p>
               <button type="button" onClick={controller.retryLoad}
-                aria-label="Coba lagi memuat game sekarang"
+                aria-label="Try loading the game again now"
                 className="btn-krem-loading font-game flex min-h-12 shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-7 text-base font-bold">
                 <RotateCcw size={18} aria-hidden="true" />
-                Coba lagi
+                Try again
               </button>
             </>
           )}
@@ -387,36 +398,42 @@ export function App() {
   );
 }
 
-/* Lima menu bawah — Joran, Item, Kru, Talenta, Dermaga — membuka
-   panel keluar dari bawah: adegan menyusut jadi
-   strip di atas (pemancing, joran, pelampung, air, ikan
-   tetap terlihat dan animasi/auto tetap jalan), menu
-   setara di tengah, panel daftar bergulir sendiri di bawah
-   menu. Ketuk menu aktif lagi menutup panel kembali ke
-   home penuh; di dalam panel tidak ada judul nama menu, tombol X,
-   atau banner notifikasi upgrade (badge angka di menu tetap).
-   Menu di luar menu bawah — Koleksi (ikon adegan di bawah
-   Pasar), Misi, Pengaturan, Peta, Bos/Hadiah/Event — popup
-   card di tengah layar di atas adegan/panel yang digelapkan,
-   bukan panel bawah; tab di belakang popup tetap terpasang
-   dan kembali persis saat popup ditutup. */
+/* Menu seperti semula (permintaan Andrian 2 Jan 2027:
+   "buat menunya seperti semula ... menunya naik diatas
+   tab card isi menu pokoknya kayak yang awal"): susunan
+   vertikal adegan -> menu lima tab (Joran, Item, Kru,
+   Talenta, Dermaga) -> isi panel di bawah menu. Panel
+   tertutup: menu menempel di dasar layar, adegan penuh.
+   Ketuk tab: isi panel membuka di BAWAH menu sehingga
+   menu naik ke atas isi panel, adegan menyusut di atas
+   menu (pemancing tetap terlihat), isi panel scroll
+   sendiri sampai item terakhir. Ketuk tab aktif lagi
+   menutup panel, menu turun kembali ke dasar. Menu di
+   luar menu bawah — Koleksi, Misi, Pengaturan, Peta,
+   Bos/Event — tetap popup card di tengah layar. */
 const PANEL_TITLES: Record<string, string> = {
-  joran: "Joran",
+  joran: "Rod",
   item: "Item",
-  kru: "Kru",
-  talenta: "Talenta",
-  dermaga: "Dermaga",
+  kru: "Crew",
+  talenta: "Talent",
+  dermaga: "Dock",
 };
 const BOTTOM_PANELS: readonly string[] = [
   "joran", "item", "kru", "talenta", "dermaga",
 ];
+const SHEET_MS = 440;
+const SHEET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function FxShell({ controller }: { controller: GameController }) {
   const updateCheck = useUpdateCheck(true);
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
   const reduced = useGameSelector((s) => s.fxReducedMotion, false);
+  /* The game is English-only. */
+  useEffect(() => {
+    document.documentElement.lang = "en";
+  }, []);
   const tab = controller.tab;
-  /* Popup (Koleksi/Misi/Pengaturan/Peta): tab di belakangnya
+  /* Popup (Koleksi/Misi/Pet/Pengaturan/Peta): tab di belakangnya
      (home atau panel bawah) dipertahankan supaya
      menutup popup kembali persis ke sana. */
   const [prevTab, setPrevTab] = useState(tab);
@@ -425,11 +442,23 @@ function FxShell({ controller }: { controller: GameController }) {
   }, [tab]);
   const settingsOpen = tab === "pengaturan";
   const mapOpen = tab === "peta";
-  const popupTab = tab === "misi" || tab === "koleksi" ? tab : null;
+  const popupTab = tab === "misi" || tab === "koleksi" || tab === "skill" || tab === "pet" ? tab : null;
   const underTab = popupTab || settingsOpen || mapOpen ? prevTab : tab;
   const panelTab = BOTTOM_PANELS.includes(underTab) ? underTab : "mancing";
   const panelOpen = panelTab !== "mancing";
-  const sceneRow = panelOpen ? "33dvh" : "1fr";
+  /* Isi panel tetap terpasang selama panel menutup,
+     baru dilepas sesudah animasi selesai — menutup
+     panel tidak mengosongkan isinya di tengah jalan. */
+  const [renderedPanel, setRenderedPanel] = useState<string | null>(null);
+  useEffect(() => {
+    if (panelOpen) {
+      setRenderedPanel(panelTab);
+      return;
+    }
+    const id = window.setTimeout(
+      () => setRenderedPanel(null), reduced ? 0 : SHEET_MS + 40);
+    return () => window.clearTimeout(id);
+  }, [panelOpen, panelTab, reduced]);
   /* V6: tab tersembunyi menghentikan animasi dekoratif
      (kelas ph-tab-hidden di theme.css). */
   const [tabHidden, setTabHidden] = useState(
@@ -441,52 +470,89 @@ function FxShell({ controller }: { controller: GameController }) {
   }, []);
   const closePopup = () => controller.setTab(prevTab);
   const closeSettings = closePopup;
+  const sheetTransition = reduced
+    ? undefined
+    : `height ${SHEET_MS}ms ${SHEET_EASE}`;
   return (
-    <div className={`ph-screen flex h-dvh justify-center text-[var(--text)] fx-${quality} ${reduced ? "fx-reduced" : ""} ${tabHidden ? "ph-tab-hidden" : ""}`}>
+    <div className={`ph-screen fixed inset-0 flex justify-center overflow-hidden overscroll-none text-[var(--text)] fx-${quality} ${reduced ? "fx-reduced" : ""} ${tabHidden ? "ph-tab-hidden" : ""} ${panelOpen ? "ph-panel-open" : ""}`}>
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      <div className="grid h-full w-full max-w-[560px]"
-        style={{
-          gridTemplateRows: `${sceneRow} auto ${panelOpen ? "1fr" : "0fr"}`,
-          transition: reduced ? undefined : "grid-template-rows 0.35s ease",
-        }}>
-        {/* Adegan selalu terpasang: menyusut, tidak unmount,
-            jadi animasi/penghasilan/auto tidak terputus. */}
-        <main className="min-h-0 overflow-hidden">
+      {/* Susunan seperti semula: adegan (flex-1) -> menu
+          -> isi panel di bawah menu. Panel membuka
+          tingginya 0 -> 52% layar, menu naik di atas isi
+          panel, adegan menyusut di atas menu tanpa
+          gepeng (SVG slice), pemancing tetap terlihat. */}
+      <div className="relative flex h-full w-full min-w-0 max-w-[min(560px,100vw)] flex-col">
+        <main className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden">
           <FishingScreen controller={controller} compact={panelOpen} mapOpen={mapOpen} onCloseMap={() => controller.setTab(prevTab)} />
         </main>
-        <TabBar tab={panelTab}
-          buyAmt={controller.buyAmt}
-          atBottom={!panelOpen}
-          onSelect={(id) => controller.setTab(
-            id === panelTab && !popupTab ? "mancing" : id)}
-          onLocked={controller.showNotice} />
-        <section aria-label={panelOpen ? `Panel ${PANEL_TITLES[panelTab] ?? ""}` : undefined}
+        {/* Menu di atas isi panel: ikon menu tanpa shadow,
+            tab aktif outline kuning, ketuk tab aktif lagi
+            menutup panel. Safe-area bawah hanya saat panel
+            tertutup (menu di dasar layar); panel terbuka
+            safe-area pindah ke dasar panel. */}
+        <div className="relative z-40 shrink-0">
+          <TabBar tab={panelTab}
+            buyAmt={controller.buyAmt}
+            atBottom={!panelOpen && !renderedPanel}
+            onSelect={(id) => controller.setTab(
+              id === panelTab && !popupTab ? "mancing" : id)}
+            onLocked={controller.showNotice} />
+        </div>
+        {/* Isi panel (tab card) di bawah menu, scroll
+            sendiri sampai item terakhir. */}
+        <section aria-label={panelOpen ? `${PANEL_TITLES[panelTab] ?? ""} panel` : undefined}
           aria-hidden={!panelOpen}
-          className="flex min-h-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]">
-          {panelOpen && (
-            <>
-              <div className="shrink-0 px-3 pt-2">
+          className="relative z-10 flex w-full min-w-0 max-w-full shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]"
+          style={{
+            height: panelOpen ? "52%" : "0px",
+            transition: sheetTransition,
+            pointerEvents: panelOpen ? undefined : "none",
+            visibility: panelOpen || renderedPanel ? undefined : "hidden",
+          }}>
+          {renderedPanel && (
+            <div key={renderedPanel}
+              className={`flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col pb-safe ${reduced ? "" : "anim-panel-swap"}`}>
+              <div className="shrink-0 px-3 empty:hidden">
                 <SaveAlert controller={controller} />
               </div>
-              <div className="min-h-0 flex-1">
-                {panelTab === "joran" && <JoranScreen controller={controller} />}
-                {panelTab === "item" && <ItemScreen controller={controller} />}
-                {panelTab === "kru" && <KruScreen controller={controller} />}
-                {panelTab === "talenta" && <TalentaScreen controller={controller} />}
-                {panelTab === "dermaga" && <DermagaScreen controller={controller} />}
+              <div className="min-h-0 w-full min-w-0 max-w-full flex-1">
+                {renderedPanel === "joran" && <JoranScreen controller={controller} />}
+                {renderedPanel === "item" && <ItemScreen controller={controller} />}
+                {renderedPanel === "kru" && <KruScreen controller={controller} />}
+                {renderedPanel === "talenta" && <TalentaScreen controller={controller} />}
+                {renderedPanel === "dermaga" && <DermagaScreen controller={controller} />}
               </div>
-            </>
+            </div>
           )}
         </section>
       </div>
       {popupTab && (
         <PopupCard
-          title={popupTab === "koleksi" ? "Koleksi Ikan" : "Misi & Musim"}
+          title={popupTab === "koleksi"
+            ? "Fish Collection"
+            : popupTab === "skill"
+              ? "Skill"
+              : popupTab === "pet"
+                ? "Pet"
+                : "Missions & Season"}
           onClose={closePopup}
+          blueGlass={popupTab === "koleksi"}
           headerExtra={<SaveAlert controller={controller} />}>
           {popupTab === "koleksi"
             ? <CollectionScreen />
-            : <MissionsScreen controller={controller} />}
+            : popupTab === "skill"
+              ? (
+                <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1">
+                  <SkillTrees controller={controller} topPad={false} />
+                </div>
+              )
+              : popupTab === "pet"
+                ? (
+                  <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1">
+                    <PetPanel controller={controller} />
+                  </div>
+                )
+                : <MissionsScreen controller={controller} />}
         </PopupCard>
       )}
       {settingsOpen && (
@@ -496,13 +562,13 @@ function FxShell({ controller }: { controller: GameController }) {
           updateMessage={updateCheck.message} />
       )}
       {updateCheck.update && (
-        <PopupCard title="Update Tersedia" zClass="z-[65]"
+        <PopupCard title="Update Available" zClass="z-[65]"
           onClose={updateCheck.dismissUpdate} scroll>
           <p className="font-game text-center text-lg font-bold">
-            Versi {updateCheck.update.version} sudah keluar
+            {`Version ${updateCheck.update.version} is out`}
           </p>
           <p className="pt-1 text-center text-sm text-[var(--dim)]">
-            Kamu memakai versi {GAME_VERSION}.
+            {`You are on version ${GAME_VERSION}.`}
           </p>
           {updateCheck.update.notes && (
             <p className="pt-3 text-sm leading-relaxed">
@@ -512,14 +578,14 @@ function FxShell({ controller }: { controller: GameController }) {
           <div className="flex flex-col gap-2 pt-4">
             <a href={updateCheck.update.downloadUrl}
               target="_blank" rel="noreferrer"
-              aria-label={`Download APK versi ${updateCheck.update.version}`}
+              aria-label={`Download APK version ${updateCheck.update.version}`}
               className="btn-sambal font-game flex min-h-12 items-center justify-center whitespace-nowrap rounded-full px-6 text-base font-bold">
               Download APK
             </a>
             <button type="button" onClick={updateCheck.dismissUpdate}
-              aria-label="Nanti saja, tutup pemberitahuan update"
+              aria-label="Later, close the update notice"
               className="ph-panel-soft ph-btn font-game min-h-11 whitespace-nowrap rounded-full px-6 text-sm font-bold">
-              Nanti
+              Later
             </button>
           </div>
         </PopupCard>
@@ -536,8 +602,9 @@ function FxShell({ controller }: { controller: GameController }) {
           !!controller.pendingBoss || controller.practiceOpen} />
       <CoinFly fxKey={controller.coinFxKey} />
       <ReelOverlays controller={controller} />
-      {/* Hasil offline bukan popup: box kecil di belakang
-          character di sampan (PixelHarborHome). */}
+      {/* Penghasilan offline bukan popup: box freezer
+          di belakang character di sampan (PixelHarborHome),
+          koin masuk saat dipencet. */}
       <SaveConflictModal controller={controller} />
       <NotationNoticeModal controller={controller} />
     </div>

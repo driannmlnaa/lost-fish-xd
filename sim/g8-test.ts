@@ -20,8 +20,9 @@ import {
 import {
   adoptPet, autoFillAquarium, buyFacilityLevel, buyMarketContract,
   claimDish, displaySpecimen, levelUpPet, marketQuote,
-  marketTurnoverRemaining, petCatch, pickIngredients, releaseSpecimen,
-  sellMarketContract, sellSpecimen, setActivePet, setBasketMode,
+  marketTurnoverRemaining, petCatch, pickIngredients, releaseAllSpecimens,
+  releaseSpecimen, sellAllSpecimens, sellMarketContract, sellSpecimen,
+  setActivePet, setBasketMode, unequipPet,
   startCooking, undisplaySpecimen, useDish,
 } from "../src/engine/systemActions";
 import {
@@ -187,6 +188,19 @@ const catchData = (patch: Partial<PendingCatch> = {}): PendingCatch => ({
     switched.ok && switched.state.systems.pet.nextCatchAt > NOW + 5000);
   check("pet belum waktunya tidak menangkap",
     !petCatch(switched.state, NOW + 6000).ok);
+  const unequipped = unequipPet(switched.state, "kucing");
+  check("unequip pet aktif: tidak ada pet aktif, timer berhenti",
+    unequipped.ok && unequipped.state.systems.pet.activeId === null &&
+    unequipped.state.systems.pet.nextCatchAt === 0);
+  check("unequip pet yang tidak aktif ditolak",
+    !unequipPet(unequipped.state, "kucing").ok &&
+    !unequipPet(switched.state, "camar").ok);
+  check("pet unequip tidak menangkap",
+    !petCatch(unequipped.state, NOW + 999_000).ok);
+  const reequipped = setActivePet(unequipped.state, "kucing", NOW + 10_000);
+  check("equip lagi sesudah unequip mereset timer",
+    reequipped.ok && reequipped.state.systems.pet.activeId === "kucing" &&
+    reequipped.state.systems.pet.nextCatchAt > NOW + 10_000);
 
   /* Tangkapan pet: koin saat mode jual, spesimen saat mode simpan. */
   const due = { ...s, systems: { ...s.systems, pet: { ...s.systems.pet, nextCatchAt: NOW } } };
@@ -534,6 +548,41 @@ const catchData = (patch: Partial<PendingCatch> = {}): PendingCatch => ({
   check("lepas spesimen rekor butuh konfirmasi",
     !releaseSpecimen(specimenState, record!.uid, false).ok &&
     releaseSpecimen(specimenState, record!.uid, true).ok);
+
+  /* Sell All / Release All: favorit/rekor selalu dijaga,
+     yang melebihi cap pasar tetap di keranjang. */
+  const soldAll = sellAllSpecimens(specimenState, NOW);
+  check("sell all menjual yang muat cap, rekor + raksasa tertinggal",
+    soldAll.ok && soldAll.state.coins > specimenState.coins &&
+    soldAll.state.systems.inventory.length === 2 &&
+    soldAll.state.systems.inventory.some((x) => x.record) &&
+    soldAll.state.systems.stats.specimensSold ===
+      specimenState.systems.stats.specimensSold + 1,
+    `ok=${soldAll.ok} sisa=${soldAll.state.systems.inventory.length}`);
+  const releasedAll = releaseAllSpecimens(soldAll.state);
+  check("release all melepas sisanya kecuali rekor",
+    releasedAll.ok &&
+    releasedAll.state.systems.inventory.length === 1 &&
+    releasedAll.state.systems.inventory[0]?.record === true);
+  check("release/sell all gagal bila hanya favorit/rekor",
+    !releaseAllSpecimens(releasedAll.state).ok &&
+    !sellAllSpecimens(releasedAll.state, NOW).ok);
+  const plainBasket = {
+    ...specimenState,
+    systems: {
+      ...specimenState.systems,
+      inventory: [
+        specimen({ rarityId: "biasa", baseValue: 1000 }),
+        specimen({ rarityId: "langka", baseValue: 5000, favorite: true }),
+        specimen({ rarityId: "biasa", baseValue: 2000 }),
+      ],
+    },
+  };
+  const soldPlain = sellAllSpecimens(plainBasket, NOW);
+  check("sell all mengosongkan keranjang kecuali favorit",
+    soldPlain.ok && soldPlain.state.coins > plainBasket.coins &&
+    soldPlain.state.systems.inventory.length === 1 &&
+    soldPlain.state.systems.inventory[0]?.favorite === true);
 
   /* Jam perangkat: harga hanya fungsi slot jam tersinkron.
      Memajukan jam perangkat tidak mengubah quote pada nowMs server

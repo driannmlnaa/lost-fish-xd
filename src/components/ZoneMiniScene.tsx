@@ -314,13 +314,10 @@ function MiniLandmarks({ zoneId }: { zoneId: string }) {
           <rect x="31" y="48" width="6" height="16" fill="#5b3a1a" />
           <polygon points="34,28 42,46 26,46" fill="#ff7a3c" />
           <polygon points="34,36 39,46 29,46" fill="#ffd23c" />
-          {/* mulut terowongan + rel kanan */}
+          {/* mulut terowongan kanan */}
           <path d="M146 62 L146 42 a24 24 0 0 1 48 0 L194 62 Z" fill="#04120f" />
           <path d="M146 62 L146 42 a24 24 0 0 1 48 0 L194 62" fill="none"
             stroke="#4a3220" strokeWidth="5" />
-          <path d="M154 62 L138 78 M186 62 L172 78" stroke="#aab4d8" strokeWidth="3" />
-          <polygon points="150,58 176,58 170,70 156,70" fill="#5b3a1a" />
-          <polygon points="158,58 164,46 170,58" fill="#2ec4b6" />
           {/* tetes + gema riak */}
           <path d="M108 44 q4 7 0 10 q-4 -3 0 -10" fill="#a5f3fc" />
           <ellipse cx="108" cy="68" rx="14" ry="3.5" fill="none"

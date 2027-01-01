@@ -19,28 +19,28 @@ type Step = {
 const STEPS: readonly Step[] = [
   {
     anchor: "cast",
-    title: "Langkah 1: Lempar umpan",
-    body: "Ketuk tombol oranye Lempar Umpan (atau ketuk airnya). Ikan yang naik langsung jadi koin.",
+    title: "1. Cast",
+    body: "Tap Cast! Fish = coins.",
   },
   {
     anchor: "tab-kru",
-    title: "Langkah 2: Buka menu Kru",
-    body: "Koinmu sudah naik. Di menu Kru ada pembantu otomatis; menu Talenta di sebelahnya berisi upgrade tanpa batas level.",
+    title: "2. Crew",
+    body: "Open the Crew menu.",
   },
   {
     anchor: "upgrade-first",
-    title: "Langkah 3: Beli yang pertama",
-    body: "Beli pembantu atau upgrade pertama yang mampu kamu bayar. Pembantu menghasilkan koin sendiri, juga saat kamu pergi.",
+    title: "3. Buy",
+    body: "Buy the first one.",
   },
   {
     anchor: "tab-peta",
-    title: "Langkah 4: Peta zona",
-    body: "16 zona dibuka berurutan dengan koin; ikan makin mahal tiap zona. Tujuan berikutnya selalu tampil di atas layar.",
+    title: "4. Map",
+    body: "16 zones, fish get pricier.",
   },
   {
     anchor: "hud-misi",
-    title: "Langkah 5: Misi & musim",
-    body: "Ketuk ikon trofi di atas buat misi dan permata, lalu Pindah Musim buat pengali permanen. Ikon gerigi di sebelahnya buat pengaturan & save. Selamat memancing!",
+    title: "5. Missions",
+    body: "Mission icon = gems + Season Shift.",
   },
 ];
 
@@ -80,28 +80,32 @@ export function Tutorial({ controller, hidden }: {
   if (!current) return null;
   const isLast = step === STEPS.length - 1;
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3"
+    <div className="pointer-events-none fixed inset-x-0 z-40 box-border flex w-full max-w-[100dvw] justify-center overflow-x-clip px-3"
       style={{ top: "calc(env(safe-area-inset-top, 0px) + 176px)" }}
       role="dialog" aria-label={`Tutorial: ${current.title}`}>
-      <div className="anim-pop-in ph-sheet pointer-events-auto w-full max-w-md rounded-3xl p-4">
-        <p className="font-game flex items-center gap-2 font-bold text-[#ffc93c]">
-          <GraduationCap size={19} /> {current.title}
-          <span className="ml-auto text-xs font-semibold text-[var(--dim)]">
+      {/* Lebar kartu dikunci ke viewport HP (bukan max-w saja)
+          dan animasinya fade, bukan pop membesar: kartu tidak
+          brojol keluar layar / teks tidak kepotong kiri. */}
+      <div className="anim-fade-in ph-sheet pointer-events-auto box-border w-full min-w-0 max-w-[min(28rem,calc(100dvw-1.5rem))] break-words rounded-3xl p-4">
+        <p className="font-game flex min-w-0 items-center gap-2 font-bold text-[#ffc93c]">
+          <GraduationCap size={19} className="shrink-0" />
+          <span className="min-w-0">{current.title}</span>
+          <span className="ml-auto shrink-0 text-xs font-semibold text-[var(--dim)]">
             {step + 1}/{STEPS.length}
           </span>
         </p>
-        <p className="pt-1 text-sm leading-relaxed text-white/90">{current.body}</p>
-        <div className="flex flex-wrap gap-2 pt-3">
+        <p className="break-words pt-1 text-sm leading-relaxed text-white/90">{current.body}</p>
+        <div className="flex min-w-0 flex-wrap gap-2 pt-3">
           <button type="button"
             onClick={() => controller.setTutorial(isLast ? 99 : step + 1)}
-            aria-label={isLast ? "Selesai tutorial" : "Langkah tutorial berikutnya"}
-            className="btn-sambal font-game min-h-11 flex-1 rounded-full px-4 py-2.5 font-bold">
-            {isLast ? "Selesai, mulai mancing" : "Berikutnya"}
+            aria-label={isLast ? "Finish tutorial" : "Next tutorial step"}
+            className="btn-sambal font-game min-h-11 min-w-0 flex-1 whitespace-normal rounded-full px-4 py-2.5 font-bold leading-tight">
+            {isLast ? "Done" : "Next"}
           </button>
           <button type="button" onClick={() => controller.setTutorial(99)}
-            aria-label="Lewati tutorial"
-            className="ph-panel-soft ph-btn font-game min-h-11 rounded-full px-4 py-2.5 font-bold text-white">
-            Lewati tutorial
+            aria-label="Skip tutorial"
+            className="ph-panel-soft ph-btn font-game min-h-11 min-w-0 flex-1 whitespace-normal rounded-full px-4 py-2.5 font-bold leading-tight text-white">
+            Skip
           </button>
         </div>
       </div>

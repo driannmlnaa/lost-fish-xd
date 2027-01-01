@@ -191,7 +191,7 @@ for (const n of [1e33, 5e33, 9.99e35, 1e36, 1e42, 1e45, 1e60, 1e100]) {
   check(`fmt ${n.toExponential(0)} terbaca (${text})`,
     !text.includes("NaN") && !text.includes("∞") && text.length <= 10);
 }
-check("fmt Dc persis", fmt(5e33) === "5,00Dc", fmt(5e33));
+check("fmt Dc persis", fmt(5e33) === "5Dc", fmt(5e33));
 
 /* ---------- Statis: jalur simpan + ketukan cepat + selector ---------- */
 {

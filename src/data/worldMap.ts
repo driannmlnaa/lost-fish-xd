@@ -15,10 +15,10 @@ export type WorldRegion = {
 };
 
 export const WORLD_REGIONS: readonly WorldRegion[] = [
-  { id: "desa", name: "Perairan Desa", zoneRange: "Zona 1–4", x: 130 },
-  { id: "liar", name: "Laut Liar", zoneRange: "Zona 5–8", x: 390 },
-  { id: "dalam", name: "Perairan Dalam", zoneRange: "Zona 9–12", x: 650 },
-  { id: "akhir", name: "Akhir Langit", zoneRange: "Zona 13–16", x: 910 },
+  { id: "desa", name: "Village Waters", zoneRange: "Zones 1–4", x: 130 },
+  { id: "liar", name: "Wild Sea", zoneRange: "Zones 5–8", x: 390 },
+  { id: "dalam", name: "Deep Waters", zoneRange: "Zones 9–12", x: 650 },
+  { id: "akhir", name: "Sky's End", zoneRange: "Zones 13–16", x: 910 },
 ];
 
 /* Posisi simpul per ID zona (pusat simpul). Urutan array =

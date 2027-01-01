@@ -35,22 +35,22 @@ export function systemUnlocked(s: GameState, id: SystemId): boolean {
 export function nextSystemObjective(s: GameState): string {
   const zones = unlockedZoneCount(s);
   if (!systemUnlocked(s, "akuarium")) {
-    return `Buka zona ${G8.aquarium.unlockZone} untuk membangun Akuarium (sekarang ${zones} zona).`;
+    return `Reach Zone ${G8.aquarium.unlockZone} first (${zones} unlocked).`;
   }
   if (!systemUnlocked(s, "pet")) {
-    return `Buka zona ${G8.pet.unlockZone} untuk mengadopsi pet pertamamu.`;
+    return `Reach Zone ${G8.pet.unlockZone} first for Pets.`;
   }
   if (!systemUnlocked(s, "masak")) {
-    return `Buka zona ${G8.cooking.unlockZone} untuk membuka Dapur Masak. Simpan ikan umum di keranjang mulai sekarang.`;
+    return `Reach Zone ${G8.cooking.unlockZone} first for Cooking.`;
   }
   if (!systemUnlocked(s, "pasar")) {
-    return `Buka zona ${G8.market.unlockZone} untuk membuka Pasar Ikan.`;
+    return `Reach Zone ${G8.market.unlockZone} first for the Market.`;
   }
-  if (s.systems.aquarium.level === 0) return "Bangun Akuarium lalu simpan tangkapan pilihan untuk dipajang.";
-  if (!s.systems.pet.activeId) return "Adopsi pet di tab Pet: tiap peran mengubah cara mainmu.";
-  if (s.systems.cooking.level === 0) return "Bangun Dapur Masak: ubah ikan simpanan jadi buff.";
-  if (s.systems.market.level === 0) return "Buka lisensi Pasar Ikan: beli saat indeks rendah, jual saat tinggi.";
-  return "Keempat sistem terbuka. Putuskan: ikan langka berikutnya dijual, dipajang, atau dimasak?";
+  if (s.systems.aquarium.level === 0) return "Build the Aquarium.";
+  if (!s.systems.pet.activeId) return "Adopt a pet.";
+  if (s.systems.cooking.level === 0) return "Build the Kitchen.";
+  if (s.systems.market.level === 0) return "Build the Fish Market.";
+  return "All systems unlocked.";
 }
 
 /* ---------- Pet ---------- */

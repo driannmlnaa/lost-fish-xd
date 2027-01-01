@@ -5,15 +5,25 @@ import type { Notation } from "./types";
    Sx 1e21, Sp 1e24, Oc 1e27, No 1e30, Dc 1e33, Ud 1e36, Dd 1e39,
    Td 1e42, Qad 1e45, di atas itu notasi ilmiah.
    Pembulatan tidak pernah menghasilkan "1000K": nilai yang membulat
-   ke 1000 naik ke singkatan berikutnya (999.999 -> 1,00M).
-   Mode notasi ilmiah: angka >= 1000 tampil seperti 1,23e6.
-   Desimal memakai koma (id-ID). Fungsi murni, dites di
+   ke 1000 naik ke singkatan berikutnya (999999 -> 1M).
+   Nol desimal di belakang dibuang (permintaan Andrian 1 Jan
+   2027): 1T bukan 1.00T, 1.5K bukan 1.50K, 54Ud bukan 54.0Ud.
+   Mode notasi ilmiah: angka >= 1000 tampil seperti 1.23e6.
+   Desimal memakai titik (en-US). Fungsi murni, dites di
    sim/format-test.ts. */
 
 export const SUFFIXES = [
   "", "K", "M", "B", "T", "Qa", "Qi", "Sx", "Sp", "Oc", "No", "Dc",
   "Ud", "Dd", "Td", "Qad",
 ] as const;
+
+/* Buang nol desimal tak berarti: "1.00" -> "1", "1.50" -> "1.5",
+   "54.0" -> "54"; desimal berarti ("1.23", "12.3") tetap. */
+function trimZeros(text: string): string {
+  return text.includes(".")
+    ? text.replace(/0+$/, "").replace(/\.$/, "")
+    : text;
+}
 
 function scientific(abs: number): string {
   if (abs === 0) return "0";
@@ -27,7 +37,7 @@ function scientific(abs: number): string {
     text = (mantissa / 10).toFixed(2);
     exponent += 1;
   }
-  return `${text.replace(".", ",")}e${exponent}`;
+  return `${trimZeros(text)}e${exponent}`;
 }
 
 export function fmt(n: number, notation: Notation = "suffix"): string {
@@ -55,16 +65,16 @@ export function fmt(n: number, notation: Notation = "suffix"): string {
   const decimals = value < 10 ? 2 : value < 100 ? 1 : 0;
   let text = value.toFixed(decimals);
   if (Number(text) >= 1000) {
-    /* 999.999 -> bukan "1000K", naik jadi 1,00M. Di tier terakhir
+    /* 999.999 -> bukan "1000K", naik jadi 1M. Di tier terakhir
        (Qad) naiknya ke notasi ilmiah. */
     if (tier >= SUFFIXES.length - 1) return sign + scientific(abs);
     tier += 1;
     text = (value / 1000).toFixed(2);
   }
-  return sign + text.replace(".", ",") + (SUFFIXES[tier] ?? "");
+  return sign + trimZeros(text) + (SUFFIXES[tier] ?? "");
 }
 
-/* Angka penuh dengan pemisah ribuan id-ID, untuk hitungan eksak
+/* Angka penuh dengan pemisah ribuan en-US, untuk hitungan eksak
    kecil (permata, jumlah ikan) yang memang tidak disingkat. */
 export const fmtFull = (n: number): string =>
-  Number.isFinite(n) ? Math.floor(n).toLocaleString("id-ID") : fmt(n);
+  Number.isFinite(n) ? Math.floor(n).toLocaleString("en-US") : fmt(n);

@@ -62,7 +62,8 @@ export function RodImage({ gearId, width, alt = "" }: {
       loading="lazy" decoding="async" draggable={false}
       style={{
         display: "block", flexShrink: 0,
-        width, height: Math.round(width * 2 / 3),
+        width, maxWidth: "100%", height: "auto",
+        aspectRatio: "3 / 2",
         objectFit: "contain",
       }} />
   );

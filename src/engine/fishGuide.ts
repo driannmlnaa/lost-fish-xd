@@ -1,15 +1,18 @@
-/* Panduan kemunculan + petunjuk siluet (Giliran G).
-   Semua kalimat di sini diturunkan dari mesin yang benar-benar
-   jalan: ikan normal hanya hidup di zonanya, bobot Epik ke atas
-   dikali faktor rarity (umpan Aroma, cuaca, fase jam, mekanik
-   Angin Awan/Gerbang), Biasa/Langka tidak ikut dikali, ikan
-   khas mengambil 35% roll rarity-nya (G6.sixthFishShare),
-   cuaca/fase baru berpengaruh mulai zona 2 (G7.weather),
-   aurora hanya berpengaruh di zona 13 ke atas. Tidak ada
-   syarat karangan: tidak ada ikan yang "hanya muncul malam"
-   atau "hanya dengan umpan tertentu" di mesin ini. */
+/* Appearance guide + silhouette hints.
+   Every line here is derived from the engine that actually
+   runs: a normal fish lives only in its zone with its own
+   base chance "1 in X" (fishChanceOneIn), Epic-and-above
+   weight is multiplied by the rarity factor (Aroma Bait,
+   weather, time phase, Cloud Wind / Rotating Gates zone
+   mechanics), Common/Rare are not multiplied by that factor,
+   weather/phase only matter from Zone 2 (G7.weather), and
+   Aurora only matters in Zone 13 and deeper. No invented
+   conditions: no fish is "night only" or "one bait only" in
+   this engine. Forgotten fish sit outside the RNG pool and
+   arrive by guaranteed cast in their home zone. */
 
-import { G6, G7, GF } from "../data/balance";
+import { G6, G7, GF, fishChanceOneIn } from "../data/balance";
+import { fmtFull } from "./format";
 import {
   ZONES, rarityById, rarityIndex,
   type FishSpecies, type Zone,
@@ -19,117 +22,123 @@ export function zoneOfFish(fish: FishSpecies): Zone | null {
   return ZONES.find((z) => z.fish.some((f) => f.id === fish.id)) ?? null;
 }
 
-const fmtFactor = (x: number): string => String(x).replace(".", ",");
-const pctShare = (share: number): string =>
-  `${Math.round(share * 100)}%`;
+const fmtFactor = (x: number): string => String(x);
 
-/* Baris "di mana / kapan / dengan apa" untuk halaman detail
-   ikan yang sudah tertangkap. Ikan rahasia memakai petunjuk
-   syarat resminya (lemparan penjamin), bukan bobot biasa. */
+/* "1 in 250,000" style base chance shown to players; the
+   rarest Lost fish (Zone 16) is "1 in 20,000,000". Numbers
+   use the game's own grouping (fmtFull). */
+export const fmtOneIn = (oneIn: number): string =>
+  `1 in ${fmtFull(oneIn)}`;
+
+/* "Where / when / with what" lines for a caught fish's detail
+   page. Forgotten fish show their guaranteed-cast condition
+   instead of normal roll weight. */
 export function appearanceLines(fish: FishSpecies): string[] {
   if (fish.secret) {
     return [
-      "Tidak masuk peluang tangkapan biasa di zona mana pun.",
-      `Syarat penjaminnya: ${fish.secret.clue}`,
-      "Minigame tarik ikan tetap dimainkan; kalau lepas, kesempatannya tidak hangus.",
+      `A Forgotten fish, bound to Zone ${fish.secret.zoneNumber} ${fish.secret.zoneName}. It never enters the ordinary catch pool, in any zone.`,
+      `The trial: ${fish.secret.clue}`,
+      "The reel minigame still decides the landing; if it escapes, the trial stays complete and the guaranteed cast is not lost.",
     ];
   }
   const zone = zoneOfFish(fish);
   if (!zone) return [];
   const zoneNumber = ZONES.findIndex((z) => z.id === zone.id) + 1;
+  const fishIndex = zone.fish.findIndex((f) => f.id === fish.id);
   const rarity = rarityById(fish.rarityId);
   const lines: string[] = [
-    `Habitat satu-satunya: zona ${zoneNumber} ${zone.name}. Di zona lain peluangnya nol.`,
+    `Its only habitat: Zone ${zoneNumber} ${zone.name}. In every other zone its chance is zero.`,
   ];
-  const sameRarity = zone.fish.filter((f) => f.rarityId === fish.rarityId);
-  if (fish.sixth) {
+  const oneIn = fishChanceOneIn(zoneNumber, fishIndex);
+  if (oneIn !== null) {
     lines.push(
-      `Ikan khas zona: saat roll rarity ${rarity.symbol} ${rarity.name} keluar di zona ini, ${pctShare(G6.sixthFishShare)}-nya adalah dia.`,
-    );
-  } else if (sameRarity.some((f) => f.sixth)) {
-    lines.push(
-      `Berbagi rarity ${rarity.symbol} ${rarity.name} dengan ikan khas zona ini: ${pctShare(1 - G6.sixthFishShare)} roll rarity itu jatuh ke dia, sisanya ke ikan khasnya.`,
+      `Its base chance is ${fmtOneIn(oneIn)} (${rarity.symbol} ${rarity.name} range: ${fmtOneIn(rarity.chanceOneIn[0])} – ${fmtOneIn(rarity.chanceOneIn[1])}). Luck raises its weight from that base number.`,
     );
   }
-  const epikUp = rarityIndex(fish.rarityId) >= 2;
-  if (epikUp) {
+  if (fish.sixth) {
     lines.push(
-      `Umpan terbaik buat berburu dia: Umpan Aroma (bobot Epik ke atas ×${String(GF.baits.aroma.rareWeight).replace(".", ",")}), dibayar lemparan yang lebih lambat. Umpan Kilat justru menurunkannya.`,
+      `It is this zone's signature fish, rarity ${rarity.symbol} ${rarity.name}.`,
+    );
+  }
+  const epicUp = rarityIndex(fish.rarityId) >= 2;
+  if (epicUp) {
+    lines.push(
+      `Best bait for hunting it: Aroma Bait (Epic-and-above weight x${fmtFactor(GF.baits.aroma.rareWeight)}), paid for with slower casts. Flash Bait lowers it instead.`,
     );
     if (zoneNumber >= G7.weather.unlockZone) {
       const w = G7.weather.effects;
       const weatherLine = zoneNumber >= 13
-        ? `Cuaca terbaik: Aurora (bobot Epik ke atas ×${fmtFactor(w.aurora.rareWeight)} di zona 13 ke atas), lalu Kabut Tebal ×${fmtFactor(w.kabut.rareWeight)} dan Hujan ×${fmtFactor(w.hujan.rareWeight)}.`
-        : `Cuaca terbaik: Kabut Tebal (bobot Epik ke atas ×${fmtFactor(w.kabut.rareWeight)}), lalu Hujan ×${fmtFactor(w.hujan.rareWeight)} dan Badai ×${fmtFactor(w.badai.rareWeight)}. Aurora tidak berpengaruh di zona ini.`;
+        ? `Best weather: Aurora (Epic-and-above weight x${fmtFactor(w.aurora.rareWeight)} in Zone 13 and deeper), then Thick Fog x${fmtFactor(w.kabut.rareWeight)} and Rain x${fmtFactor(w.hujan.rareWeight)}.`
+        : `Best weather: Thick Fog (Epic-and-above weight x${fmtFactor(w.kabut.rareWeight)}), then Rain x${fmtFactor(w.hujan.rareWeight)} and Storm x${fmtFactor(w.badai.rareWeight)}. Aurora has no effect in this zone.`;
       lines.push(weatherLine);
       lines.push(
-        `Fase jam terbaik: Malam (bobot Epik ke atas ×${fmtFactor(G7.weather.phases.malam.rareWeight)}), lalu Senja ×${fmtFactor(G7.weather.phases.senja.rareWeight)}. Pagi sedikit menurunkannya (×${fmtFactor(G7.weather.phases.pagi.rareWeight)}) karena Ikan Emas yang lebih sering lewat.`,
+        `Best time phase: Night (Epic-and-above weight x${fmtFactor(G7.weather.phases.malam.rareWeight)}), then Dusk x${fmtFactor(G7.weather.phases.senja.rareWeight)}. Morning lowers it slightly (x${fmtFactor(G7.weather.phases.pagi.rareWeight)}) because Golden Fish pass more often.`,
       );
     } else {
       lines.push(
-        "Cuaca dan fase jam belum berpengaruh di zona 1, jadi dia bisa muncul kapan pun kamu melempar di sini.",
+        "Weather and time phase have no effect in Zone 1, so it can appear whenever you cast here.",
       );
     }
     if (zone.mechanic?.id === "angin-awan") {
       lines.push(
-        `Mekanik zona ini ikut membantu: saat jendela Angin Naik (${G6.zoneMechanics.anginAwan.window} lemparan pertama siklus ${G6.zoneMechanics.anginAwan.cycle}), bobot Epik ke atas naik lagi ×${fmtFactor(G6.zoneMechanics.anginAwan.rareWeight)}.` ,
+        `This zone's mechanic helps too: during the Rising Wind window (first ${G6.zoneMechanics.anginAwan.window} casts of the ${G6.zoneMechanics.anginAwan.cycle}-cast cycle), Epic-and-above weight rises another x${fmtFactor(G6.zoneMechanics.anginAwan.rareWeight)}.`,
       );
     }
     if (zone.mechanic?.id === "gerbang") {
       lines.push(
-        `Mekanik zona ini ikut membantu: pada 2 lemparan Rarity Naik di siklus Gerbang Bergilir, bobot Epik ke atas naik ×${fmtFactor(G7.zoneMechanics.gerbang.rareWeight)}.` ,
+        `This zone's mechanic helps too: on the 2 Rising Rarity casts of the Rotating Gates cycle, Epic-and-above weight rises x${fmtFactor(G7.zoneMechanics.gerbang.rareWeight)}.`,
       );
     }
   } else {
     lines.push(
-      "Umpan paling efisien buat dia: Umpan Dasar atau Kilat. Umpan Aroma justru menggeser peluang ke Epik ke atas, jadi spesies ini makin jarang keluar.",
+      "Most efficient bait for it: Basic Bait or Flash Bait. Aroma Bait shifts chances toward Epic and above, so this species shows up less.",
     );
     if (zoneNumber >= G7.weather.unlockZone) {
       lines.push(
-        "Cuaca Kabut/Hujan dan fase Malam menaikkan bobot Epik ke atas, yang berarti porsi rarity ini menyusut. Dia paling sering keluar saat Cerah di siang hari.",
+        "Fog/Rain weather and the Night phase raise Epic-and-above weight, which shrinks this rarity's share. It shows up most on clear days.",
       );
     } else {
       lines.push(
-        "Cuaca dan fase jam belum berpengaruh di zona 1, jadi dia bisa muncul kapan pun kamu melempar di sini.",
+        "Weather and time phase have no effect in Zone 1, so it can appear whenever you cast here.",
       );
     }
   }
   lines.push(
-    "Tidak ada syarat jam/cuaca/umpan yang mengunci dia sepenuhnya — semua di atas hanya menggeser peluang, bukan gerbang.",
+    "No time, weather or bait condition locks it away completely: everything above only shifts the odds, never gates them.",
   );
   return lines;
 }
 
-/* ---------- Petunjuk siluet ikan belum tertangkap ---------- */
+/* ---------- Silhouette hints for uncaught fish ---------- */
 
 export type SilhouetteHint = {
-  /* 0 = habitat belum terbuka, 1 = zona terbuka,
-     2 = separuh zona terkumpul, 3 = tinggal dia (atau hampir). */
+  /* 0 = habitat locked, 1 = zone open, 2 = half the zone
+     collected, 3 = only this one (or nearly) left. */
   level: 0 | 1 | 2 | 3;
   lines: string[];
 };
 
 const SHAPE_HINT: Record<FishSpecies["shape"], string> = {
-  standar: "badannya bentuk ikan biasa, tidak ada yang aneh dari siluetnya",
-  panjang: "badannya memanjang seperti penggaris yang berenang",
-  bulat: "badannya bulat gemuk, siluetnya hampir lingkaran",
-  "sirip-besar": "siripnya besar dan mengembang seperti kipas",
-  "ekor-panjang": "ekornya panjang menjuntai jauh di belakang badannya",
-  bertanduk: "ada tanduk atau tonjolan keras di kepalanya",
-  pipih: "badannya pipih tipis seperti piring yang berenang tegak",
-  segitiga: "badannya bersudut tajam seperti segitiga",
-  berduri: "punggungnya berduri-duri mencuat",
-  bercahaya: "tubuhnya bercahaya sendiri di air gelap",
-  berkumis: "kumis panjang menjuntai dari mulutnya",
-  belut: "badannya panjang meliuk seperti belut",
-  pari: "sayapnya lebar membentang seperti pari",
-  hiu: "sirip punggungnya tegak seperti hiu",
-  torpedo: "badannya ramping seperti torpedo, dibangun untuk kecepatan",
-  "kuda-laut": "posturnya tegak seperti kuda laut",
-  tentakel: "tentakel menjuntai dari badannya",
-  kapak: "badannya dalam dan pipih seperti mata kapak",
-  layar: "sirip punggungnya tegak seperti layar perahu",
-  mahkota: "kepalanya berduri tegak seperti memakai mahkota",
+  standar: "an ordinary fish body, nothing odd about its silhouette",
+  panjang: "a long body, like a ruler that swims",
+  bulat: "a round, plump body, almost a circle in silhouette",
+  "sirip-besar": "big fins that spread like a fan",
+  "ekor-panjang": "a long tail trailing far behind its body",
+  bertanduk: "horns or hard ridges on its head",
+  pipih: "a thin, flat body like a plate swimming upright",
+  segitiga: "sharp angles, shaped almost like a triangle",
+  berduri: "spines bristling along its back",
+  bercahaya: "a body that glows on its own in dark water",
+  berkumis: "long whiskers trailing from its mouth",
+  belut: "a long, wriggling eel-like body",
+  pari: "wide wings spread like a ray",
+  hiu: "an upright dorsal fin like a shark",
+  torpedo: "a sleek torpedo body, built for speed",
+  "kuda-laut": "an upright posture like a seahorse",
+  tentakel: "tentacles trailing from its body",
+  kapak: "a deep, flat body like an axe head",
+  layar: "an upright dorsal fin like a boat sail",
+  mahkota: "head spines standing up like a crown",
 };
 
 export function silhouetteHint(
@@ -142,10 +151,10 @@ export function silhouetteHint(
 ): SilhouetteHint {
   const rarity = rarityById(fish.rarityId);
   if (fish.secret) {
-    /* Ikan rahasia tetap rahasia: hanya petunjuk syarat resmi
-       + progresnya yang tampil, tanpa nama/cerita/bentuk rinci
-       di luar siluetnya sendiri. */
-    return { level: 1, lines: [`Petunjuk: ${fish.secret.clue}`] };
+    /* Forgotten fish stay hidden: only the official condition
+       hint plus per-part progress, no name/story/shape detail
+       beyond the silhouette itself. */
+    return { level: 1, lines: [`The trial: ${fish.secret.clue}`] };
   }
   const zone = zoneOfFish(fish);
   const zoneNumber = zone
@@ -154,32 +163,32 @@ export function silhouetteHint(
     return {
       level: 0,
       lines: [
-        `Habitatnya zona ${zoneNumber} ${zone?.name ?? ""}, yang belum kamu buka. Siluet dan rarity ${rarity.symbol} ${rarity.name} ini saja petunjuknya untuk sekarang.`,
+        `Its habitat is Zone ${zoneNumber} ${zone?.name ?? ""}, which you have not opened yet. This silhouette and its ${rarity.symbol} ${rarity.name} rarity are your only hints for now.`,
       ],
     };
   }
   const lines: string[] = [
-    `Hidup di zona ${zoneNumber} ${zone.name} sebagai ikan ${rarity.symbol} ${rarity.name}${fish.sixth ? " khas zona ini" : ""}.`,
+    `Lives in Zone ${zoneNumber} ${zone.name} as a ${rarity.symbol} ${rarity.name} fish${fish.sixth ? ", this zone's signature" : ""}.`,
   ];
-  const epikUp = rarityIndex(fish.rarityId) >= 2;
-  lines.push(epikUp
-    ? "Peluangnya naik dengan Umpan Aroma, cuaca Kabut/Hujan, dan fase Malam — tidak ada yang menguncinya sepenuhnya."
-    : "Paling sering keluar dengan Umpan Dasar/Kilat saat Cerah; Umpan Aroma justru menggeser peluang ke rarity atas.");
+  const epicUp = rarityIndex(fish.rarityId) >= 2;
+  lines.push(epicUp
+    ? "Its odds rise with Aroma Bait, Fog/Rain weather and the Night phase; nothing locks it away completely."
+    : "It shows up most with Basic/Flash Bait on clear days; Aroma Bait shifts odds toward higher rarities instead.");
   const half = Math.ceil(opts.zoneSpeciesTotal / 2);
   if (opts.zoneSpeciesCaught >= opts.zoneSpeciesTotal - 1) {
     lines.push(
-      `Hampir lengkap: ${SHAPE_HINT[fish.shape]}, dan ukurannya ${fish.sizeFactor >= 1.25 ? "jauh di atas rata-rata rarity-nya" : fish.sizeFactor <= 0.8 ? "kecil untuk rarity-nya" : "seukuran rarity-nya"}. Tinggal dia yang belum ada di koleksi zona ini.`,
+      `Almost complete: ${SHAPE_HINT[fish.shape]}, and its size is ${fish.sizeFactor >= 1.25 ? "far above its rarity's average" : fish.sizeFactor <= 0.8 ? "small for its rarity" : "typical for its rarity"}. It is the last one missing from this zone's collection.`,
     );
     return { level: 3, lines };
   }
   if (opts.zoneSpeciesCaught >= half) {
     lines.push(
-      `Kamu sudah mengumpulkan ${opts.zoneSpeciesCaught} dari ${opts.zoneSpeciesTotal} ikan zona ini, jadi petunjuknya dibuka sedikit: ${SHAPE_HINT[fish.shape]}.`,
+      `You have collected ${opts.zoneSpeciesCaught} of ${opts.zoneSpeciesTotal} fish in this zone, so here is a shape hint: ${SHAPE_HINT[fish.shape]}.`,
     );
     return { level: 2, lines };
   }
   lines.push(
-    `Kumpulkan ${half} ikan zona ini untuk membuka petunjuk bentuknya; ${opts.zoneSpeciesTotal - 1} ikan untuk petunjuk terakhir.`,
+    `Collect ${half} fish in this zone to unlock its shape hint; ${opts.zoneSpeciesTotal - 1} fish for the final hint.`,
   );
   return { level: 1, lines };
 }

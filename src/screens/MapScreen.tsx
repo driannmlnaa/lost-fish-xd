@@ -2,9 +2,9 @@ import {
   useEffect, useLayoutEffect, useRef, useState,
 } from "react";
 import {
-  Anchor, BookOpen, Check, ChevronLeft, ChevronRight, Cloud, CloudFog,
-  Coins, Eclipse, Fish, Gem, Home, Landmark, Layers, TowerControl, Lock,
-  MapPin, Mountain, Orbit, Shell, Sparkles, Star, Sun, Swords, TreePine,
+  BookOpen, ChevronLeft, ChevronRight, Cloud, CloudFog,
+  Coins, Eclipse, Fish, FlipHorizontal2, Gem, Home, Landmark, TowerControl, Lock,
+  MapPin, Mountain, Orbit, Shell, Star, Sun, Swords, TreePine,
   Waves,
 } from "lucide-react";
 import { FishShape } from "../components/FishShape";
@@ -12,20 +12,19 @@ import { ZoneMiniScene, hasZoneMini } from "../components/ZoneMiniScene";
 import { ZONES, type Zone } from "../data/gameData";
 import { bossStatus, effIncomePerSec, nextZone, zoneBonus } from "../engine/economy";
 import { durationText, timeToAffordSec } from "../engine/ux";
-import { zoneArtOf } from "../data/zoneArt";
 import { dailyKeyAt } from "../data/world";
 import { fmt } from "../engine/format";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
-/* Peta zona: satu card utuh per zona yang digeser kanan-kiri
-   (swipe horizontal, snap per card, card tengah = terpilih),
-   tema krem seperti Pengaturan. Gambar zona besar di atas,
-   isi card terang di bawahnya: nama, deskripsi singkat,
-   chip ikan/bos, kotak mekanik atau tengara, satu baris
-   info, dan tombol aksi yang sama tingginya di semua zona.
-   Tidak ada panel detail gelap terpisah dan tidak ada tembok
-   teks. Ketuk 2x card zona berikutnya = beli, ketuk 2x zona
+/* Peta zona: satu card ringkas per zona yang digeser
+   kanan-kiri (swipe horizontal, snap per card, card tengah
+   = terpilih). Isinya sengaja sedikit — gambar, nama, satu
+   baris nilai ikan, ikan khas (+mekanik bila ada), satu
+   baris info, tombol aksi — karena versi sebelumnya
+   dinilai terlalu penuh: info yang sama (status, nomor
+   zona, ikan, bos) tidak diulang dalam pill/box terpisah.
+   Ketuk 2x card zona berikutnya = beli, ketuk 2x zona
    terbuka = pindah; tombol utama melakukan hal yang sama
    dengan satu ketukan. Semua 16 card ukuran dan slotnya
    sama persis, jadi tidak ada yang naik-turun antar zona. */
@@ -37,7 +36,7 @@ const ZONE_ICONS: Record<string, typeof Home> = {
   "danau-kabut": CloudFog,
   "rawa-bakau": TreePine,
   "pantai-karang": Shell,
-  "laut-dalam": Anchor,
+  "laut-dalam": Fish,
   "palung-kristal": Gem,
   "samudra-bintang": Star,
   "sungai-bawah-tanah": Mountain,
@@ -45,7 +44,7 @@ const ZONE_ICONS: Record<string, typeof Home> = {
   "laut-awan": Cloud,
   "kepulauan-kabut-abadi": TowerControl,
   "palung-matahari": Sun,
-  "samudra-cermin": Layers,
+  "samudra-cermin": FlipHorizontal2,
   "gerbang-akhir-langit": Landmark,
   "inti-samudra-semesta": Orbit,
 };
@@ -53,41 +52,24 @@ const ZONE_ICONS: Record<string, typeof Home> = {
 type ZoneStatus = "disini" | "terbuka" | "berikutnya" | "terkunci";
 
 const STATUS_TEXT: Record<ZoneStatus, string> = {
-  disini: "DI SINI",
-  terbuka: "TERBUKA",
-  berikutnya: "BERIKUTNYA",
-  terkunci: "TERKUNCI",
-};
-
-/* Pill status game di atas gambar: ukuran sama persis di
-   semua status, gradien terang ke gelap, border gelap
-   sewarna, highlight atas, bayangan bawah tebal — seperti
-   tombol game, bukan label datar. Terkunci abu-biru
-   gembok, Berikutnya kuning harga, Terbuka hijau centang,
-   Di Sini navy pin. Teks kontras penuh, tidak pucat. */
-const STATUS_PILL: Record<ZoneStatus, string> = {
-  disini:
-    "border-[#0d1233] bg-gradient-to-b from-[#3d4a8f] to-[#1b2250] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.45),0_3px_0_#0d1233,0_6px_12px_rgba(9,11,38,0.45)] [text-shadow:0_1px_0_rgba(9,11,38,0.8)]",
-  terbuka:
-    "border-[#14532d] bg-gradient-to-b from-[#63d94f] to-[#24961c] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.55),0_3px_0_#14532d,0_6px_12px_rgba(20,83,45,0.45)] [text-shadow:0_1px_0_rgba(20,83,45,0.8)]",
-  berikutnya:
-    "border-[#8a4d00] bg-gradient-to-b from-[#ffe27a] to-[#fec52b] text-[#5c3d00] shadow-[inset_0_2px_0_rgba(255,255,255,0.7),0_3px_0_#8a4d00,0_6px_12px_rgba(138,77,0,0.45)]",
-  terkunci:
-    "border-[#333d6e] bg-gradient-to-b from-[#9db1d9] to-[#5b6f9e] text-white shadow-[inset_0_2px_0_rgba(255,255,255,0.55),0_3px_0_#333d6e,0_6px_12px_rgba(51,61,110,0.45)] [text-shadow:0_1px_0_rgba(51,61,110,0.85)]",
+  disini: "YOU ARE HERE",
+  terbuka: "UNLOCKED",
+  berikutnya: "NEXT",
+  terkunci: "LOCKED",
 };
 
 /* Ringkasan mekanik khusus buat kotak Peta: singkat dan
    padat, bukan tembok teks. Rincian penuhnya tetap ada di
    chip mekanik layar mancing (ketuk buat rincian). */
 const MECHANIC_SHORT: Record<string, string> = {
-  gema: "Tangkapan beruntun menumpuk Gema (maks 10), tiap tumpukan +3% nilai tangkapan berikutnya. Pindah zona atau ikan lepas mengosongkannya.",
-  pantulan: "Tiap lemparan ke-5 nilainya ×2,2. Matikan auto-cast menjelang lemparan ke-5 supaya pantulannya tidak terbuang.",
-  "angin-awan": "Siklus 8 lemparan: 3 pertama Angin Naik, peluang Epik ke atas naik (bobot ×1,35). Mancing manual saat Angin Naik.",
-  "jejak-kabut": "Tangkapan tanpa mutasi menumpuk Jejak (maks 20), tiap jejak +10% peluang mutasi berikutnya. Dapat mutasi mengosongkannya.",
-  surya: "Tangkapan menumpuk Panas (maks 8): +4% nilai per tumpukan, tapi tegangan minigame +3%. Ikan lepas atau pindah zona mengosongkannya.",
-  cermin: "Sesudah tangkapan bermutasi, lemparan berikutnya berpeluang 30% memantulkan mutasi yang sama. Pantulan hanya sekali.",
-  gerbang: "Siklus 6 lemparan bergilir: Rarity Naik, Mutasi Naik, lalu Nilai Naik. Rencanakan lemparan manualmu mengikuti jendelanya.",
-  inti: "Menang minigame ikan besar menumpuk Denyut (maks 5): tiap tumpukan +8% nilai semua tangkapan. Auto-cast tidak menumpuknya.",
+  gema: "+3% value/stack • max 10",
+  pantulan: "every 5th cast ×2.2 value",
+  "angin-awan": "+35% luck • 3/8 casts",
+  "jejak-kabut": "+10% mutation/stack • max 20",
+  surya: "+4% value/stack • +3% tension/stack • max 8",
+  cermin: "30% mutation reflection",
+  gerbang: "+40% luck → +100% mutation → +35% value/+15% tension • 6-cycle",
+  inti: "+8% value/stack • max 5",
 };
 
 function useZoneStatus(zone: Zone): ZoneStatus {
@@ -123,7 +105,7 @@ function useDoubleTapZone(controller: GameController, onClose?: () => void) {
   };
 }
 
-function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction }: {
+function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction, onBossStarted }: {
   zone: Zone;
   index: number;
   selected: boolean;
@@ -131,6 +113,9 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
   cardRef: (el: HTMLElement | null) => void;
   onTap: (zoneId: string) => void;
   onAction: (zoneId: string) => void;
+  /* Challenge bos berhasil: popup Peta langsung hilang,
+     masuk popup minigame. */
+  onBossStarted?: () => void;
 }) {
   const notation = useGameSelector((s) => s.notation, "suffix");
   const status = useZoneStatus(zone);
@@ -145,9 +130,9 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
   const etaText = useGameSelector((s) => {
     if (nextZone(s)?.id !== zone.id) return "";
     const sec = timeToAffordSec(zone.cost, s.coins, effIncomePerSec(s));
-    if (sec === null) return "waktu mampu belum terperkirakan";
-    if (sec === 0) return "bisa dibuka sekarang";
-    return `mampu dalam ${durationText(Math.round(sec / 5) * 5)} lagi`;
+    if (sec === null) return "";
+    if (sec === 0) return "can be unlocked";
+    return `affordable in ${durationText(Math.round(sec / 5) * 5)}`;
   }, "");
   const storyRead = useGameSelector(
     (s) => s.storyRead.includes(zone.id), false);
@@ -164,7 +149,6 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
 
   const Icon = ZONE_ICONS[zone.id] ?? Waves;
   const sixth = zone.fish.find((f) => f.sixth) ?? zone.fish[3];
-  const art = zoneArtOf(zone.id);
   const prevZone = ZONES[index - 1];
 
   /* Satu baris info di slot yang sama untuk semua zona:
@@ -172,112 +156,91 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
      perkiraan mampu, terkunci = syarat buka + harga. */
   const infoText = unlocked
     ? (bossCan === "1"
-      ? `Bos siap ditantang • hadiah ${fmt(Number(bossReward), notation)} koin${Number(bossGems) > 0 ? ` + ${bossGems} permata` : ""}`
+      ? `${zone.boss.name} • +${fmt(Number(bossReward), notation)} coins${Number(bossGems) > 0 ? ` • +${bossGems} gems` : ""}`
       : bossReason)
     : isNext
-      ? `Bonus otomatis ×${bonusNow.toFixed(2).replace(".", ",")} → ×${(bonusNow * 1.3).toFixed(2).replace(".", ",")}${afford ? "" : ` • kurang ${fmt(zone.cost - coins, notation)} koin`}${etaText ? ` • ${etaText}` : ""}`
-      : `Buka zona ${index} ${prevZone?.name ?? ""} dulu • harga zona ini ${fmt(zone.cost, notation)} koin`;
+      ? `idle ×${bonusNow.toFixed(2)} → ×${(bonusNow * 1.3).toFixed(2)}${afford ? "" : ` • need ${fmt(zone.cost - coins, notation)} more`}${etaText ? ` • ${etaText}` : ""}`
+      : `Unlock Zone ${index} first • ${fmt(zone.cost, notation)} coins`;
 
   const primaryLabel = isCurrent
-    ? `Kamu di sini, kembali mancing di ${zone.name}`
+    ? `You are here, back to fishing in ${zone.name}`
     : unlocked
-      ? `Pindah ke ${zone.name}. Ketuk 2x card juga bisa`
+      ? `Travel to ${zone.name}. Double-tapping the card works too`
       : isNext
-        ? `Beli ${zone.name} seharga ${fmt(zone.cost, notation)} koin${afford ? "" : `, kurang ${fmt(zone.cost - coins, notation)} koin`}. Ketuk 2x card juga bisa`
-        : `${zone.name} terkunci, buka zona ${index} ${prevZone?.name ?? ""} dulu`;
+        ? `Buy ${zone.name} for ${fmt(zone.cost, notation)} coins${afford ? "" : `, need ${fmt(zone.cost - coins, notation)} more coins`}. Double-tapping the card works too`
+        : `${zone.name} is locked, unlock Zone ${index} ${prevZone?.name ?? ""} first`;
 
   return (
     <article ref={cardRef}
-      aria-label={`Zona ${index + 1} ${zone.name}, status ${STATUS_TEXT[status]}${isNext ? `, harga ${fmt(zone.cost, notation)} koin` : ""}`}
+      aria-label={`Zone ${index + 1} ${zone.name}, status ${STATUS_TEXT[status]}${isNext ? `, price ${fmt(zone.cost, notation)} coins` : ""}`}
       onClick={(e) => {
         /* Tombol di dalam card punya aksinya sendiri. */
         if ((e.target as HTMLElement).closest("button")) return;
         onTap(zone.id);
       }}
-      className={`relative flex h-[508px] w-[min(100%,352px)] shrink-0 snap-center flex-col overflow-hidden rounded-[22px] bg-[#fffdf4] text-left shadow-[0_10px_28px_rgba(9,11,38,0.35)] transition-transform ${
-        selected ? "scale-100" : "scale-[0.97]"}`}
+      className={`relative flex h-[392px] w-[min(100%,352px)] shrink-0 snap-center flex-col overflow-hidden rounded-[26px] bg-[#fffdf4] text-left shadow-[0_14px_34px_rgba(9,11,38,0.4)] transition-all duration-300 ${
+        selected ? "scale-100 opacity-100" : "scale-[0.96] opacity-70 saturate-[0.85]"}`}
       style={{
         border: selected ? "3px solid #2f7ee8" : "3px solid #b9c6ee",
       }}>
-      {/* Gambar zona besar: tengara + ikan khas zona. */}
+      {/* Gambar zona: cuma label nomor zona kecil di pojok.
+          Status/harga/ikan tidak diulang di atas gambar —
+          tombol aksi dan baris info sudah menyatakannya. */}
       <div className="relative h-[148px] shrink-0 overflow-hidden">
         {hasZoneMini(zone.id) && (
           <ZoneMiniScene zoneId={zone.id}
             className="absolute inset-0 h-full w-full" />
         )}
-        <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full bg-white/90 px-2.5 text-[12px] font-black text-[#1b2250] shadow ring-1 ring-black/10">
+        <span className="absolute left-2.5 top-2.5 flex h-7 items-center gap-1.5 rounded-full bg-white/95 px-2.5 text-[12px] font-black text-[#1b2250] shadow-md ring-1 ring-black/10">
           <Icon size={14} aria-hidden="true" className="text-[#1d6fd1]" />
-          Zona {index + 1}
-        </span>
-        <span className={`absolute bottom-2.5 left-2.5 flex h-8 w-[136px] items-center justify-center gap-1.5 rounded-full border-[2.5px] px-2 text-[12.5px] font-black tracking-wide ${STATUS_PILL[status]}`}>
-          <span aria-hidden="true"
-            className={`grid h-5 w-5 shrink-0 place-items-center rounded-full ${
-              isNext
-                ? "bg-[#8a4d00]/15 ring-1 ring-[#8a4d00]/35"
-                : "bg-white/25 ring-1 ring-white/60"}`}>
-            {isCurrent ? <MapPin size={12} strokeWidth={3} />
-              : status === "terbuka" ? <Check size={12} strokeWidth={3.5} />
-              : isNext ? <Coins size={12} strokeWidth={3} />
-              : <Lock size={12} strokeWidth={3} />}
-          </span>
-          {isNext ? `${fmt(zone.cost, notation)} koin` : STATUS_TEXT[status]}
-        </span>
-        <span className="absolute bottom-1 right-2"
-          style={unlocked ? undefined : { filter: "brightness(0) opacity(0.5)" }}>
-          <FishShape color={sixth?.color ?? "#ffffff"}
-            shape={sixth?.shape ?? "standar"}
-            speciesId={sixth?.id ?? null} size={52} />
+          Zone {index + 1}
         </span>
       </div>
 
-      {/* Isi card krem: semua slot tinggi tetap. */}
-      <div className="flex min-h-0 flex-1 flex-col px-3 pb-3.5 pt-2.5">
-        <h3 className="font-game h-[26px] truncate text-[20px] font-bold leading-[26px] text-[#1b2250]">
+      {/* Isi card: nama, satu baris nilai, ikan khas,
+          satu baris info, tombol. Tanpa pill/box berlapis. */}
+      <div className="flex min-h-0 flex-1 flex-col px-4 pb-4 pt-3.5">
+        <h3 className="font-game truncate text-[21px] font-bold leading-[26px] text-[#1b2250]">
           {zone.name}
         </h3>
-        <p className="mt-0.5 line-clamp-2 h-[36px] text-[13px] font-medium leading-[18px] text-[#46538a]">
-          {zone.desc}
+        <p className="flex items-center gap-1.5 pt-1 text-[13px] font-bold leading-[18px] text-[#69739f]">
+          <Fish size={15} aria-hidden="true" className="shrink-0 text-[#1d6fd1]" />
+          Fish ×{fmt(zone.mult, notation)}
+          <span aria-hidden="true" className="text-[#b9c6ee]">•</span>
+          <span className="text-[#177245]">
+            {index === 0 ? "balanced" : "+30% idle"}
+          </span>
         </p>
-        <div className="mt-2 flex h-9 items-stretch gap-2">
-          <span className="flex shrink-0 items-center gap-1.5 rounded-xl bg-[#eef2ff] px-2.5 text-[12.5px] font-bold text-[#1b2250] ring-1 ring-[#b9c6ee]">
-            <Fish size={15} aria-hidden="true" className="text-[#1d6fd1]" />
-            Ikan ×{fmt(zone.mult, notation)}
+
+        <div className="flex min-h-0 flex-1 items-center gap-3">
+          <span aria-hidden="true"
+            className="grid h-14 w-14 shrink-0 place-items-center rounded-full bg-[#fff6e3] ring-1 ring-[#ecd9a8]"
+            style={unlocked ? undefined : { filter: "brightness(0.6) saturate(0.4)" }}>
+            <FishShape color={sixth?.color ?? "#ffffff"}
+              shape={sixth?.shape ?? "standar"}
+              speciesId={sixth?.id ?? null} size={44} />
           </span>
-          <span className="flex min-w-0 flex-1 items-center gap-1.5 rounded-xl bg-[#eef2ff] px-2.5 text-[12.5px] font-bold text-[#1b2250] ring-1 ring-[#b9c6ee]">
-            <Swords size={15} aria-hidden="true" className="shrink-0 text-[#c2410c]" />
-            <span className="truncate">{zone.boss.name}</span>
-          </span>
+          <div className="min-w-0">
+            <p className="font-game truncate text-[15px] font-bold leading-[20px] text-[#1b2250]">
+              {sixth?.name ?? ""}
+            </p>
+            <p className={`line-clamp-2 text-[12px] font-semibold leading-[16px] ${
+              zone.mechanic ? "text-[#177245]" : "text-[#69739f]"}`}>
+              {zone.mechanic
+                ? `${zone.mechanic.name} • ${MECHANIC_SHORT[zone.mechanic.id] ?? zone.mechanic.desc}`
+                : (sixth?.desc ?? "")}
+            </p>
+          </div>
         </div>
 
-        {/* Kotak mekanik (zona 9-16) atau tengara (zona 1-8):
-            label + teks singkat, tinggi sama di semua zona. */}
-        <div className="mt-2 h-[104px] shrink-0 rounded-2xl bg-[#fff6e3] px-2.5 py-2 ring-1 ring-[#ecd9a8]">
-          <p className={`font-game flex h-[18px] items-center gap-1.5 truncate text-[13px] font-bold leading-[18px] ${
-            zone.mechanic ? "text-[#177245]" : "text-[#1d6fd1]"}`}>
-            <Sparkles size={14} aria-hidden="true" className="shrink-0" />
-            {zone.mechanic ? zone.mechanic.name : "Tengara zona"}
-          </p>
-          {zone.mechanic ? (
-            <p className="line-clamp-4 h-[64px] text-[12px] leading-[16px] text-[#333d6e]">
-              {MECHANIC_SHORT[zone.mechanic.id] ?? zone.mechanic.desc}
-            </p>
-          ) : (
-            <p className="line-clamp-4 h-[64px] text-[12px] leading-[16px] text-[#333d6e]">
-              <b className="font-bold text-[#1b2250]">Tengara:</b> {art.silhouette}.{" "}
-              • {art.life.label}.{" "}
-              <b className="font-bold text-[#1b2250]">Ikan khas:</b> {sixth?.name ?? ""}.
-            </p>
-          )}
-        </div>
-
-        <p className="mt-2 line-clamp-2 h-[32px] text-[12px] font-semibold leading-[16px] text-[#46538a]">
+        <p className="truncate pb-2.5 text-[12px] font-bold leading-[16px] text-[#46538a]">
           {infoText}
         </p>
 
         {/* Tombol: satu baris, tinggi dan bentuk sama di
-            semua zona. Utama selalu ada; Cerita/Bos hanya
-            zona terbuka, mengisi sisa lebar yang sama. */}
-        <div className="mt-auto flex h-12 items-stretch gap-2">
+            semua zona. Utama selalu ada; ikon buka cerita
+            (tanpa tulisan) dan Bos hanya zona terbuka. */}
+        <div className="flex h-12 shrink-0 items-stretch gap-2">
           <button type="button" aria-label={primaryLabel}
             onClick={() => {
               if (isCurrent) controller.setTab("mancing");
@@ -293,24 +256,23 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
               : unlocked ? <Waves size={16} aria-hidden="true" className="shrink-0" />
               : isNext ? <Coins size={16} aria-hidden="true" className="shrink-0" />
               : <Lock size={16} aria-hidden="true" className="shrink-0" />}
-            <span className="truncate">
-              {isCurrent ? "Di sini"
-                : unlocked ? "Pindah"
-                : isNext ? `Beli • ${fmt(zone.cost, notation)} koin`
-                : "Terkunci"}
+            <span className="min-w-0 text-center leading-[16px]">
+              {isCurrent ? "You are here"
+                : unlocked ? "Travel"
+                : isNext ? `Buy • ${fmt(zone.cost, notation)} coins`
+                : "Locked"}
             </span>
           </button>
           {unlocked && (
             <>
               <button type="button" aria-expanded={storyOpen}
-                aria-label={`${storyOpen ? "Tutup" : "Baca"} cerita ${zone.name}: ${zone.story.title}${storyRead ? "" : " (baru)"}`}
+                aria-label={`${storyOpen ? "Close" : "Read"} the ${zone.name} story: ${zone.story.title}${storyRead ? "" : " (new)"}`}
                 onClick={() => {
                   setStoryOpen((open) => !open);
                   if (!storyOpen) controller.readStory(zone.id);
                 }}
-                className="ph-panel-soft ph-btn font-game relative flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-[14px] font-bold leading-tight">
-                <BookOpen size={16} aria-hidden="true" className="shrink-0" />
-                Cerita
+                className="ph-panel-soft ph-btn relative flex min-h-11 w-12 shrink-0 items-center justify-center rounded-2xl">
+                <BookOpen size={20} aria-hidden="true" className="shrink-0" />
                 {!storyRead && (
                   <span aria-hidden="true"
                     className="absolute right-2 top-2 h-2.5 w-2.5 rounded-full bg-[#f28c04] ring-2 ring-white" />
@@ -318,15 +280,17 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
               </button>
               <button type="button" disabled={bossCan !== "1"}
                 aria-label={bossCan === "1"
-                  ? `Tantang bos ${zone.boss.name} di ${zone.name}`
-                  : `Bos ${zone.boss.name} belum bisa ditantang: ${bossReason}`}
-                onClick={() => controller.startBoss(zone.id)}
+                  ? `Challenge boss ${zone.boss.name} in ${zone.name}`
+                  : `Boss ${zone.boss.name} cannot be challenged yet: ${bossReason}`}
+                onClick={() => {
+                  if (controller.startBoss(zone.id)) onBossStarted?.();
+                }}
                 className={`font-game flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-2xl px-2 text-[14px] font-bold leading-tight ${
                   bossCan === "1"
                     ? "border-[3px] border-[#7f1d1d] bg-gradient-to-b from-[#ff8a5c] to-[#e63b2e] text-white shadow-[0_4px_0_#7f1d1d] active:translate-y-[3px] active:shadow-none"
                     : "ph-panel-soft cursor-not-allowed opacity-55"}`}>
                 <Swords size={16} aria-hidden="true" className="shrink-0" />
-                Bos{Number(bossWins) > 0 ? ` ×${bossWins}` : ""}
+                Boss{Number(bossWins) > 0 ? ` ×${bossWins}` : ""}
               </button>
             </>
           )}
@@ -342,9 +306,9 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction 
               {zone.story.title}
             </p>
             <button type="button" onClick={() => setStoryOpen(false)}
-              aria-label={`Tutup cerita ${zone.name}`}
+              aria-label={`Close the ${zone.name} story`}
               className="ph-panel-soft ph-btn font-game min-h-11 shrink-0 rounded-full px-4 text-[13px] font-bold">
-              Tutup
+              Close
             </button>
           </div>
           <p className="pt-1 text-[12px] font-bold text-[#1d6fd1]">{zone.story.npc}</p>
@@ -428,12 +392,12 @@ export function MapScreen({ controller, onClose }: {
   };
 
   return (
-    <div className="ph-panel-scroll flex h-full flex-col overflow-y-auto pb-3">
-      <h2 className="sr-only">Peta Perairan</h2>
+    <div className="ph-panel-scroll flex h-full flex-col overflow-y-auto pb-2">
+      <h2 className="sr-only">Waters Map</h2>
       <div ref={scrollerRef} onScroll={onScroll}
         role="region"
-        aria-label="Card 16 zona, geser kanan-kiri buat melihat zona lain. Ketuk 2x card buat beli atau pindah"
-        className="mx-3 flex snap-x snap-mandatory gap-6 overflow-x-auto py-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        aria-label="16 zone cards, swipe left or right to see other zones. Double-tap a card to buy or travel"
+        className="mx-3 flex snap-x snap-mandatory gap-4 overflow-x-auto py-2.5 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         style={{
           paddingInline: "calc((100% - min(100%, 352px)) / 2)",
         }}>
@@ -443,37 +407,25 @@ export function MapScreen({ controller, onClose }: {
             controller={controller}
             cardRef={(el) => { cardRefs.current[index] = el; }}
             onTap={() => tapCard(index)}
-            onAction={actionCard} />
+            onAction={actionCard}
+            onBossStarted={onClose} />
         ))}
       </div>
-      {/* Indikator: panah kiri/kanan + titik di slot selebar
-          sama (titik aktif memanjang di slotnya, titik lain
-          tidak bergeser) + label zona terpilih. */}
-      <div className="flex h-[44px] shrink-0 items-center justify-center gap-1 px-3">
+      {/* Indikator lega: panah + nomor zona saja, tanpa
+          deretan titik dan nama zona yang sudah ada di card. */}
+      <div className="flex h-[44px] shrink-0 items-center justify-center gap-3 px-3">
         <button type="button" disabled={selectedIndex <= 0}
-          aria-label="Zona sebelumnya"
+          aria-label="Previous zone"
           onClick={() => stepCard(-1)}
           className="ph-panel-soft ph-btn grid h-11 min-h-11 w-11 min-w-11 shrink-0 place-items-center rounded-full disabled:opacity-40">
           <ChevronLeft size={20} aria-hidden="true" />
         </button>
-        <div className="flex min-w-0 flex-col items-center gap-1">
-          <div aria-hidden="true" className="flex items-center">
-            {ZONES.map((zone, index) => (
-              <span key={zone.id}
-                className="grid h-1.5 w-[13px] place-items-center">
-                <span className={`h-1.5 rounded-full transition-all ${
-                  selectedIndex === index
-                    ? "w-3.5 bg-[#1d6fd1]" : "w-1.5 bg-[#b9c6ee]"}`} />
-              </span>
-            ))}
-          </div>
-          <p className="text-[11.5px] font-bold leading-[14px] text-[#46538a]"
-            role="status">
-            Zona {selectedIndex + 1} dari {ZONES.length} • {ZONES[selectedIndex]?.name ?? ""}
-          </p>
-        </div>
+        <p className="min-w-[72px] text-center text-[13px] font-black leading-[16px] text-[#46538a]"
+          role="status">
+          {selectedIndex + 1} / {ZONES.length}
+        </p>
         <button type="button" disabled={selectedIndex >= ZONES.length - 1}
-          aria-label="Zona berikutnya"
+          aria-label="Next zone"
           onClick={() => stepCard(1)}
           className="ph-panel-soft ph-btn grid h-11 min-h-11 w-11 min-w-11 shrink-0 place-items-center rounded-full disabled:opacity-40">
           <ChevronRight size={20} aria-hidden="true" />

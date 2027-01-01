@@ -104,14 +104,14 @@ export function startExpedition(
 ): ExpeditionResult {
   if (!expeditionUnlocked(s)) {
     return fail(s,
-      `Ekspedisi terbuka sesudah zona ${GH.expedition.unlockZone} ` +
-      "(Inti Samudra Semesta) pernah terbuka.");
+      `The Expedition unlocks after Zone ${GH.expedition.unlockZone} ` +
+      "(Universal Ocean Core) has been unlocked.");
   }
   if (s.expedition.active) {
-    return fail(s, "Masih ada perjalanan berjalan. Selesaikan atau mundur dulu.");
+    return fail(s, "A journey is still in progress. Finish it or retreat first.");
   }
   const route = expeditionRouteById(routeId);
-  if (!route) return fail(s, "Rute ekspedisi tidak dikenal.");
+  if (!route) return fail(s, "Unknown expedition route.");
   const picks = [...new Set(supplies)]
     .filter((id) => id in GH.expedition.supplies)
     .slice(0, GH.expedition.supplyPicks);
@@ -135,14 +135,14 @@ export function startExpedition(
     seed, routeId, baitId, supplies: picks,
     step: 0, bekal, haulCoins: 0, capCoins, dayFactor,
     fishCaught: [],
-    log: [`Berangkat ke ${route.name} dengan ${bekal} bekal.`],
+    log: [`Set out for ${route.name} with ${bekal} supplies.`],
     startedAt: s.clockMs,
   };
   return {
     ok: true, coins: 0, fishId: null, finished: false,
-    message: `Ekspedisi ${route.name} dimulai: ${GH.expedition.steps} langkah, ${bekal} bekal.` +
+    message: `${route.name} Expedition started: ${GH.expedition.steps} steps, ${bekal} supplies.` +
       (dayFactor < 1
-        ? " Hadiah perjalanan ini menyusut karena sudah berangkat beberapa kali hari ini."
+        ? " This journey's reward is reduced because you have already set out several times today."
         : ""),
     state: {
       ...s,
@@ -175,12 +175,12 @@ function finishExpedition(
     active.haulCoins * keepFrac, active.capCoins, capNow,
   ));
   const route = expeditionRouteById(active.routeId);
-  const routeName = route?.name ?? "Ekspedisi";
+  const routeName = route?.name ?? "Expedition";
   const message = outcome === "selesai"
-    ? `Ekspedisi ${routeName} selesai! Pulang membawa hasil penuh.`
+    ? `${routeName} Expedition complete! You return with the full haul.`
     : outcome === "gagal"
-      ? `Bekal habis di ${routeName}. Kamu pulang selamat membawa sebagian hasil; progres utamamu tidak berkurang.`
-      : `Mundur dari ${routeName} dan pulang membawa hasil yang sudah terkumpul.`;
+      ? `Supplies ran out at ${routeName}. You return safely with part of the haul; your main progress is untouched.`
+      : `Retreated from ${routeName} and returned with the haul gathered so far.`;
   const nextExpedition: ExpeditionState = {
     ...expedition,
     completedRuns: expedition.completedRuns +
@@ -197,9 +197,9 @@ function finishExpedition(
 
 export function abandonExpedition(s: GameState): ExpeditionResult {
   const active = s.expedition.active;
-  if (!active) return fail(s, "Tidak ada perjalanan yang sedang berjalan.");
+  if (!active) return fail(s, "No journey is in progress.");
   return finishExpedition(s, s.expedition, active, "mundur",
-    "Hasil terkumpul dibawa pulang utuh.");
+    "The gathered haul was brought home in full.");
 }
 
 /* Satu keputusan di satu simpul cabang. optionIndex 0/1 memilih
@@ -212,11 +212,11 @@ export function chooseExpeditionNode(
   rng: () => number = Math.random,
 ): ExpeditionResult {
   const active = s.expedition.active;
-  if (!active) return fail(s, "Tidak ada perjalanan yang sedang berjalan.");
+  if (!active) return fail(s, "No journey is in progress.");
   const options = currentExpeditionOptions(s);
   const node = options?.[optionIndex === 1 ? 1 : 0];
   if (!node || !node.choices.some((c) => c.id === choiceId)) {
-    return fail(s, "Pilihan simpul ekspedisi tidak valid.");
+    return fail(s, "Invalid expedition node choice.");
   }
   const e = GH.expedition;
   const weeklyKey = weeklyKeyAt(s.clockMs);
@@ -262,51 +262,51 @@ export function chooseExpeditionNode(
       },
     };
     lines.push(
-      `Ikan khas didapat: ${def.name} ${weightKg.toFixed(1).replace(".", ",")} kg, tercatat di Jurnal Ekspedisi.`);
+      `Signature fish caught: ${def.name} ${weightKg.toFixed(1)} kg, recorded in the Expedition Journal.`);
   };
 
   const nodeId: ExpeditionNodeId = node.id;
   if (nodeId === "mancing") {
     if (choiceId === "jauh") {
       haulCoins = haul(e.nodes.mancing.jauhFrac);
-      lines.push("Lempar jauh: hasil besar masuk keranjang.");
+      lines.push("Cast far: a big haul goes into the backpack.");
       if (rng() < Math.min(0.9, e.nodes.mancing.jauhBekalRisk * riskMult)) {
         bekal -= 1;
-        lines.push("Arus menyeret perahu: −1 bekal.");
+        lines.push("The current dragged the boat: −1 supply.");
       }
     } else {
       haulCoins = haul(e.nodes.mancing.hatiHatiFrac);
-      lines.push("Lempar hati-hati: hasil sedang, bekal aman.");
+      lines.push("Cast carefully: medium haul, supplies safe.");
     }
   } else if (nodeId === "arus") {
     if (choiceId === "terjang") {
       haulCoins = haul(e.nodes.arus.terjangFrac);
-      lines.push("Menerjang arus: hasil besar masuk keranjang.");
+      lines.push("Charged through the current: a big haul goes into the backpack.");
       if (rng() < Math.min(0.9, e.nodes.arus.terjangBekalRisk * riskMult)) {
         bekal -= 1;
-        lines.push("Arus menghantam lambung: −1 bekal.");
+        lines.push("The current slammed the hull: −1 supply.");
       }
     } else {
       haulCoins = haul(e.nodes.arus.putarFrac);
-      lines.push("Putar lewat tepi: hasil kecil yang pasti.");
+      lines.push("Went around the edge: a small but certain haul.");
     }
   } else if (nodeId === "karang") {
     if (choiceId === "selam") {
       haulCoins = haul(e.nodes.karang.selamFrac);
-      lines.push("Menyelam di karang bercahaya.");
+      lines.push("Dove at the glowing reef.");
       rollFish(e.nodes.karang.selamFishChance);
-      if (!fishId) lines.push("Ikan khas belum menampakkan diri kali ini.");
+      if (!fishId) lines.push("No signature fish showed itself this time.");
     } else {
       haulCoins = haul(e.nodes.karang.permukaanFrac);
-      lines.push("Mancing di permukaan karang: hasil sedang.");
+      lines.push("Fished at the reef surface: medium haul.");
     }
   } else if (nodeId === "istirahat") {
     if (choiceId === "istirahat") {
       bekal += e.nodes.istirahat.bekalGain;
-      lines.push(`Istirahat di pulau kecil: +${e.nodes.istirahat.bekalGain} bekal.`);
+      lines.push(`Rested on the small island: +${e.nodes.istirahat.bekalGain} supplies.`);
     } else {
       haulCoins = haul(e.nodes.istirahat.mancingFrac);
-      lines.push("Mancing dari tepi pulau: hasil kecil.");
+      lines.push("Fished from the island shore: small haul.");
     }
   } else {
     /* pusaran */
@@ -316,15 +316,15 @@ export function chooseExpeditionNode(
         haulCoins = haulCoins *
           (1 - e.nodes.pusaran.masukFailHaulLossFrac);
         lines.push(
-          `Pusaran melempar perahu keluar: −${e.nodes.pusaran.masukFailBekalLoss} bekal dan sebagian hasil hilang.`);
+          `The whirlpool threw the boat out: −${e.nodes.pusaran.masukFailBekalLoss} supplies and part of the haul lost.`);
       } else {
         haulCoins = haul(e.nodes.pusaran.masukFrac);
-        lines.push("Berputar di jantung pusaran: panen sangat besar!");
+        lines.push("Spun in the heart of the whirlpool: a huge harvest!");
         rollFish(e.nodes.pusaran.pinggirFishChance * 2);
       }
     } else {
       haulCoins = haul(e.nodes.pusaran.pinggirFrac);
-      lines.push("Mancing di pinggir pusaran: hasil sedang.");
+      lines.push("Fished at the whirlpool's edge: medium haul.");
       rollFish(e.nodes.pusaran.pinggirFishChance);
     }
   }

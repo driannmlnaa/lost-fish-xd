@@ -1,6 +1,6 @@
 # Lost Fish
 
-Game incremental memancing: 16 zona, 100 ikan, dari Kolam Desa sampai
+Game incremental memancing: 16 zona, 130 ikan, dari Kolam Desa sampai
 Inti Samudra Semesta. Lempar joran, bidik bayangan ikan, tarik dengan
 minigame, kumpulkan pembantu otomatis, peralatan pilihan, pet,
 akuarium, masakan, pasar, misi, musim, dan Pelayaran.

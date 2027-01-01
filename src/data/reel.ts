@@ -19,8 +19,9 @@ import { LIVE } from "./balance";
 
 export const REEL_CONFIG = {
   /* Ikan besar = rarity >= nilai ini (2 = Epik, 3 = Legendaris,
-     4 = Mitos). Bobot dasar Epik+ = 7,5+2+0,5 dari 100, jadi
-     minigame muncul di ±10% lemparan, bukan tiap lemparan. */
+     4 = Mitos). Dengan base chance per ikan, Epik ke atas hanya
+     sekitar 1-3% lemparan dasar (naik dengan luck), jadi
+     minigame adalah momen langka, bukan tiap lemparan. */
   bigFishMinRarity: LIVE.reelBigFishMinRarity,
 
   /* Pengali hadiah terhadap nilai ikan yang sudah ter-roll
@@ -59,11 +60,16 @@ export const REEL_CONFIG = {
 
   /* Kesulitan per rarity: ikan lebih langka melawan lebih keras
      dan lebih lambat ditarik. Indeks = rarity (2 Epik, 3
-     Legendaris, 4 Mitos, 5 Ilahi, 6 Kosmik — dua terakhir
-     Giliran 6, dites sim/reel-test.ts supaya durasi menang
+     Legendaris, 4 Mitos, 5 Ilahi, 6 Kosmik, 7 Iconic/Forgotten
+     paling keras — dites sim/reel-test.ts supaya durasi menang
      pemain terampil tetap 5-15 detik). */
-  forceScaleByRarity: [1, 1, 1, 1.12, 1.22, 1.26, 1.32] as readonly number[],
-  reelScaleByRarity: [1, 1, 1, 0.94, 0.88, 0.86, 0.84] as readonly number[],
+  /* Indeks 8-11 = minigame ekstrem Misi Forgotten 1-4:
+     sweet spot sempit (reel lambat), indikator tidak stabil
+     (pola Trickster di App), gaya jauh di atas Lost.
+     Dites sim/forgotten-quest-test.ts: berat tetapi bisa
+     dimenangkan pemain terampil. */
+  forceScaleByRarity: [1, 1, 1, 1.12, 1.22, 1.26, 1.32, 1.34, 1.38, 1.44, 1.5, 1.58] as readonly number[],
+  reelScaleByRarity: [1, 1, 1, 0.94, 0.88, 0.86, 0.84, 0.9, 0.86, 0.84, 0.82, 0.78] as readonly number[],
 } as const;
 
 export type ReelPatternId = "penarik" | "pemberontak" | "pengecoh";
@@ -76,31 +82,31 @@ export type ReelPattern = {
 };
 
 /* Tiga pola perlawanan yang ritmenya benar-benar beda:
-   1. Penarik Sabar — tarikan gelombang lambat & bisa ditebak.
+   1. Patient Puller — tarikan gelombang lambat & bisa ditebak.
       Rasanya: tahan lama, lepas sebentar di lembah gelombang.
-   2. Pemberontak — tenang lama, lalu berontak keras sebentar.
+   2. Rebel — tenang lama, lalu berontak keras sebentar.
       Rasanya: tahan saat tenang, WAJIB lepas saat berontak.
-   3. Pengecoh — kekuatan meloncat acak tiap ±0,6 detik, sering
+   3. Trickster — kekuatan meloncat acak tiap ±0,6 detik, sering
       pura-pura tenang lalu menyentak. Rasanya: reaksi cepat,
       tahan/lepas pendek-pendek, tidak bisa dihafal ritmenya. */
 export const REEL_PATTERNS: ReelPattern[] = [
   {
     id: "penarik",
-    name: "Penarik Sabar",
-    hint: "Tarikannya naik-turun pelan. Tahan lama, lepas sebentar saat tarikan melemah.",
-    desc: "Gelombang lambat yang bisa ditebak",
+    name: "Patient Puller",
+    hint: "Its pull rises and falls slowly. Hold long, release briefly when the pull weakens.",
+    desc: "A slow, predictable wave",
   },
   {
     id: "pemberontak",
-    name: "Pemberontak",
-    hint: "Tenang lama lalu berontak keras. Tahan saat tenang, lepas total saat berontak!",
-    desc: "Tenang… lalu meledak",
+    name: "Rebel",
+    hint: "Calm for a long time, then it rebels hard. Hold while calm, let go completely when it rebels!",
+    desc: "Calm… then it explodes",
   },
   {
     id: "pengecoh",
-    name: "Pengecoh",
-    hint: "Kekuatannya meloncat-loncat dan suka pura-pura tenang. Reaksi cepat, jangan tahan lama-lama.",
-    desc: "Sentakan acak tak terduga",
+    name: "Trickster",
+    hint: "Its strength jumps around and it loves pretending to be calm. React fast, don't hold for long.",
+    desc: "Random, unpredictable jerks",
   },
 ];
 

@@ -39,10 +39,13 @@ const skillMap = read("src/components/SkillTreeMap.tsx");
 /* 1: tidak ada label zona menimpa pemancing (koreksi pemilik
    V1); nama zona hanya sr-only + kartu Zona Berikutnya */
 check("tidak ada label zona di atas adegan",
-  home.includes('className="sr-only">Lost Fish — Beranda {zone.name}') &&
+  home.includes('className="sr-only">Lost Fish — {"Home"} {zone.name}') &&
   !home.includes("absolute right-3 top-3"));
-check("kartu zona berikutnya ringkas di kanan",
-  home.includes("MapIconButton") && home.includes("w-[60px]"));
+check("Peta kanan dihapus, Peta dari banner preview map kiri atas",
+  !home.includes("MapIconButton") &&
+  home.includes("MapBanner") && !home.includes("ProfileBadge") &&
+  home.includes("current location") &&
+  home.includes('controller.setTab("peta")'));
 
 /* 2: tombol lempar mengalir, sebelum statistik, tanpa sticky */
 check("tombol Lempar Umpan tidak sticky",
@@ -85,9 +88,9 @@ check("pohon muat utuh lebar layar penuh 390px, label terbaca",
 check("skala awal non-layar-penuh tetap besar",
   skillInitialScale(viewW390) >= fit390);
 check("tanpa zoom: pohon utuh, saldo berlian saja",
-  !skillMap.includes("Perkecil peta skill") &&
-  !skillMap.includes("Perbesar peta skill") &&
-  skillMap.includes("aria-label={`Saldo ${fmt(balance)} ${currency}`}") &&
+  !skillMap.includes("Zoom out skill map") &&
+  !skillMap.includes("Zoom in skill map") &&
+  skillMap.includes("aria-label={`Balance ${fmt(balance)} ${currency}`}") &&
   skillMap.includes("onPointerDown={fullscreen ? undefined : onPointerDown}"));
 check("format angka dihapus dari Pengaturan",
   !read("src/screens/SettingsScreen.tsx").includes("Format angka") &&
@@ -107,7 +110,7 @@ check("status simpan sebaris, bukan baris sendiri",
   !hud.includes("function SaveIndicator"));
 check("peringatan gagal/konflik simpan tetap ada",
   hud.includes("function SaveAlert") &&
-  hud.includes("Gagal tersimpan"));
+  hud.includes("Save failed"));
 
 /* 7: pohon Pelayaran */
 check("belum pernah berlayar: pohon Pelayaran terkunci",
@@ -120,7 +123,7 @@ check("pernah berlayar walau mutiara habis: pohon terbuka",
 check("petunjuk kunci menyebut syarat dari engine",
   skillMap.includes("PELAYARAN_MIN_ZONES") &&
   skillMap.includes("PELAYARAN_MIN_RUN") &&
-  skillMap.includes("Belum terbuka"));
+  skillMap.includes("not unlocked yet"));
 
 /* Model tinggi kasar tab Mancing 360x640 (bukan bukti visual):
    HUD ringkas ±118 + adegan 232 + tombol ±66 + statistik ±64
@@ -129,6 +132,37 @@ check("petunjuk kunci menyebut syarat dari engine",
 const model640 = 118 + 232 + 66 + 64 + 57;
 check("model tinggi 360x640: aksi utama+statistik muat",
   model640 < 640, `model=${model640}`);
+
+/* 8: panel HP (Joran/Item/Kru/Talenta) pas lebar layar —
+   screenshot HP Andrian 1 Jan 2027: kartu melebar kepotong
+   kanan/kiri karena grid kolom auto selebar teks nowrap.
+   Daftar wajib grid-cols-1 (minmax(0,1fr)), kartu pita
+   lebar kontainer, panel gulir terkunci horizontal. */
+const upgrade = read("src/screens/UpgradeScreen.tsx");
+const theme = read("src/theme.css");
+check("daftar kartu panel grid-cols-1, bukan kolom auto",
+  !upgrade.includes('className="grid gap-1.5"') &&
+  !upgrade.includes('className="grid gap-1.5 md:grid-cols-2"') &&
+  upgrade.includes('className="grid grid-cols-1 gap-1.5 md:grid-cols-2"'));
+check("kontainer panel terkunci horizontal",
+  upgrade.includes("overflow-x-hidden overflow-y-auto") &&
+  theme.includes("overscroll-behavior: contain"));
+check("kartu pita selebar kontainer, ikon+info di dalam kartu, kolom harga utuh",
+  theme.includes("width: 100%;") &&
+  theme.includes(".ph-price-col") &&
+  theme.includes("left: 6px;") && !theme.includes("left: -4px;") &&
+  upgrade.includes("min-w-0 overflow-hidden py-1 pl-[54px]"));
+check("anak grid panel boleh menyusut di bawah teksnya",
+  theme.includes(".ph-panel-scroll .grid > *"));
+
+check("button beneran timbul outline tipis, sisanya seperti tadi",
+  theme.includes("BUTTON TIMBUL, OUTLINE TIPIS") &&
+  theme.includes("tidak semuanya harus button") &&
+  theme.includes(".ph-btn:not(.btn-sambal)") &&
+  theme.includes("border-width: 2px") &&
+  theme.includes("transform: translateY(3px)") &&
+  !theme.includes("SATU MODEL BUTTON") &&
+  !theme.includes("button:not(.scene-tap) {"));
 
 console.log(`layout-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

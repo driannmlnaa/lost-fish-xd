@@ -76,9 +76,11 @@ check("pemancing chibi sama di semua zona (FisherRig bersama)",
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("dermaga dihapus semua zona, box biru di kapal",
   !scenes.includes("<Dock") &&
-  parts.includes("box biru pendingin di kapal"));
-check("ikan bergaris tepi cokelat (trofi terbaca di kabut)",
-  fishShape.includes("rgba(61,42,20,0.45)"));
+  parts.includes("cooler biru di buritan kiri"));
+check("ikan pixel beroutline gelap mengikuti siluet (terbaca di kabut)",
+  read("src/components/fishPixel.ts")
+    .includes("outline mengikuti siluet") &&
+  fishShape.includes("fishPixelGrid"));
 
 /* Cuaca: tidak memudarkan, kabut bukan selimut penuh. */
 check("5 cuaca terdaftar", WEATHER_ART.length === 5);
@@ -118,7 +120,7 @@ check("kelas anyaman/btn-sambal ada, bingkai lama dihapus V6",
   !theme.includes(".bingkai-bambu {"));
 check("HUD anyaman", (hud.match(/anyaman/g) ?? []).length >= 5);
 check("tab bar Pixel Harbor + aktif oranye",
-  tabBar.includes("ph-tab-blue") && tabBar.includes("ph-nav-active") &&
+  tabBar.includes("ph-menu-tile") && tabBar.includes("ph-menu-tile-active") &&
   !tabBar.includes("IconMenuHome"));
 check("sheet/dialog ph-sheet",
   ui.includes("ph-sheet"));
@@ -127,8 +129,28 @@ check("panel adegan Pixel Harbor",
 check("Beranda voxel satu-satunya layar mancing",
   fishing.includes("<PixelHarborHome") && home.includes("ph-cast"));
 check("kartu tangkapan kecil transparan ph-notice, tanpa label zona menimpa",
-  home.includes("ph-notice flex max-w-[210px] flex-col") &&
-  home.includes('className="sr-only">Lost Fish — Beranda'));
+  home.includes("ph-notice ph-notice-catch flex max-w-[210px] flex-col") &&
+  home.includes('className="sr-only">Lost Fish — {"Home"}'));
+check("notifikasi mancing vs upgrade dibedakan, catch ikan 1,3 detik",
+  theme.includes(".ph-notice-mancing") &&
+  theme.includes(".ph-notice-upgrade") &&
+  theme.includes(".ph-notice-catch") &&
+  read("src/components/Modals.tsx").includes("ph-notice-mancing") &&
+  read("src/components/Modals.tsx").includes("ph-notice-upgrade") &&
+  read("src/hooks/useGameController.ts")
+    .includes('export type NoticeKind = "mancing" | "upgrade" | "sistem"') &&
+  read("src/hooks/useGameController.ts")
+    .includes('"mancing");') &&
+  read("src/hooks/useGameController.ts")
+    .includes('"upgrade");') &&
+  (read("src/hooks/useGameController.ts")
+    .match(/Date\.now\(\) - c\.key >= 1300/g) ?? []).length === 2 &&
+  !read("src/hooks/useGameController.ts").includes("2400"));
+check("Cast dipencet berubah HOLD warna beda, dilepas balik CAST, tulisan hanya itu",
+  home.includes('holding ? "ph-cast-hold" : ""') &&
+  home.includes('{holding ? "HOLD" : "CAST"}') &&
+  !home.includes("Release on target!") &&
+  theme.includes(".ph-cast-hold"));
 
 /* Kualitas rendah + reduced motion. */
 for (const cls of ["anim-ph-glow", "anim-ph-foam", "anim-ph-bird",
@@ -157,4 +179,10 @@ check("adegan voxel tidak mengimpor ekonomi/aksi",
   !scenes.includes("engine/economy") && !scenes.includes("engine/actions") &&
   !parts.includes("engine/"));
 
-/* Paket publik tidak membawa catatan internal ART/PROGRESS. */
+/* Keputusan tercatat di README paket publik. */
+check("README mencatat Lost Fish 16 zona",
+  read("README.md").includes("Lost Fish") &&
+  read("README.md").includes("16 zona"));
+
+console.log(`zone-art-test: ${passed} lolos, ${failed} gagal`);
+if (failed > 0) process.exit(1);

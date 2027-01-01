@@ -96,8 +96,8 @@ const skilled = applyCastSkill(baseData, "tepat", "sempurna", 2);
 check("tepat+sempurna mengalikan nilai+komponen",
   near(skilled.value, 100 * GF.aim.tepatMult * perfectMultForStreak(2)) &&
   near(skilled.fishValue ?? 0, 60 * (skilled.skillMult ?? 0)) &&
-  (skilled.skillLabel ?? "").includes("BIDIK TEPAT") &&
-  (skilled.skillLabel ?? "").includes("rentetan 3/"));
+  (skilled.skillLabel ?? "").includes("PERFECT AIM") &&
+  (skilled.skillLabel ?? "").includes("streak 3/"));
 check("sambaran bagus pengali kecil, label jelas",
   near(applyCastSkill(baseData, "biasa", "bagus", 5).value, 100 * GF.bite.goodMult));
 
@@ -130,9 +130,18 @@ check("kilat: lemparan cepat, rarity atas turun",
   rareShare(withBait("kilat")) < rareShare(withBait("dasar")));
 check("tenang: nilai per lemparan turun (harga jendela longgar)",
   avgManualCatchValue(withBait("tenang")) < avgManualCatchValue(withBait("dasar")));
-const rateEarly = (id: GameState["baitId"]) =>
-  avgManualCatchValue(withBait(id)) / castMs(withBait(id));
-check("awal game aroma mengalahkan kilat per waktu",
+/* Daftar ikan baru: zona 1-2 rarity atasnya tipis (Epic/
+   Legendary saja) jadi Kilat menang di sana; mulai zona 3
+   Aroma mengalahkan Kilat per waktu. */
+const earlyZone3: GameState = {
+  ...fresh, zoneId: "danau-kabut",
+  unlockedZoneIds: ["kolam-desa", "sungai-jernih", "danau-kabut"],
+};
+const rateEarly = (id: GameState["baitId"]) => {
+  const st = setBait(earlyZone3, id);
+  return avgManualCatchValue(st) / castMs(st);
+};
+check("zona 3 aroma mengalahkan kilat per waktu",
   rateEarly("aroma") > rateEarly("kilat"),
   `${rateEarly("aroma")} vs ${rateEarly("kilat")}`);
 /* Akhir game: bonus manual dari cps dominan -> kilat menang. */
@@ -187,9 +196,9 @@ check("EV luncuran terampil kilat < 1, dasar = 1",
   }) === 1);
 check("controller memakai luncuran terbimbing + notifikasi Kilat",
   controller.includes("baitGuidedCastFactorFor(s.baitId, aimGrade)") &&
-  controller.includes("Luncuran Kilat aktif"));
+  controller.includes("Flash Glide active"));
 check("deskripsi Kilat UI menjelaskan luncuran + spam tidak diuntungkan",
-  baitsUi.includes("Luncuran Kilat") && baitsUi.includes("spam ketuk"));
+  baitsUi.includes("Flash Glide") && baitsUi.includes("tap spam"));
 check("simulator menilai auto-clicker umpan statis terbaik sebagai persona utama",
   sim.includes("PENILAIAN GILIRAN F: AUTO-CLICKER UMPAN STATIS TERBAIK") &&
   sim.includes('["dasar", "kilat", "aroma", "tenang"]') &&
@@ -269,14 +278,14 @@ check("bayangan sasaran + penanda + lingkaran sambaran tampil",
   fishing.includes("anim-bite-ring") && fishing.includes("bitePrompt"));
 check("pemilih umpan 4 pilihan target >=44px + rentetan tampil",
   fishing.includes("BAITS.map") && fishing.includes("min-h-11") &&
-  fishing.includes("Rentetan sempurna") && fishing.includes("aria-pressed"));
+  fishing.includes("Perfect streak") && fishing.includes("aria-pressed"));
 check("lingkaran sambaran mati saat reduced motion",
   theme.includes(".fx-reduced .anim-bite-ring") &&
   fishing.includes('reduced ? "" : "anim-bite-ring"'));
 check("label bidik/sambaran terbaca tanpa suara",
-  fishing.includes("Tahan tombol Lempar! lalu lepas saat penanda merah") &&
-  controller.includes("Sambaran sempurna!") &&
-  controller.includes("Bidik tepat!"));
+  fishing.includes("Hold Cast!, release right on the fish shadow") &&
+  controller.includes("Perfect bite!") &&
+  controller.includes("Perfect aim!"));
 
 console.log(`\nskill-cast-test: ${passed} lolos, ${failed} gagal`);
 console.log(`EV keahlian: terampil x${evSkilled.toFixed(3)}, santai x${evCasual.toFixed(3)}, auto-clicker x${evAuto.toFixed(3)}`);

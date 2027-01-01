@@ -16,23 +16,23 @@ import type { GameState } from "./types";
 /* Durasi ramah Bahasa Indonesia. Nilai tidak valid/tidak
    terhingga tidak pernah ditampilkan sebagai angka pasti. */
 export function durationText(sec: number): string {
-  if (!Number.isFinite(sec) || sec < 0) return "belum bisa diperkirakan";
-  if (sec < 1) return "sekarang";
-  if (sec < 60) return `±${Math.ceil(sec)} dtk`;
+  if (!Number.isFinite(sec) || sec < 0) return "cannot be estimated yet";
+  if (sec < 1) return "now";
+  if (sec < 60) return `±${Math.ceil(sec)} sec`;
   if (sec < 3600) {
     const mins = Math.ceil(sec / 60);
-    return `±${mins} mnt`;
+    return `±${mins} min`;
   }
   if (sec < 86400) {
     const hours = Math.floor(sec / 3600);
     const mins = Math.round((sec % 3600) / 60);
-    return mins > 0 ? `±${hours} jam ${mins} mnt` : `±${hours} jam`;
+    return mins > 0 ? `±${hours} hr ${mins} min` : `±${hours} hr`;
   }
   const days = Math.floor(sec / 86400);
   const hours = Math.round((sec % 86400) / 3600);
   return hours > 0 && hours < 24
-    ? `±${days} hari ${hours} jam`
-    : `±${days} hari`;
+    ? `±${days} days ${hours} hr`
+    : `±${days} days`;
 }
 
 /* Detik sampai mampu membeli pada laju penghasilan saat ini.
@@ -54,9 +54,9 @@ export function etaText(
   cost: number, coins: number, incomePerSec: number,
 ): string {
   const sec = timeToAffordSec(cost, coins, incomePerSec);
-  if (sec === null) return "waktu belum bisa diperkirakan";
-  if (sec === 0) return "bisa dibeli sekarang";
-  return `mampu dalam ${durationText(sec)}`;
+  if (sec === null) return "";
+  if (sec === 0) return "affordable now";
+  return `affordable in ${durationText(sec)}`;
 }
 
 export type NextGoal = {
@@ -91,7 +91,7 @@ export function nextGoal(s: GameState): NextGoal {
     Object.values(s.upgrades).every((n) => !n);
   if (trulyFresh) {
     return {
-      kind: "lempar", label: "Lempar umpan pertamamu",
+      kind: "lempar", label: "Cast your first bait",
       cost: 0, progress: 0, etaSec: null, affordable: true,
       tab: "mancing",
     };
@@ -102,26 +102,26 @@ export function nextGoal(s: GameState): NextGoal {
   const zone = nextZone(s);
   if (zone) {
     candidates.push({
-      kind: "zona", label: `Buka ${zone.name}`, cost: zone.cost, tab: "peta",
+      kind: "zona", label: `Unlock ${zone.name}`, cost: zone.cost, tab: "peta",
     });
   }
   for (const g of GENERATORS) {
     if (!generatorUnlocked(s, g)) continue;
     const purchase = generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, 1);
     candidates.push({
-      kind: "pembantu", label: `Beli ${g.name}`, cost: purchase.cost,
+      kind: "pembantu", label: `Buy ${g.name}`, cost: purchase.cost,
       tab: "kru",
     });
   }
   for (const u of UPGRADES) {
     candidates.push({
-      kind: "upgrade", label: `Naikkan ${u.name}`,
+      kind: "upgrade", label: `Upgrade ${u.name}`,
       cost: upgradeCost(u.cost, u.growth, up(s, u.id)), tab: "talenta",
     });
   }
   if (candidates.length === 0) {
     return {
-      kind: "selesai", label: "Semua zona terbuka",
+      kind: "selesai", label: "All zones unlocked",
       cost: 0, progress: 1, etaSec: null, affordable: false, tab: "peta",
     };
   }
@@ -217,18 +217,18 @@ export const pelayaranTreeUnlocked = (s: GameState): boolean =>
 /* ---------- Navigasi & unlock bertahap (Giliran B) ---------- */
 
 /* Lima tab utama di bilah bawah. Misi dan Pengaturan bukan tab:
-   keduanya layar penuh dari ikon HUD (trofi/gerigi), supaya
+   keduanya layar penuh dari ikon HUD (papan misi/gerigi), supaya
    bilah bawah tidak sesak dan Pengaturan & Save terpisah dari
    Misi. Semua layar tetap maksimal 2 ketukan dari tab relevan
    (FEATURE_MAP di bawah, dites sim/ux-nav-test.ts). */
 /* "mancing" = home default tanpa panel (bukan menu bawah);
-   "peta" = popup dari ikon di atas Auto (bukan menu bawah);
+   "peta" = popup dari banner preview map kiri atas (bukan menu bawah);
    "koleksi" = popup tengah dari ikon adegan di bawah Pasar
    (bukan menu bawah). Menu bawah empat: item, kru, talenta,
    dermaga. */
 export type MainTab =
   | "mancing" | "peta" | "joran" | "item" | "kru" | "talenta" | "koleksi" | "dermaga";
-export type ScreenId = MainTab | "misi" | "pengaturan";
+export type ScreenId = MainTab | "misi" | "skill" | "pet" | "pengaturan";
 
 export const MAIN_TABS: readonly MainTab[] = [
   "mancing", "peta", "joran", "item", "kru", "talenta", "koleksi", "dermaga",
@@ -245,9 +245,6 @@ const OPEN: UnlockState = { unlocked: true, reason: "" };
 export const highestZoneReached = (s: GameState): number =>
   Math.max(s.unlockedZoneIds.length, s.highestZoneEver);
 
-const zoneNameAt = (zoneNumber: number): string =>
-  ZONES[zoneNumber - 1]?.name ?? `zona ${zoneNumber}`;
-
 /* Tab terbuka bertahap: Mancing/Peta/Joran/Item/Kru/Talenta selalu terbuka
    (inti menit pertama + tutorial). Koleksi relevan sesudah
    tangkapan pertama; Dermaga relevan saat sistem pertamanya
@@ -260,8 +257,7 @@ export function tabUnlock(s: GameState, tab: MainTab): UnlockState {
       Object.keys(s.collection).length > 0 || s.lifetimeEarned > 0;
     return played ? OPEN : {
       unlocked: false,
-      reason: "Koleksi terbuka sesudah tangkapan pertamamu. " +
-        "Lempar umpan dulu di tab Mancing.",
+      reason: "Catch 1 fish first.",
     };
   }
   if (tab === "dermaga") {
@@ -273,11 +269,7 @@ export function tabUnlock(s: GameState, tab: MainTab): UnlockState {
     return highestZoneReached(s) >= G8.aquarium.unlockZone ||
       systemsTouched ? OPEN : {
       unlocked: false,
-      reason: `Dermaga terbuka di zona ${G8.aquarium.unlockZone} ` +
-        `(${zoneNameAt(G8.aquarium.unlockZone)}): di sana ada ` +
-        "akuarium, pet, dapur masak, dan pasar ikan. " +
-        `Sekarang kamu di zona ${s.unlockedZoneIds.length} ` +
-        `dari ${ZONES.length}.`,
+      reason: `Reach Zone ${G8.aquarium.unlockZone} first (${s.unlockedZoneIds.length}/${ZONES.length}).`,
     };
   }
   return OPEN;
@@ -299,29 +291,20 @@ export function scenePanelUnlock(
   if (panel === "cuaca" && zonesNow < G7.weather.unlockZone) {
     return {
       unlocked: false,
-      reason: `Cuaca mulai berpengaruh di zona ` +
-        `${G7.weather.unlockZone} (${zoneNameAt(G7.weather.unlockZone)}). ` +
-        "Di Kolam Desa langitnya selalu ramah: tangkapanmu " +
-        "tidak kena bonus maupun hukuman cuaca.",
+      reason: `Reach Zone ${G7.weather.unlockZone} first.`,
     };
   }
   if (panel === "event" && zonesNow < G7.event.unlockZone) {
     return {
       unlocked: false,
-      reason: `Event keputusan mulai muncul di zona ` +
-        `${G7.event.unlockZone} (${zoneNameAt(G7.event.unlockZone)}). ` +
-        "Nanti ada tawaran pilihan berhadiah yang harus kamu " +
-        "putuskan sendiri dalam 10 menit.",
+      reason: `Reach Zone ${G7.event.unlockZone} first.`,
     };
   }
   if (panel === "pasar" && zonesNow < G8.market.unlockZone &&
       s.systems.market.level === 0) {
     return {
       unlocked: false,
-      reason: `Pasar Ikan terbuka di zona ${G8.market.unlockZone} ` +
-        `(${zoneNameAt(G8.market.unlockZone)}). Di sana ikan ` +
-        "spesimen di keranjang bisa dijual mengikuti harga " +
-        "pasar yang naik-turun.",
+      reason: `Reach Zone ${G8.market.unlockZone} first.`,
     };
   }
   return OPEN;
@@ -333,30 +316,30 @@ export function scenePanelUnlock(
    aksi di layar itu; di layar lain kartu ini sendiri yang
    diketuk buat pindah. */
 export function goalHint(goal: NextGoal, current: ScreenId): string {
-  const tabName = goal.tab === "mancing" ? "Mancing"
-    : goal.tab === "peta" ? "Peta"
-    : goal.tab === "kru" ? "Kru" : "Talenta";
+  const tabName = goal.tab === "mancing" ? "Fishing"
+    : goal.tab === "peta" ? "Map"
+    : goal.tab === "kru" ? "Crew" : "Talent";
   const onGoalScreen = current === goal.tab;
   if (goal.kind === "lempar") {
     return onGoalScreen
-      ? "ketuk tombol oranye Lempar Umpan di bawah adegan"
-      : "ketuk kartu ini buat kembali ke home, lalu Lempar Umpan";
+      ? "tap the orange Cast button below the scene"
+      : "tap this card to go back home, then Cast";
   }
   if (goal.kind === "selesai") {
     return onGoalScreen
-      ? "semua zona sudah terbuka — kejar rekor & koleksi"
-      : "ketuk kartu ini buat melihat Peta Perairan";
+      ? "all zones are unlocked — chase records & your collection"
+      : "tap this card to see the Waters Map";
   }
   if (goal.affordable) {
     return onGoalScreen
       ? goal.tab === "peta"
-        ? "bisa dibuka sekarang di peta ini"
-        : "bisa dibeli sekarang di menu ini"
-      : `bisa dibeli sekarang — ketuk buat ke menu ${tabName}`;
+        ? "can be unlocked now on this map"
+        : "can be bought now in this menu"
+      : `affordable now — tap to go to the ${tabName} menu`;
   }
   return goal.etaSec === null
-    ? "waktu belum bisa diperkirakan"
-    : `mampu dalam ${durationText(goal.etaSec)} bila terus mancing`;
+    ? "time cannot be estimated yet"
+    : `affordable in ${durationText(goal.etaSec)} if you keep fishing`;
 }
 
 /* Peta ketukan fitur lama -> lokasi baru (Giliran B).
@@ -372,41 +355,41 @@ export type FeatureRoute = {
 };
 
 export const FEATURE_MAP: readonly FeatureRoute[] = [
-  { feature: "Lempar umpan / ketuk air", from: "Mancing", path: "tombol Lempar Umpan di bawah adegan", taps: 1 },
-  { feature: "Latihan tarik ikan", from: "Mancing", path: "tombol Latihan Tarik Ikan di bawah statistik", taps: 1 },
-  { feature: "Auto-cast nyala/mati", from: "Mancing", path: "chip Auto-cast di bawah statistik (sesudah skill-nya)", taps: 1 },
-  { feature: "Cuaca + ramalan", from: "Mancing", path: "ikon Cuaca di adegan", taps: 1 },
-  { feature: "Event keputusan", from: "Mancing", path: "ikon Event di adegan (badge saat ada tawaran)", taps: 1 },
-  { feature: "Bos zona", from: "Mancing", path: "ikon Bos di adegan, lalu Tantang", taps: 2 },
-  { feature: "Pasar ikan (ringkasan + buff/keranjang/pet)", from: "Mancing", path: "ikon Pasar di adegan, lalu Buka Pasar di Dermaga", taps: 2 },
-  { feature: "Mekanik khusus zona 9-16", from: "Mancing", path: "strip mekanik di bawah statistik", taps: 0 },
-  { feature: "Buka/pindah zona", from: "Peta", path: "tab Peta", taps: 1 },
-  { feature: "Pembantu otomatis + sinergi", from: "Kru", path: "menu Kru", taps: 1 },
-  { feature: "Talenta tanpa batas", from: "Talenta", path: "menu Talenta", taps: 1 },
-  { feature: "16 joran tangga rarity + gambar", from: "Joran", path: "menu Joran paling kiri", taps: 1 },
-  { feature: "Peralatan pilihan", from: "Item", path: "menu Item", taps: 1 },
-  { feature: "Koleksi ikan + rarity/mutasi/rekor", from: "Koleksi", path: "ikon Koleksi di adegan, di bawah Pasar", taps: 1 },
-  { feature: "Ikan rahasia legenda", from: "Koleksi", path: "ikon Koleksi di adegan, bagian Ikan Rahasia Legenda", taps: 1 },
-  { feature: "Keranjang spesimen", from: "Dermaga", path: "tab Dermaga, bagian atas", taps: 1 },
-  { feature: "Akuarium", from: "Dermaga", path: "tab Dermaga, subtab Akuarium", taps: 2 },
-  { feature: "Pet", from: "Dermaga", path: "tab Dermaga, subtab Pet", taps: 2 },
-  { feature: "Dapur masak", from: "Dermaga", path: "tab Dermaga, subtab Masak", taps: 2 },
-  { feature: "Pasar ikan (jual/beli posisi)", from: "Dermaga", path: "tab Dermaga, subtab Pasar", taps: 2 },
-  { feature: "Pindah Musim (prestige 1)", from: "tab mana pun", path: "ikon trofi Misi di HUD", taps: 1 },
-  { feature: "Pelayaran (prestige 2)", from: "tab mana pun", path: "ikon trofi Misi di HUD, kartu Pelayaran", taps: 1 },
-  { feature: "Otomatisasi", from: "tab mana pun", path: "ikon trofi Misi di HUD, panel Otomatisasi", taps: 1 },
-  { feature: "Pohon skill Musim", from: "Talenta", path: "menu Talenta, tombol Skill Musim di atas", taps: 2 },
-  { feature: "Pohon skill Pelayaran", from: "tab mana pun", path: "ikon trofi Misi di HUD, gulir ke pohon skill", taps: 1 },
-  { feature: "Misi harian + kontrak mingguan/tertunda + klaim semua", from: "tab mana pun", path: "ikon trofi Misi di HUD (badge = hadiah siap)", taps: 1 },
-  { feature: "Ekspedisi endgame + Jurnal Ikan Ekspedisi", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Ekspedisi Akhir Langit", taps: 1 },
-  { feature: "Achievement", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Achievement", taps: 1 },
-  { feature: "Statistik", from: "tab mana pun", path: "ikon trofi Misi di HUD, bagian Statistik", taps: 1 },
-  { feature: "Pengaturan suara/format/kualitas/gerak", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD", taps: 1 },
-  { feature: "Ekspor/impor/unduh save", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, bagian save", taps: 1 },
-  { feature: "Cadangan server + pulihkan/hapus", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, Cadangan server", taps: 1 },
-  { feature: "Ulangi tutorial", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD", taps: 1 },
-  { feature: "Hapus save mulai dari nol", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, paling bawah", taps: 1 },
-  { feature: "Mute suara cepat", from: "tab mana pun", path: "ikon gerigi Pengaturan di HUD, tombol Suara", taps: 2 },
+  { feature: "Cast bait / tap water", from: "Fishing", path: "Cast button below the scene", taps: 1 },
+  { feature: "Reel practice", from: "Fishing", path: "Reel Practice button below the stats", taps: 1 },
+  { feature: "Auto-cast on/off", from: "Fishing", path: "Auto-cast chip below the stats (after its skill)", taps: 1 },
+  { feature: "Weather + forecast", from: "Fishing", path: "Weather icon in the scene", taps: 1 },
+  { feature: "Decision events", from: "Fishing", path: "Event icon in the scene (badge when an offer waits)", taps: 1 },
+  { feature: "Zone boss", from: "Fishing", path: "Boss icon in the scene, then Challenge", taps: 2 },
+  { feature: "Fish market (summary + buff/backpack/pet)", from: "Fishing", path: "Market icon in the scene, then Open Market in Dock", taps: 2 },
+  { feature: "Zone 9-16 special mechanics", from: "Fishing", path: "mechanics strip below the stats", taps: 0 },
+  { feature: "Unlock/travel zones", from: "Map", path: "Map tab", taps: 1 },
+  { feature: "Crew + synergies", from: "Crew", path: "Crew menu", taps: 1 },
+  { feature: "Uncapped talents", from: "Talent", path: "Talent menu", taps: 1 },
+  { feature: "16 rarity-ladder rods + art", from: "Rod", path: "leftmost Rod menu", taps: 1 },
+  { feature: "Gear options", from: "Item", path: "Item menu, then Reel/Line/Special Bait/Hook/Boat submenu", taps: 2 },
+  { feature: "Fish collection + rarity/mutation/records", from: "Collection", path: "Collection icon in the scene, below Market", taps: 1 },
+  { feature: "Forgotten fish", from: "Collection", path: "Collection icon in the scene, Forgotten Fish section", taps: 1 },
+  { feature: "Backpack", from: "Dock", path: "Dock tab, top section", taps: 1 },
+  { feature: "Aquarium", from: "Dock", path: "Dock tab, Aquarium subtab", taps: 2 },
+  { feature: "Pet", from: "Dock", path: "Dock tab, Pet subtab", taps: 2 },
+  { feature: "Kitchen", from: "Dock", path: "Dock tab, Cooking subtab", taps: 2 },
+  { feature: "Fish market (buy/sell positions)", from: "Dock", path: "Dock tab, Market subtab", taps: 2 },
+  { feature: "Season Shift (prestige 1)", from: "any tab", path: "mission board icon in the HUD", taps: 1 },
+  { feature: "Voyage (prestige 2)", from: "any tab", path: "mission board icon in the HUD, Voyage card", taps: 1 },
+  { feature: "Automation", from: "any tab", path: "mission board icon in the HUD, Automation panel", taps: 1 },
+  { feature: "Season skill tree", from: "any tab", path: "Skill icon in the header, Season Skills button", taps: 2 },
+  { feature: "Voyage skill tree", from: "any tab", path: "Skill icon in the header, Voyage Skills button", taps: 2 },
+  { feature: "Daily missions + weekly/pending contracts + claim all", from: "any tab", path: "mission board icon in the HUD (badge = reward ready)", taps: 1 },
+  { feature: "Endgame Expedition + Expedition Fish Journal", from: "any tab", path: "mission board icon in the HUD, Sky's End Expedition section", taps: 1 },
+  { feature: "Achievements", from: "any tab", path: "mission board icon in the HUD, Achievements section", taps: 1 },
+  { feature: "Statistics", from: "any tab", path: "mission board icon in the HUD, Statistics section", taps: 1 },
+  { feature: "Sound/format/quality/motion settings", from: "any tab", path: "Settings gear icon in the HUD", taps: 1 },
+  { feature: "Export/import/download save", from: "any tab", path: "Settings gear icon in the HUD, save section", taps: 1 },
+  { feature: "Server backups + restore/delete", from: "any tab", path: "Settings gear icon in the HUD, Server backups", taps: 1 },
+  { feature: "Replay tutorial", from: "any tab", path: "Settings gear icon in the HUD", taps: 1 },
+  { feature: "Delete save and start over", from: "any tab", path: "Settings gear icon in the HUD, very bottom", taps: 1 },
+  { feature: "Quick sound mute", from: "any tab", path: "Settings gear icon in the HUD, Sound button", taps: 2 },
 ];
 
 /* Model tinggi layar mancing 360x800 (px) sesudah strip

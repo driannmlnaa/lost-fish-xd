@@ -14,9 +14,10 @@ import {
   clickMultFor, critChanceFor, goldenBonusFor, mutationChancesFor,
   mutationEvFor, mutationPityFactorFor, offlineGainFor, pearlGainFor,
   prestigeGainFor, prestigeMultFor, tasMultFor, tickGainFor,
-  v1RarityWeightsFor, zoneBonusFor, zoneMechanicSimMultFor,
+  fishChanceOneIn, v1RarityWeightsFor, zoneBonusFor,
+  zoneFishChances, zoneMechanicSimMultFor,
 } from "../src/data/balance";
-import { GENERATORS, RARITIES, UPGRADES, ZONES } from "../src/data/gameData";
+import { ALL_FISH, GENERATORS, RARITIES, UPGRADES, ZONES } from "../src/data/gameData";
 import { REEL_CONFIG } from "../src/data/reel";
 import {
   avgManualCatchValue, bulkCost, castMs, clickMult, cpsOf, critChance,
@@ -38,8 +39,10 @@ const eq = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.strin
 const near = (a: number, b: number): boolean => Math.abs(a - b) <= Math.max(1e-9, Math.abs(b) * 1e-12);
 
 /* 1. Angka LIVE == angka hotfix yang diharapkan (independen). */
-check("rarity base/weight", eq(LIVE.rarities.map((r) => [r.base, r.weight]),
-  [[2, 70], [9, 20], [40, 7.5], [220, 2], [1200, 0.5]]));
+check("rarity base/rentang base chance", eq(
+  LIVE.rarities.map((r) => [r.base, ...r.chanceOneIn]),
+  [[2, 2, 26], [9, 50, 125], [40, 250, 750], [220, 1000, 4500],
+   [1200, 7109, 25000]]));
 check("zona mult/cost", eq(LIVE.zones.map((z) => [z.mult, z.cost]),
   [[1, 0], [6, 500000], [35, 1200000000], [200, 30000000000],
    [1200, 300000000000000], [8000, 4000000000000000],
@@ -62,10 +65,12 @@ check("zona 9-16 monoton naik",
   V1.zones9to16.every((z, i, arr) => i === 0 || z.cost > (arr[i - 1]?.cost ?? 0)));
 
 /* 2. Data game mengambil angka dari balance.ts. */
-check("RARITIES == V1 (7 rarity Giliran 6)", eq(RARITIES.map((r) => [r.id, r.base, r.weight]),
-  V1.rarities.map((r) => [r.id, r.base, r.weight])));
-check("RARITIES 5 pertama == LIVE", eq(RARITIES.slice(0, 5).map((r) => [r.id, r.base, r.weight]),
-  LIVE.rarities.map((r) => [r.id, r.base, r.weight])));
+check("RARITIES == V1 (8 rarity, Iconic di atas Kosmik)", eq(
+  RARITIES.map((r) => [r.id, r.base, ...r.chanceOneIn]),
+  V1.rarities.map((r) => [r.id, r.base, ...r.chanceOneIn])));
+check("RARITIES 5 pertama == LIVE", eq(
+  RARITIES.slice(0, 5).map((r) => [r.id, r.base, ...r.chanceOneIn]),
+  LIVE.rarities.map((r) => [r.id, r.base, ...r.chanceOneIn])));
 check("ZONES 16 (8 LIVE + 8 V1)", ZONES.length === 16 &&
   eq(ZONES.slice(0, 8).map((z) => [z.id, z.mult, z.cost]),
     LIVE.zones.map((z) => [z.id, z.mult, z.cost])) &&
@@ -87,9 +92,9 @@ check("permata achievement lama == LIVE", ACHIEVEMENTS
   .filter((a) => a.id in LIVE.achievementGems)
   .every((a) => a.gems ===
     LIVE.achievementGems[a.id as keyof typeof LIVE.achievementGems]));
-check("60 achievement, total permata 69 lama + 402 baru = 471",
-  ACHIEVEMENTS.length === 60 &&
-  ACHIEVEMENTS.reduce((sum, a) => sum + a.gems, 0) === 471);
+check("61 achievement, total permata 69 lama + 452 baru = 521",
+  ACHIEVEMENTS.length === 61 &&
+  ACHIEVEMENTS.reduce((sum, a) => sum + a.gems, 0) === 521);
 
 /* 3. Rumus engine == rumus balance.ts pada state contoh. */
 let CALM = 1798656000000;
@@ -116,8 +121,10 @@ check("clickMult", near(clickMult(s), clickMultFor(12)));
 check("tasMult", near(tasMultOf(s), tasMultFor(6)));
 check("castMs", near(castMs(s), castMsFor(10)));
 check("critChance", near(critChance(s), critChanceFor(9)));
-check("rarityWeights zona 4 = v1 + Ilahi/Kosmik 0",
-  eq(rarityWeights(s), [...v1RarityWeightsFor(8, 4).slice(0, 5), 0, 0]));
+check("rarityWeights zona 4 = agregat v1 (Secret/Divine/Lost 0)",
+  eq(rarityWeights(s), v1RarityWeightsFor(8, 4)) &&
+  rarityWeights(s)[5] === 0 && rarityWeights(s)[6] === 0 &&
+  rarityWeights(s)[7] === 0);
 check("bulkCost", bulkCost(45, 50, 10) === bulkCostFor(45, 50, 10));
 check("prestigeGain", prestigeGain(s) === prestigeGainFor(s.runEarned));
 check("goldenBonus komponen cps 30x", goldenBonus(s) >= 30 * cpsOf(s));
@@ -145,16 +152,20 @@ check("bos menyusut harian", bossDailyFactorFor(0) === 1 &&
 /* 4. Struktur V1 siap ditambah tanpa migrasi merusak. */
 check("V1 zona 16", V1_ZONES.length === 16);
 check("V1 pembantu 16 tier", V1_GENERATORS.length === 16);
-check("V1 rarity 7", V1.rarities.length === 7);
-check("hitungan ikan 100 (slot Ilahi 13-14, Kosmik 15-16, rahasia 1/2/1)", (() => {
-  const counts = [16, 16, 16, 16, 14, 2, 0]; // slot 1-5: zona 13-14 Ilahi
-  for (const r of V1.sixthFishRarity) counts[r] = (counts[r] ?? 0) + 1;
-  counts[4] = (counts[4] ?? 0) + 2; // rahasia Mitos x2
-  counts[5] = (counts[5] ?? 0) + 1; // rahasia Ilahi x1
-  counts[6] = (counts[6] ?? 0) + 1; // rahasia Kosmik x1
-  return eq(counts, [16, 20, 20, 20, 18, 3, 3]) &&
-    counts.reduce((a, b) => a + b, 0) === 100;
+check("V1 rarity 8 (Iconic ke-8)", V1.rarities.length === 8);
+check("hitungan ikan 130 (126 zona + 4 Forgotten)", (() => {
+  const counts = [0, 0, 0, 0, 0, 0, 0, 0];
+  for (const f of ALL_FISH) {
+    const idx = RARITIES.findIndex((r) => r.id === f.rarityId);
+    counts[idx] = (counts[idx] ?? 0) + 1;
+  }
+  return eq(counts, [39, 21, 17, 16, 14, 8, 8, 7]) &&
+    counts.reduce((a, b) => a + b, 0) === 130;
 })());
+check("rentang base chance 8 rarity persis permintaan", eq(
+  V1.rarities.map((r) => [...r.chanceOneIn]),
+  [[2, 26], [50, 125], [250, 750], [1000, 4500], [7109, 25000],
+   [1508544, 5000000], [2650000, 10700000], [5000000, 20000000]]));
 check("EV mutasi dasar ~1,126", Math.abs(mutationEvFor(1) - 1.126) < 0.001,
   `dapat ${mutationEvFor(1)}`);
 check("mutiara gerbang zona 8 (Giliran 5)", pearlGainFor(1e25, 7) === 0 && pearlGainFor(1e25, 8) === 11);
@@ -174,7 +185,44 @@ check("pity mutasi: 199->x1, 200->x2, cap x8",
   mutationPityFactorFor(100000) === 8);
 check("total peluang mutasi dibatasi 60%",
   mutationChancesFor(4, 100000).reduce((a, b) => a + b, 0) <= 0.6 + 1e-12);
-check("ikan keenam berbagi bobot 35%", G6.sixthFishShare === 0.35);
+check("base chance per ikan di dalam rentang rarity-nya", (() => {
+  return ZONES.every((zone, zi) => {
+    const chances = zoneFishChances(zi + 1);
+    return zone.fish.length === chances.length && zone.fish.every((f, fi) => {
+      const rarity = RARITIES.find((r) => r.id === f.rarityId);
+      const oneIn = chances[fi]?.oneIn ?? 0;
+      return !!rarity && chances[fi]?.rarityIdx ===
+        RARITIES.findIndex((r) => r.id === f.rarityId) &&
+        oneIn >= rarity.chanceOneIn[0] && oneIn <= rarity.chanceOneIn[1];
+    });
+  });
+})());
+check("Lost hanya zona 10-16, 5 juta sampai maks 20 juta",
+  ZONES.every((zone, zi) => {
+    const lost = zone.fish.filter((f) => f.rarityId === "iconic");
+    const lostNames = [
+      "Obsidian Leviathan", "Aether Manta", "Mistborn Kraken",
+      "Solaris Megalodon", "Prism Leviathan", "Astral Seraph",
+      "Singularity Whale",
+    ];
+    return zi < 9 ? lost.length === 0
+      : lost.length === 1 && lost[0]?.name === lostNames[zi - 9];
+  }) &&
+  fishChanceOneIn(10, 8) === 5000000 &&
+  fishChanceOneIn(13, 8) === 10000000 &&
+  fishChanceOneIn(16, 8) === 20000000 &&
+  [10, 11, 12, 13, 14, 15, 16].every((z) =>
+    (fishChanceOneIn(z, 8) ?? Infinity) <= 20000000) &&
+  fishChanceOneIn(9, 8) === null);
+check("Secret/Divine hanya zona 10-16, ujung rentang persis",
+  ZONES.every((zone, zi) => zi < 9
+    ? zone.fish.every((f) => f.rarityId !== "kosmik" && f.rarityId !== "ilahi")
+    : zone.fish.some((f) => f.rarityId === "kosmik") &&
+      zone.fish.some((f) => f.rarityId === "ilahi")) &&
+  fishChanceOneIn(10, 6) === 1508544 &&
+  fishChanceOneIn(16, 6) === 5000000 &&
+  fishChanceOneIn(10, 7) === 2650000 &&
+  fishChanceOneIn(16, 7) === 10700000);
 check("mekanik zona sim 9-16",
   zoneMechanicSimMultFor(8) === 1 && zoneMechanicSimMultFor(9) > 1 &&
   zoneMechanicSimMultFor(16) > 1 && zoneMechanicSimMultFor(17) === 1);

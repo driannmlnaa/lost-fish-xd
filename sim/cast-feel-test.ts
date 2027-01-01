@@ -190,7 +190,7 @@ for (const base of [1500, 420]) {
   check("fxVibrate rusak diabaikan, save tidak ditolak",
     broken.ok && broken.state.fxVibrate === true);
   check("tombol Getar di Pengaturan",
-    settings.includes("Matikan getar") &&
+    settings.includes("Turn off vibration") &&
     settings.includes("controller.setFxVibrate"));
   check("getar controller menghormati sakelar",
     controller.includes("getGameState()?.fxVibrate"));
@@ -200,7 +200,7 @@ for (const base of [1500, 420]) {
   const autoBlock = controller.slice(
     controller.indexOf("Auto-cast: 1 lemparan per interval"));
   check("auto-cast senyap tanpa pamer/getar",
-    autoBlock.includes('showCatchCard(result.data, result.value, "AUTO-CAST • DILEWATI", true') &&
+    autoBlock.includes('showCatchCard(result.data, result.value, "AUTO-CAST • SKIPPED", true') &&
     !autoBlock.slice(0, 900).includes("vibrateCast") &&
     !autoBlock.slice(0, 900).includes("setCastFx"));
 }

@@ -17,9 +17,10 @@ import {
 } from "../data/systems";
 import { dailyKeyAt } from "../data/world";
 import { cpsOf, petCatchValue } from "./economy";
+import { fmt } from "./format";
 import {
-  petAdoptCost, petLevel, petLevelUpCost, specimenProtected,
-  systemUnlocked,
+  aquariumBonus, petAdoptCost, petLevel, petLevelUpCost,
+  specimenProtected, systemUnlocked,
 } from "./systemEconomy";
 import type {
   AquariumLane, AquariumLayoutEntry, AquariumThemeId,
@@ -67,7 +68,7 @@ export function toggleFavorite(
   const exists = (inAquarium
     ? s.systems.aquarium.displays : s.systems.inventory)
     .some((x) => x.uid === uid);
-  if (!exists) return fail(s, "Spesimen tidak ditemukan.");
+  if (!exists) return fail(s, "Specimen not found.");
   return done({
     ...s,
     systems: {
@@ -79,7 +80,7 @@ export function toggleFavorite(
           : s.systems.aquarium.displays,
       },
     },
-  }, "Favorit diperbarui.");
+  }, "Favorite updated.");
 }
 
 /* Lepas spesimen kembali ke air: tanpa koin. Terlindung butuh
@@ -88,9 +89,9 @@ export function releaseSpecimen(
   s: GameState, uid: string, confirmed: boolean,
 ): SystemActionResult {
   const specimen = s.systems.inventory.find((x) => x.uid === uid);
-  if (!specimen) return fail(s, "Spesimen tidak ada di keranjang.");
+  if (!specimen) return fail(s, "That specimen is not in the backpack.");
   if (specimenProtected(specimen) && !confirmed) {
-    return fail(s, "Spesimen favorit/rekor: konfirmasi dulu sebelum melepas.");
+    return fail(s, "Favorite/record specimen: confirm before releasing it.");
   }
   return done({
     ...s,
@@ -98,7 +99,26 @@ export function releaseSpecimen(
       ...s.systems,
       inventory: s.systems.inventory.filter((x) => x.uid !== uid),
     },
-  }, `${fishById(specimen.fishId)?.name ?? "Ikan"} dilepas kembali.`);
+  }, `${fishById(specimen.fishId)?.name ?? "Fish"} was released.`);
+}
+
+/* Release All: lepas semua spesimen keranjang sekaligus,
+   kecuali favorit/rekor yang selalu dijaga (sama seperti
+   masak otomatis dan isi akuarium otomatis). Tanpa koin. */
+export function releaseAllSpecimens(s: GameState): SystemActionResult {
+  const kept = s.systems.inventory.filter(specimenProtected);
+  const released = s.systems.inventory.length - kept.length;
+  if (released <= 0) {
+    return fail(s, s.systems.inventory.length > 0
+      ? "Only favorites/records are in the backpack — they are kept safe. Release them one by one if you really want."
+      : "The backpack is empty.");
+  }
+  return done({
+    ...s,
+    systems: { ...s.systems, inventory: kept },
+  }, `Released ${released} fish back into the water.` +
+    (kept.length > 0
+      ? ` ${kept.length} favorite/record kept safe.` : ""));
 }
 
 /* ---------- Pet ---------- */
@@ -107,11 +127,11 @@ export function adoptPet(
   s: GameState, id: PetRoleId, nowMs: number,
 ): SystemActionResult {
   if (!systemUnlocked(s, "pet")) {
-    return fail(s, `Buka zona ${G8.pet.unlockZone} dulu untuk mengadopsi pet.`);
+    return fail(s, `Unlock Zone ${G8.pet.unlockZone} first to adopt a pet.`);
   }
-  if (s.systems.pet.owned[id]) return fail(s, "Pet ini sudah diadopsi.");
+  if (s.systems.pet.owned[id]) return fail(s, "This pet is already adopted.");
   const cost = petAdoptCost(s);
-  if (s.coins < cost) return fail(s, "Koin belum cukup untuk adopsi.");
+  if (s.coins < cost) return fail(s, "Not enough coins for adoption.");
   const def = petById(id);
   return done({
     ...s,
@@ -125,17 +145,17 @@ export function adoptPet(
         },
         activeId: id,
         nextCatchAt: nowMs + petRoleParams(id).intervalSec * 1000,
-        lastCatchText: `${def.name} bergabung di dermaga.`,
+        lastCatchText: `${def.name} joined the dock.`,
       },
     },
-  }, `${def.name} si ${def.species} diadopsi dan jadi pet aktif.`);
+  }, `${def.name} the ${def.species} was adopted and is now your active pet.`);
 }
 
 export function setActivePet(
   s: GameState, id: PetRoleId, nowMs: number,
 ): SystemActionResult {
-  if (!s.systems.pet.owned[id]) return fail(s, "Pet belum diadopsi.");
-  if (s.systems.pet.activeId === id) return fail(s, "Pet ini sudah aktif.");
+  if (!s.systems.pet.owned[id]) return fail(s, "That pet is not adopted yet.");
+  if (s.systems.pet.activeId === id) return fail(s, "This pet is already active.");
   /* Ganti pet mereset timer tangkapan: tidak bisa farming dengan
      berganti-ganti pet yang timernya hampir habis. */
   return done({
@@ -148,19 +168,37 @@ export function setActivePet(
         nextCatchAt: nowMs + petRoleParams(id).intervalSec * 1000,
       },
     },
-  }, `${petById(id).name} sekarang pet aktif. Timer tangkapannya mulai dari awal.`);
+  }, `${petById(id).name} is now your active pet. Its catch timer starts over.`);
+}
+
+export function unequipPet(
+  s: GameState, id: PetRoleId,
+): SystemActionResult {
+  if (s.systems.pet.activeId !== id) {
+    return fail(s, "This pet is not equipped.");
+  }
+  /* Unequip: tidak ada pet aktif, timer tangkapan berhenti.
+     Equip lagi nanti mereset timer dari awal (setActivePet),
+     jadi tidak bisa farming dengan equip/unequip berulang. */
+  return done({
+    ...s,
+    systems: {
+      ...s.systems,
+      pet: { ...s.systems.pet, activeId: null, nextCatchAt: 0 },
+    },
+  }, `${petById(id).name} was unequipped. No pet is active now.`);
 }
 
 export function levelUpPet(
   s: GameState, id: PetRoleId,
 ): SystemActionResult {
   const progress = s.systems.pet.owned[id];
-  if (!progress) return fail(s, "Pet belum diadopsi.");
+  if (!progress) return fail(s, "That pet is not adopted yet.");
   if (progress.level >= G8.pet.maxLevel) {
-    return fail(s, "Level pet sudah maksimum.");
+    return fail(s, "Pet level is already maxed.");
   }
   const cost = petLevelUpCost(s, id);
-  if (s.coins < cost) return fail(s, "Koin belum cukup untuk naik level.");
+  if (s.coins < cost) return fail(s, "Not enough coins to level up.");
   const level = progress.level + 1;
   const milestone = petById(id).milestones.find((m) => m.level === level);
   return done({
@@ -177,8 +215,8 @@ export function levelUpPet(
       },
     },
   }, milestone
-    ? `${petById(id).name} naik ke level ${level}. Kemampuan baru: ${milestone.text}`
-    : `${petById(id).name} naik ke level ${level}.`);
+    ? `${petById(id).name} reached level ${level}. New ability: ${milestone.text}`
+    : `${petById(id).name} reached level ${level}.`);
 }
 
 /* Tangkapan pet berkala. Nilai dari rata-rata tangkapan zona aktif;
@@ -190,9 +228,9 @@ export function petCatch(
   s: GameState, nowMs: number, rng: () => number = Math.random,
 ): SystemActionResult {
   const id = s.systems.pet.activeId;
-  if (!id) return fail(s, "Belum ada pet aktif.");
+  if (!id) return fail(s, "No active pet yet.");
   if (nowMs < s.systems.pet.nextCatchAt) {
-    return fail(s, "Pet masih berburu.");
+    return fail(s, "Your pet is still hunting.");
   }
   const params = petRoleParams(id);
   const level = petLevel(s, id);
@@ -236,7 +274,7 @@ export function petCatch(
       ...specimenFromCatch(s, data, value, "pet", nowMs),
       favorite: false, record: false,
     };
-    const text = `${petById(id).name} membawa pulang ${fish.name} ke keranjang.`;
+    const text = `${petById(id).name} brought a ${fish.name} home to the backpack.`;
     return done({
       ...s,
       systems: {
@@ -248,7 +286,7 @@ export function petCatch(
     }, text);
   }
 
-  const text = `${petById(id).name} menangkap ikan dan menjualnya untukmu.`;
+  const text = `${petById(id).name} caught a fish and sold it for you.`;
   return done({
     ...earn(s, value),
     systems: {
@@ -277,7 +315,7 @@ export function recordPetGoldenHelp(s: GameState): GameState {
             xp: progress.xp + 3,
           },
         },
-        lastCatchText: `${petById(id).name} mengambilkan Ikan Emas untukmu.`,
+        lastCatchText: `${petById(id).name} fetched a Golden Fish for you.`,
       },
     },
   };
@@ -299,14 +337,14 @@ export function buyFacilityLevel(
   const systemId = kind === "aquarium" ? "akuarium"
     : kind === "cooking" ? "masak" : "pasar";
   if (!systemUnlocked(s, systemId)) {
-    return fail(s, `Buka zona ${unlockZone} dulu.`);
+    return fail(s, `Unlock Zone ${unlockZone} first.`);
   }
   const level = s.systems[kind].level;
-  if (level >= G8[kind].maxLevel) return fail(s, "Level fasilitas sudah maksimum.");
+  if (level >= G8[kind].maxLevel) return fail(s, "Facility level is already maxed.");
   const cost = facilityCost(kind, level);
-  if (s.coins < cost) return fail(s, "Koin belum cukup.");
+  if (s.coins < cost) return fail(s, "Not enough coins yet.");
   const names = {
-    aquarium: "Akuarium", cooking: "Dapur Masak", market: "Pasar Ikan",
+    aquarium: "Aquarium", cooking: "Kitchen", market: "Fish Market",
   } as const;
   return done({
     ...s,
@@ -316,8 +354,8 @@ export function buyFacilityLevel(
       [kind]: { ...s.systems[kind], level: level + 1 },
     },
   }, level === 0
-    ? `${names[kind]} dibangun (level 1).`
-    : `${names[kind]} naik ke level ${level + 1}.`);
+    ? `${names[kind]} built (level 1).`
+    : `${names[kind]} reached level ${level + 1}.`);
 }
 
 /* ---------- Akuarium ---------- */
@@ -326,11 +364,11 @@ export function displaySpecimen(
   s: GameState, uid: string,
 ): SystemActionResult {
   const specimen = s.systems.inventory.find((x) => x.uid === uid);
-  if (!specimen) return fail(s, "Spesimen tidak ada di keranjang.");
+  if (!specimen) return fail(s, "That specimen is not in the backpack.");
   const slots = aquariumSlotsFor(s.systems.aquarium.level);
-  if (slots <= 0) return fail(s, "Bangun Akuarium dulu.");
+  if (slots <= 0) return fail(s, "Build the Aquarium first.");
   if (s.systems.aquarium.displays.length >= slots) {
-    return fail(s, "Akuarium penuh. Naikkan level atau kembalikan pajangan lain.");
+    return fail(s, "The aquarium is full. Level it up or return another display.");
   }
   const lane: AquariumLane =
     (["atas", "tengah", "bawah"] as const)[
@@ -351,14 +389,14 @@ export function displaySpecimen(
       },
       stats: { ...s.systems.stats, displayed: s.systems.stats.displayed + 1 },
     },
-  }, `${fishById(specimen.fishId)?.name ?? "Ikan"} dipajang di akuarium.`);
+  }, `${fishById(specimen.fishId)?.name ?? "Fish"} is now displayed in the aquarium.`);
 }
 
 export function undisplaySpecimen(
   s: GameState, uid: string,
 ): SystemActionResult {
   const specimen = s.systems.aquarium.displays.find((x) => x.uid === uid);
-  if (!specimen) return fail(s, "Spesimen tidak sedang dipajang.");
+  if (!specimen) return fail(s, "That specimen is not on display.");
   /* Boleh melebihi cap keranjang: tangkapan baru tidak disimpan
      sampai inventaris kembali di bawah cap. */
   const layout = { ...(s.systems.aquarium.layout ?? {}) };
@@ -374,7 +412,7 @@ export function undisplaySpecimen(
         layout,
       },
     },
-  }, `${fishById(specimen.fishId)?.name ?? "Ikan"} dikembalikan ke keranjang.`);
+  }, `${fishById(specimen.fishId)?.name ?? "Fish"} was returned to the backpack.`);
 }
 
 /* Isi slot kosong dari keranjang dengan pilihan terbaik menurut
@@ -382,7 +420,7 @@ export function undisplaySpecimen(
    otomatisasi diam-diam; spesimen favorit/rekor tidak dipilih. */
 export function autoFillAquarium(s: GameState): SystemActionResult {
   const slots = aquariumSlotsFor(s.systems.aquarium.level);
-  if (slots <= 0) return fail(s, "Bangun Akuarium dulu.");
+  if (slots <= 0) return fail(s, "Build the Aquarium first.");
   let displays = [...s.systems.aquarium.displays];
   let inventory = [...s.systems.inventory];
   let added = 0;
@@ -405,8 +443,8 @@ export function autoFillAquarium(s: GameState): SystemActionResult {
   }
   if (added === 0) {
     return fail(s, displays.length >= slots
-      ? "Akuarium sudah penuh."
-      : "Tidak ada spesimen bebas di keranjang (favorit/rekor tidak dipilih otomatis).");
+      ? "The aquarium is already full."
+      : "No free specimens in the backpack (favorites/records are not picked automatically).");
   }
   return done({
     ...s,
@@ -426,7 +464,158 @@ export function autoFillAquarium(s: GameState): SystemActionResult {
       },
       stats: { ...s.systems.stats, displayed: s.systems.stats.displayed + added },
     },
-  }, `${added} spesimen dipajang dari keranjang.`);
+  }, `${added} specimens displayed from the backpack.`);
+}
+
+/* Equip Best (permintaan Andrian 1 Jan 2027): susun ulang
+   isi akuarium jadi set terbaik dari gabungan display +
+   backpack. Greedy per slot memaksimalkan bonus akuarium
+   ASLI (bonus slot terisi + set diversitas, dihitung
+   aquariumBonus yang sama dengan ekonomi), seri dipecah
+   kualitas spesimen (rarity, mutasi, signature, rekor,
+   nilai). Favorit/rekor BOLEH dipilih — ditampilkan itu
+   aman, tidak dikonsumsi; yang kalah tukar kembali ke
+   backpack, tidak ada yang hilang. Layout per spesimen
+   dipertahankan. */
+export function equipBestAquarium(s: GameState): SystemActionResult {
+  const slots = aquariumSlotsFor(s.systems.aquarium.level);
+  if (slots <= 0) return fail(s, "Build the Aquarium first.");
+  const pool = [
+    ...s.systems.aquarium.displays,
+    ...s.systems.inventory,
+  ];
+  if (pool.length === 0) {
+    return fail(s, "No specimens yet — catch fish and keep them in the backpack first.");
+  }
+  const bonusOf = (displays: Specimen[]): number => aquariumBonus({
+    ...s,
+    systems: {
+      ...s.systems,
+      aquarium: { ...s.systems.aquarium, displays },
+    },
+  });
+  const quality = (x: Specimen): number =>
+    rarityIndex(x.rarityId) * 1000 +
+    (x.mutationId
+      ? 300 + Math.log10(Math.max(1, mutationById(x.mutationId).valueMult)) * 120
+      : 0) +
+    (fishById(x.fishId)?.sixth ? 180 : 0) +
+    (x.record ? 220 : 0) +
+    (x.favorite ? 60 : 0) +
+    Math.log10(Math.max(1, x.baseValue)) * 12 +
+    Math.min(40, x.weightKg);
+  /* Objektif: bonus asli diutamakan mutlak, kualitas
+     spesimen pemecah seri. Multi-start (set sekarang,
+     top-kualitas, greedy marginal) + hill-climb tukar
+     satu-satu: bonus hasil tidak pernah di bawah bonus
+     set sekarang, dan set bonus (mis. 4 ikan se-zona)
+     tidak dikorbankan demi ikan cantik. */
+  const objective = (displays: Specimen[]): number =>
+    bonusOf(displays) * 10000000 +
+    displays.reduce((sum, d) => sum + quality(d), 0);
+  const greedyFill = (start: Specimen[]): Specimen[] => {
+    const set = [...start];
+    const rest = pool.filter((x) => !set.some((d) => d.uid === x.uid));
+    while (set.length < slots && rest.length > 0) {
+      const baseBonus = bonusOf(set);
+      let bestIdx = 0;
+      let bestScore = -Infinity;
+      for (let i = 0; i < rest.length; i++) {
+        const candidate = rest[i]!;
+        const score =
+          (bonusOf([...set, candidate]) - baseBonus) * 10000000 +
+          quality(candidate);
+        if (score > bestScore) {
+          bestScore = score;
+          bestIdx = i;
+        }
+      }
+      set.push(rest.splice(bestIdx, 1)[0]!);
+    }
+    return set;
+  };
+  const hillClimb = (start: Specimen[]): Specimen[] => {
+    let set = [...start];
+    let bestObjective = objective(set);
+    for (let iter = 0; iter < 48; iter++) {
+      const outside = pool.filter(
+        (x) => !set.some((d) => d.uid === x.uid));
+      let improved: Specimen[] | null = null;
+      let improvedObjective = bestObjective;
+      for (let i = 0; i < set.length; i++) {
+        for (const candidate of outside) {
+          const trial = set.map((d, j) => (j === i ? candidate : d));
+          const value = objective(trial);
+          if (value > improvedObjective + 0.001) {
+            improvedObjective = value;
+            improved = trial;
+          }
+        }
+      }
+      if (!improved) break;
+      set = improved;
+      bestObjective = improvedObjective;
+    }
+    return set;
+  };
+  const byQuality = [...pool]
+    .sort((a, b) => quality(b) - quality(a))
+    .slice(0, slots);
+  const starts = [
+    greedyFill(s.systems.aquarium.displays.slice(0, slots)),
+    byQuality,
+    greedyFill([]),
+  ];
+  let chosen = starts[0]!;
+  let chosenObjective = -Infinity;
+  for (const start of starts) {
+    const climbed = hillClimb(start);
+    const value = objective(climbed);
+    if (value > chosenObjective) {
+      chosenObjective = value;
+      chosen = climbed;
+    }
+  }
+  /* Urutkan display terbaik dulu. */
+  chosen = [...chosen].sort((a, b) => quality(b) - quality(a));
+  const remaining = pool.filter(
+    (x) => !chosen.some((d) => d.uid === x.uid));
+  const beforeIds = new Set(s.systems.aquarium.displays.map((d) => d.uid));
+  const afterIds = new Set(chosen.map((d) => d.uid));
+  const sameSet = beforeIds.size === afterIds.size &&
+    [...beforeIds].every((uid) => afterIds.has(uid));
+  if (sameSet) {
+    return fail(s,
+      "The aquarium already shows your best set " +
+      `(+${(bonusOf(chosen) * 100).toFixed(1)}% bonus).`);
+  }
+  const newlyDisplayed = chosen.filter((d) => !beforeIds.has(d.uid)).length;
+  const swappedBack = s.systems.aquarium.displays
+    .filter((d) => !afterIds.has(d.uid)).length;
+  return done({
+    ...s,
+    systems: {
+      ...s.systems,
+      inventory: remaining,
+      aquarium: {
+        ...s.systems.aquarium,
+        displays: chosen,
+        layout: Object.fromEntries(chosen.map((d, i) => [
+          d.uid,
+          (s.systems.aquarium.layout ?? {})[d.uid] ?? {
+            lane: (["atas", "tengah", "bawah"] as const)[i % 3] ?? "tengah",
+            size: 2 as const, flip: false,
+          },
+        ])),
+      },
+      stats: {
+        ...s.systems.stats,
+        displayed: s.systems.stats.displayed + newlyDisplayed,
+      },
+    },
+  }, `Equip Best: ${chosen.length} best specimens displayed` +
+    (swappedBack > 0 ? `, ${swappedBack} swapped back to the backpack` : "") +
+    `. Aquarium bonus +${(bonusOf(chosen) * 100).toFixed(1)}%.`);
 }
 
 
@@ -442,14 +631,14 @@ export function moveDisplay(
 ): SystemActionResult {
   const displays = [...s.systems.aquarium.displays];
   const index = displays.findIndex((x) => x.uid === uid);
-  if (index < 0) return fail(s, "Spesimen tidak sedang dipajang.");
+  if (index < 0) return fail(s, "That specimen is not on display.");
   const target = index + direction;
   if (target < 0 || target >= displays.length) {
     return fail(s, direction < 0
-      ? "Sudah paling kiri di tank." : "Sudah paling kanan di tank.");
+      ? "Already at the far left of the tank." : "Already at the far right of the tank.");
   }
   const [moved] = displays.splice(index, 1);
-  if (!moved) return fail(s, "Spesimen tidak sedang dipajang.");
+  if (!moved) return fail(s, "That specimen is not on display.");
   displays.splice(target, 0, moved);
   return done({
     ...s,
@@ -457,14 +646,14 @@ export function moveDisplay(
       ...s.systems,
       aquarium: { ...s.systems.aquarium, displays },
     },
-  }, `${fishById(moved.fishId)?.name ?? "Ikan"} digeser ke posisi ${target + 1} dari ${displays.length}.`);
+  }, `${fishById(moved.fishId)?.name ?? "Fish"} moved to position ${target + 1} of ${displays.length}.`);
 }
 
 export function setDisplayLayout(
   s: GameState, uid: string, patch: Partial<AquariumLayoutEntry>,
 ): SystemActionResult {
   const index = s.systems.aquarium.displays.findIndex((x) => x.uid === uid);
-  if (index < 0) return fail(s, "Spesimen tidak sedang dipajang.");
+  if (index < 0) return fail(s, "That specimen is not on display.");
   const current: AquariumLayoutEntry = (s.systems.aquarium.layout ?? {})[uid] ?? {
     lane: (["atas", "tengah", "bawah"] as const)[index % 3] ?? "tengah",
     size: 2, flip: false,
@@ -485,17 +674,17 @@ export function setDisplayLayout(
         layout: { ...(s.systems.aquarium.layout ?? {}), [uid]: next },
       },
     },
-  }, "Tata pajangan diperbarui.");
+  }, "Display layout updated.");
 }
 
 export function setAquariumTheme(
   s: GameState, themeId: AquariumThemeId,
 ): SystemActionResult {
   const theme = aquariumThemeById(themeId);
-  if (theme.id !== themeId) return fail(s, "Tema akuarium tidak dikenal.");
+  if (theme.id !== themeId) return fail(s, "Unknown aquarium theme.");
   if (s.highestZoneEver < theme.unlockZone) {
     return fail(s,
-      `Tema ${theme.name} terbuka sesudah mencapai zona ${theme.unlockZone} ${ZONES[theme.unlockZone - 1]?.name ?? ""}.`);
+      `The ${theme.name} theme unlocks after reaching Zone ${theme.unlockZone} ${ZONES[theme.unlockZone - 1]?.name ?? ""}.`);
   }
   return done({
     ...s,
@@ -503,22 +692,22 @@ export function setAquariumTheme(
       ...s.systems,
       aquarium: { ...s.systems.aquarium, theme: theme.id },
     },
-  }, `Tema akuarium diganti ke ${theme.name}.`);
+  }, `Aquarium theme changed to ${theme.name}.`);
 }
 
 export function toggleAquariumDecor(
   s: GameState, decorId: string,
 ): SystemActionResult {
   const def = aquariumDecorById(decorId);
-  if (!def) return fail(s, "Dekorasi tidak dikenal.");
+  if (!def) return fail(s, "Unknown decoration.");
   const installed = (s.systems.aquarium.decor ?? []).includes(decorId);
   if (!installed && s.highestZoneEver < def.unlockZone) {
     return fail(s,
-      `${def.name} terbuka sesudah mencapai zona ${def.unlockZone} ${ZONES[def.unlockZone - 1]?.name ?? ""}.`);
+      `${def.name} unlocks after reaching Zone ${def.unlockZone} ${ZONES[def.unlockZone - 1]?.name ?? ""}.`);
   }
   if (!installed && (s.systems.aquarium.decor ?? []).length >= AQUARIUM_DECOR_MAX) {
     return fail(s,
-      `Tank hanya muat ${AQUARIUM_DECOR_MAX} dekorasi. Lepas satu dulu sebelum memasang ${def.name}.`);
+      `The tank only fits ${AQUARIUM_DECOR_MAX} decorations. Remove one before installing ${def.name}.`);
   }
   const decor = installed
     ? (s.systems.aquarium.decor ?? []).filter((id) => id !== decorId)
@@ -529,7 +718,7 @@ export function toggleAquariumDecor(
       ...s.systems,
       aquarium: { ...s.systems.aquarium, decor },
     },
-  }, installed ? `${def.name} dilepas dari tank.` : `${def.name} dipasang di tank.`);
+  }, installed ? `${def.name} removed from the tank.` : `${def.name} installed in the tank.`);
 }
 
 /* ---------- Masak ---------- */
@@ -568,25 +757,25 @@ export function startCooking(
   s: GameState, recipeId: string, nowMs: number,
 ): SystemActionResult {
   const recipe = recipeById(recipeId);
-  if (!recipe) return fail(s, "Resep tidak dikenal.");
+  if (!recipe) return fail(s, "Unknown recipe.");
   if (!systemUnlocked(s, "masak")) {
-    return fail(s, `Buka zona ${G8.cooking.unlockZone} dulu untuk memasak.`);
+    return fail(s, `Unlock Zone ${G8.cooking.unlockZone} first to cook.`);
   }
   if (s.systems.cooking.level < recipe.unlockKitchenLevel) {
-    return fail(s, `Butuh Dapur level ${recipe.unlockKitchenLevel}.`);
+    return fail(s, `Needs Kitchen level ${recipe.unlockKitchenLevel}.`);
   }
   if (s.systems.cooking.queue) {
-    return fail(s, "Dapur sedang memasak. Ambil hidangan yang selesai dulu.");
+    return fail(s, "The kitchen is cooking. Collect the finished dish first.");
   }
   const dayKey = dailyKeyAt(nowMs);
   const cookedToday = s.systems.cooking.cookDayKey === dayKey
     ? s.systems.cooking.cookedToday : 0;
   if (cookedToday >= G8.cooking.maxCookPerDay) {
-    return fail(s, `Batas masak hari ini (${G8.cooking.maxCookPerDay} hidangan) sudah tercapai.`);
+    return fail(s, `Today's cooking limit (${G8.cooking.maxCookPerDay} dishes) has been reached.`);
   }
   const ingredients = pickIngredients(s, recipe);
   if (!ingredients) {
-    return fail(s, "Bahan di keranjang belum cukup (favorit/rekor tidak dipakai).");
+    return fail(s, "Not enough ingredients in the backpack (favorites/records are not used).");
   }
   const used = new Set(ingredients.map((x) => x.uid));
   return done({
@@ -619,14 +808,14 @@ export function claimDish(
   s: GameState, nowMs: number,
 ): SystemActionResult {
   const queue = s.systems.cooking.queue;
-  if (!queue) return fail(s, "Tidak ada hidangan di dapur.");
-  if (nowMs < queue.readyAt) return fail(s, "Hidangan belum matang.");
+  if (!queue) return fail(s, "There is no dish in the kitchen.");
+  if (nowMs < queue.readyAt) return fail(s, "The dish is not ready yet.");
   const recipe = recipeById(queue.recipeId);
-  if (!recipe) return fail(s, "Resep antrean tidak dikenal.");
+  if (!recipe) return fail(s, "Unknown queued recipe.");
   const totalDishes = Object.values(s.systems.cooking.dishes)
     .reduce((a, b) => a + b, 0);
   if (totalDishes >= G8.cooking.dishCap) {
-    return fail(s, `Lemari hidangan penuh (${G8.cooking.dishCap}). Pakai hidangan dulu.`);
+    return fail(s, `Dish cabinet is full (${G8.cooking.dishCap}). Use a dish first.`);
   }
   return done({
     ...s,
@@ -642,22 +831,22 @@ export function claimDish(
         totalCooked: s.systems.cooking.totalCooked + 1,
       },
     },
-  }, `${recipe.name} selesai dan masuk lemari hidangan.`);
+  }, `${recipe.name} is done and in the dish cabinet.`);
 }
 
 export function useDish(
   s: GameState, recipeId: string, nowMs: number,
 ): SystemActionResult {
   const recipe = recipeById(recipeId);
-  if (!recipe) return fail(s, "Resep tidak dikenal.");
+  if (!recipe) return fail(s, "Unknown recipe.");
   if ((s.systems.cooking.dishes[recipeId] ?? 0) <= 0) {
-    return fail(s, "Hidangan ini tidak ada di lemari.");
+    return fail(s, "That dish is not in the cabinet.");
   }
   const dayKey = dailyKeyAt(nowMs);
   const usedToday = s.systems.cooking.useDayKey === dayKey
     ? s.systems.cooking.usedToday : 0;
   if (usedToday >= G8.cooking.maxUsePerDay) {
-    return fail(s, `Batas memakai hidangan hari ini (${G8.cooking.maxUsePerDay}) sudah tercapai.`);
+    return fail(s, `Today's dish-use limit (${G8.cooking.maxUsePerDay}) has been reached.`);
   }
   const dishes = {
     ...s.systems.cooking.dishes,
@@ -673,7 +862,7 @@ export function useDish(
 
   if (recipe.category === "pet") {
     const petId = s.systems.pet.activeId;
-    if (!petId) return fail(s, "Adopsi dan aktifkan pet dulu.");
+    if (!petId) return fail(s, "Adopt and activate a pet first.");
     const progress = s.systems.pet.owned[petId]!;
     return done({
       ...s,
@@ -688,11 +877,11 @@ export function useDish(
           },
         },
       },
-    }, `${petById(petId).name} makan ${recipe.name}: +${G8.pet.foodXp} XP ikatan.`);
+    }, `${petById(petId).name} ate ${recipe.name}: +${G8.pet.foodXp} bond XP.`);
   }
 
   if (s.systems.cooking.level <= 0) {
-    return fail(s, "Bangun lagi Dapur Masak musim ini untuk memakai hidangan buff.");
+    return fail(s, "Rebuild the Kitchen this season to use buff dishes.");
   }
   const magnitude = G8.cooking.buffPerLevel *
     s.systems.cooking.level * recipe.factor;
@@ -728,7 +917,7 @@ export function useDish(
       ...s.systems,
       cooking: { ...cookingBase, buffs },
     },
-  }, `${recipe.name} dipakai: buff +${Math.round(Math.max(magnitude, existing?.magnitude ?? 0) * 100)}% selama ±${String(hours).replace(".", ",")} jam.`);
+  }, `${recipe.name} used: buff +${Math.round(Math.max(magnitude, existing?.magnitude ?? 0) * 100)}% for ±${String(hours)} hours.`);
 }
 
 /* ---------- Pasar ---------- */
@@ -781,10 +970,10 @@ export const marketPositionCap = (s: GameState, nowMs: number): number =>
 
 function marketGate(s: GameState): string | null {
   if (!systemUnlocked(s, "pasar")) {
-    return `Buka zona ${G8.market.unlockZone} dulu untuk berdagang.`;
+    return `Unlock Zone ${G8.market.unlockZone} first to trade.`;
   }
   if (s.systems.market.level <= 0) {
-    return "Bangun lisensi Pasar Ikan musim ini dulu.";
+    return "Build the Fish Market license this season first.";
   }
   return null;
 }
@@ -813,7 +1002,7 @@ export function buyMarketContract(
   const gate = marketGate(s);
   if (gate) return fail(s, gate);
   if (!Number.isFinite(spendCoins) || spendCoins <= 0) {
-    return fail(s, "Jumlah beli tidak valid.");
+    return fail(s, "Invalid buy amount.");
   }
   const quote = marketQuote(nowMs, 0);
   const askPrice = marketUnitPrice(quote.ask);
@@ -823,10 +1012,10 @@ export function buyMarketContract(
   const spend = Math.min(spendCoins, s.coins, remaining, positionRoom);
   if (spend <= 0) {
     return fail(s, remaining <= 0
-      ? "Cap transaksi pasar hari ini sudah habis."
+      ? "Today's market transaction cap is used up."
       : positionRoom <= 0
-        ? "Posisi kontrak sudah mencapai cap. Jual dulu sebelum beli lagi."
-        : "Koin belum cukup.");
+        ? "Contract position has reached the cap. Sell before buying more."
+        : "Not enough coins yet.");
   }
   const units = spend / askPrice;
   return done({
@@ -840,7 +1029,7 @@ export function buyMarketContract(
         costBasis: s.systems.market.costBasis + spend,
       },
     },
-  }, `Membeli kontrak kotak ikan. Indeks ${quote.index.toFixed(2).replace(".", ",")} (harga beli ${quote.ask.toFixed(2).replace(".", ",")}).`);
+  }, `Bought a fish-crate contract. Index ${quote.index.toFixed(2)} (buy price ${quote.ask.toFixed(2)}).`);
 }
 
 /* Jual kontrak senilai target koin (atau semua bila sellAll),
@@ -850,7 +1039,7 @@ export function sellMarketContract(
 ): SystemActionResult {
   const gate = marketGate(s);
   if (gate) return fail(s, gate);
-  if (s.systems.market.units <= 0) return fail(s, "Tidak ada kontrak untuk dijual.");
+  if (s.systems.market.units <= 0) return fail(s, "No contract to sell.");
   const quote = marketQuote(nowMs, 0);
   const bidPrice = marketUnitPrice(quote.bid);
   const positionValue = s.systems.market.units * bidPrice;
@@ -861,7 +1050,7 @@ export function sellMarketContract(
     positionValue, remaining,
   );
   if (proceeds <= 0) {
-    return fail(s, "Cap transaksi pasar hari ini sudah habis.");
+    return fail(s, "Today's market transaction cap is used up.");
   }
   const unitsSold = proceeds / bidPrice;
   const fraction = unitsSold / s.systems.market.units;
@@ -880,8 +1069,8 @@ export function sellMarketContract(
       },
     },
   }, profit >= 0
-    ? "Kontrak terjual dengan untung."
-    : "Kontrak terjual dengan rugi. Harga beli selalu di atas harga jual pada indeks yang sama.");
+    ? "Contract sold at a profit."
+    : "Contract sold at a loss. The buy price is always above the sell price at the same index.");
 }
 
 /* Jual satu spesimen keranjang di pasar: nilai dasar x indeks
@@ -894,15 +1083,15 @@ export function sellSpecimen(
   const gate = marketGate(s);
   if (gate) return fail(s, gate);
   const specimen = s.systems.inventory.find((x) => x.uid === uid);
-  if (!specimen) return fail(s, "Spesimen tidak ada di keranjang.");
+  if (!specimen) return fail(s, "That specimen is not in the backpack.");
   if (specimenProtected(specimen) && !confirmed) {
-    return fail(s, "Spesimen favorit/rekor: konfirmasi dulu sebelum menjual.");
+    return fail(s, "Favorite/record specimen: confirm before selling it.");
   }
   const quote = marketQuote(nowMs, 1 + rarityIndex(specimen.rarityId));
   const proceeds = specimen.baseValue * quote.bid;
   const { remaining } = marketTurnoverRemaining(s, nowMs);
   if (proceeds > remaining) {
-    return fail(s, "Nilai spesimen melebihi sisa cap transaksi hari ini. Tunggu besok atau naikkan level pasar.");
+    return fail(s, "The specimen's value exceeds today's remaining transaction cap. Wait until tomorrow or level up the market.");
   }
   const next = earn(s, proceeds);
   return done({
@@ -920,13 +1109,73 @@ export function sellSpecimen(
         specimensSold: s.systems.stats.specimensSold + 1,
       },
     },
-  }, `${fishById(specimen.fishId)?.name ?? "Ikan"} terjual di pasar (indeks ${rarityById(specimen.rarityId).name} ${quote.index.toFixed(2).replace(".", ",")}).`);
+  }, `${fishById(specimen.fishId)?.name ?? "Fish"} sold at the market (${rarityById(specimen.rarityId).name} index ${quote.index.toFixed(2)}).`);
 }
 
 export const specimenMarketValue = (
   specimen: Specimen, nowMs: number,
 ): number => specimen.baseValue *
   marketQuote(nowMs, 1 + rarityIndex(specimen.rarityId)).bid;
+
+/* Sell All: jual semua spesimen keranjang sekaligus di
+   pasar, kecuali favorit/rekor yang selalu dijaga. Dibatasi
+   cap turnover harian: yang termurah dijual duluan supaya
+   keranjang secepatnya kosong; yang tidak muat cap tetap di
+   keranjang dan dilaporkan, tidak dipotong diam-diam. */
+export function sellAllSpecimens(
+  s: GameState, nowMs: number,
+): SystemActionResult {
+  const gate = marketGate(s);
+  if (gate) return fail(s, gate);
+  const candidates = s.systems.inventory
+    .filter((x) => !specimenProtected(x));
+  const keptProtected = s.systems.inventory.length - candidates.length;
+  if (candidates.length === 0) {
+    return fail(s, s.systems.inventory.length > 0
+      ? "Only favorites/records are in the backpack — they are kept safe. Sell them one by one if you really want."
+      : "The backpack is empty.");
+  }
+  const priced = candidates
+    .map((specimen) => ({
+      specimen, proceeds: specimenMarketValue(specimen, nowMs),
+    }))
+    .sort((a, b) => a.proceeds - b.proceeds);
+  let budget = marketTurnoverRemaining(s, nowMs).remaining;
+  const soldUids = new Set<string>();
+  let total = 0;
+  let baseTotal = 0;
+  for (const { specimen, proceeds } of priced) {
+    if (proceeds > budget) continue;
+    soldUids.add(specimen.uid);
+    budget -= proceeds;
+    total += proceeds;
+    baseTotal += specimen.baseValue;
+  }
+  if (soldUids.size === 0) {
+    return fail(s, "Today's market transaction cap is used up. Wait until tomorrow or level up the market.");
+  }
+  const keptCap = candidates.length - soldUids.size;
+  const next = earn(s, total);
+  return done({
+    ...next,
+    systems: {
+      ...s.systems,
+      inventory: s.systems.inventory.filter((x) => !soldUids.has(x.uid)),
+      market: {
+        ...withTurnover(s, nowMs, total),
+        totalProfit: s.systems.market.totalProfit + (total - baseTotal),
+      },
+      stats: {
+        ...s.systems.stats,
+        specimensSold: s.systems.stats.specimensSold + soldUids.size,
+      },
+    },
+  }, `Sold ${soldUids.size} fish for ${fmt(total, s.notation)} coins.` +
+    (keptCap > 0
+      ? ` ${keptCap} kept: today's market cap is full.` : "") +
+    (keptProtected > 0
+      ? ` ${keptProtected} favorite/record kept safe.` : ""));
+}
 
 export const specimenLabel = (specimen: Specimen): string => {
   const fish = fishById(specimen.fishId);

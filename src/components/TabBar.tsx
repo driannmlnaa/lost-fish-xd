@@ -20,8 +20,8 @@ import { useGameSelector } from "../hooks/useGameStore";
    Joran (paling kiri), Item, Kru, Talenta, Dermaga. Beranda/Home tidak ada di
    menu karena tampilan default tanpa panel memang home;
    ketuk menu aktif lagi kembali ke home penuh.
-   Misi dan Pengaturan dari ikon HUD, Peta dari ikon di atas
-   Auto, Koleksi dari ikon adegan di bawah Pasar (panelnya
+   Misi dan Pengaturan dari ikon HUD, Peta dari banner
+   preview map kiri atas, Koleksi dari ikon adegan di bawah Pasar (panelnya
    tetap panel bawah yang sama). Dermaga terbuka bertahap:
    sebelum relevan tabnya terlihat bergembok, ketukan
    padanya menjelaskan syaratnya (onLocked), dan pemain lama
@@ -35,17 +35,19 @@ export type Tab = ScreenId;
    (ikon armada layar), Talenta = upgrade level
    (ikon satu panah ke atas). */
 const TABS: { id: MainTab; label: string; Icon: ComponentType<PixelIconProps> }[] = [
-  { id: "joran", label: "Joran", Icon: IconRod },
+  { id: "joran", label: "Rod", Icon: IconRod },
   { id: "item", label: "Item", Icon: IconMenuItem },
-  { id: "kru", label: "Kru", Icon: IconMenuCrew },
-  { id: "talenta", label: "Talenta", Icon: IconMenuUpgrade },
-  { id: "dermaga", label: "Dermaga", Icon: IconMenuDock },
+  { id: "kru", label: "Crew", Icon: IconMenuCrew },
+  { id: "talenta", label: "Talent", Icon: IconMenuUpgrade },
+  { id: "dermaga", label: "Dock", Icon: IconMenuDock },
 ];
 
 /* Badge tiap tab berlangganan boolean/jumlahnya sendiri, jadi tick
    koin tidak me-render ulang seluruh tab bar — hanya badge yang
    nilainya benar-benar berubah. */
-function TabBadge({ tab, buyAmt }: { tab: MainTab; buyAmt: BuyAmt }) {
+function TabBadge({ tab, buyAmt }: {
+  tab: MainTab; buyAmt: BuyAmt;
+}) {
   const badge = useGameSelector((s) => {
     if (!tabUnlock(s, tab).unlocked) return 0;
     if (tab === "peta") {
@@ -74,15 +76,20 @@ function TabBadge({ tab, buyAmt }: { tab: MainTab; buyAmt: BuyAmt }) {
           s.systems.inventory.length > 0) count += 1;
       if (systemUnlocked(s, "akuarium") && s.systems.aquarium.level === 0 &&
           s.coins >= G8.aquarium.baseCost) count += 1;
+      /* Badge adopsi hanya bila belum punya pet sama sekali:
+         unequip sengaja tidak memunculkan badge lagi. */
       if (systemUnlocked(s, "pet") && !s.systems.pet.activeId &&
+          Object.keys(s.systems.pet.owned).length === 0 &&
           s.coins >= G8.pet.baseCost) count += 1;
       return count;
     }
     return 0;
   }, 0);
   if (!badge) return null;
+  /* Badge alert selalu tanda seru (perlu upgrade = "!"),
+     bukan angka, di pojok ikon besar menu. */
   return (
-    <span className="ph-badge absolute right-[18%] top-0.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">{badge}</span>
+    <span className="ph-badge absolute -right-1 -top-5 z-20 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">!</span>
   );
 }
 
@@ -107,35 +114,43 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
       aria-pressed={active}
       aria-disabled={locked || undefined}
       aria-label={locked
-        ? `Menu ${label} terkunci. ${reason}`
+        ? `${label} menu locked. ${reason}`
         : active
-          ? `Tutup panel ${label}, kembali ke home penuh`
-          : `Buka panel ${label}, pemancing tetap terlihat di atas`}
+          ? `Close ${label} panel, back to full home`
+          : `Open ${label} panel, angler stays visible above`}
       data-tutorial={`tab-${id}`}
-      className={`ph-btn relative flex h-[48px] flex-col items-center justify-center gap-0 rounded-2xl px-1 text-[11px] font-bold ${
-        active ? "ph-nav-active"
-        : locked ? "ph-tab-blue opacity-70 saturate-50"
-        : "ph-tab-blue"}`}>
-      <span className="relative">
-        <Icon className="h-6 w-6" />
+      className={`ph-btn ph-menu-tile relative flex h-[54px] min-w-0 flex-col items-center justify-end overflow-visible px-0.5 pb-1.5 text-[11px] font-bold ${
+        active ? "ph-menu-tile-active"
+        : locked ? "opacity-75 saturate-50"
+        : ""}`}>
+      {/* Ikon menu jangan dihilangkan (permintaan Andrian
+          2 Jan 2027): ikon besar selalu tampil ngangkat
+          keluar tile biru, di home maupun saat panel
+          terbuka dan menu naik di atas isi panel. */}
+      <span className="ph-menu-icon pointer-events-none absolute -top-6 left-1/2 z-10 -translate-x-1/2">
+        <Icon className="h-12 w-12" />
         {locked && (
-          <Lock size={13} aria-hidden="true"
+          <Lock size={14} aria-hidden="true"
             className="absolute -bottom-1 -right-2 rounded-full bg-[#12163d] p-0.5 text-[#ffd23c]" />
         )}
       </span>
-      <span className="font-game leading-tight">{label}</span>
+      <span className="font-game relative z-10 leading-tight">{label}</span>
       <TabBadge tab={id} buyAmt={buyAmt} />
     </button>
   );
 }
 
-/* Menu setara semua: lebar, tinggi, ikon, label, dan garis
-   dasar sama persis untuk kelimanya, tidak ada yang menonjol.
-   Menu aktif/dipencet hanya latarnya kuning (ph-nav-active)
-   dengan teks gelap — tidak lebih tinggi, tidak terangkat,
-   ikon tidak keluar kotak. Saat panel terbuka menu ini di
-   tengah layar (di bawah adegan, di atas panel); safe-area
-   bawah hanya saat menu benar-benar di dasar layar. */
+/* Menu setara semua: lebar, tinggi tile, ikon, dan label sama
+   persis untuk kelimanya. Gayanya contoh menu game kiriman
+   Andrian: tile biru glossy tanpa card putih, ikon besar
+   ngangkat keluar di atas tile, pasir hanya strip alas di
+   bawah kotak menu (bukan background belakang menu).
+   Menu aktif tile-nya tetap biru sejajar menu lain (tidak naik),
+   outline kuning segala sisi.
+   Panel terbuka menu naik di atas isi panel (App) dengan
+   ikon besar tetap tampil dan ruang ikon pt-7 tetap —
+   tinggi menu tidak berubah saat panel membuka/menutup,
+   jadi tidak ada lompatan layout. */
 export function TabBar({ tab, buyAmt, onSelect, onLocked, atBottom = true }: {
   tab: ScreenId;
   buyAmt: BuyAmt;
@@ -144,15 +159,17 @@ export function TabBar({ tab, buyAmt, onSelect, onLocked, atBottom = true }: {
   atBottom?: boolean;
 }) {
   return (
-    <nav className={`${atBottom ? "pb-safe" : "pb-1.5"} shrink-0 bg-gradient-to-b from-[#fffdf4] to-[#ffefcf] border-t-2 border-[#7ea6e8] px-2 pt-1.5`}
-      aria-label="Menu game">
-      <div className="relative grid grid-cols-5 items-stretch gap-1.5">
+    <nav className={`ph-menu-bar ${atBottom ? "pb-safe" : ""} relative z-20 w-full px-2 pt-7`}
+      aria-label="Game menu">
+      <div className="relative grid w-full min-w-0 grid-cols-5 items-stretch gap-1.5">
         {TABS.map(({ id, label, Icon }) => (
           <TabButton key={id} id={id} label={label} Icon={Icon}
             active={tab === id} buyAmt={buyAmt}
             onSelect={onSelect} onLocked={onLocked} />
         ))}
       </div>
+      {/* Pasir hanya alas strip di bawah kotak menu. */}
+      <div className={`ph-menu-sand-strip -mx-2 ${atBottom ? "ph-menu-sand-strip-bottom" : ""}`} aria-hidden="true" />
     </nav>
   );
 }

@@ -23,18 +23,18 @@ export type ExpeditionRoute = {
 
 export const EXPEDITION_ROUTES: readonly ExpeditionRoute[] = [
   {
-    id: "tenang", name: "Arus Tenang",
-    desc: "Perairan dangkal berbintang. Hasil lebih kecil, bekal jauh lebih aman — cocok perjalanan santai.",
+    id: "tenang", name: "Calm Current",
+    desc: "−20% yield • −40% risk • −20% signature fish",
     fishIds: ["pari-embun-bintang", "kuda-laut-lentera"],
   },
   {
-    id: "karang", name: "Karang Berbintang",
-    desc: "Karang bercahaya di tepi galaksi. Seimbang: hasil, risiko, dan peluang ikan khas semuanya sedang.",
+    id: "karang", name: "Starry Reef",
+    desc: "+15% signature fish",
     fishIds: ["kakap-karang-galaksi", "belut-sutra-aurora"],
   },
   {
-    id: "palung", name: "Palung Gelap",
-    desc: "Turun ke gelap paling dalam. Hasil dan ikan khas terbaik, tetapi bekal cepat terkuras arus.",
+    id: "palung", name: "Dark Trench",
+    desc: "+35% yield • +50% risk • +30% signature fish",
     fishIds: ["hiu-gerhana", "naga-inti-semesta"],
   },
 ];
@@ -52,20 +52,20 @@ export type ExpeditionSupply = {
 
 export const EXPEDITION_SUPPLIES: readonly ExpeditionSupply[] = [
   {
-    id: "umpan-wangi", name: "Umpan Wangi Ekspedisi",
-    desc: "Peluang ikan khas ekspedisi naik besar di simpul karang dan pusaran.",
+    id: "umpan-wangi", name: "Expedition Scented Bait",
+    desc: "+60% signature fish",
   },
   {
-    id: "lampu-palung", name: "Lampu Palung",
-    desc: "Hasil koin semua simpul +20%, tetapi tidak membantu bekal maupun ikan khas.",
+    id: "lampu-palung", name: "Trench Lamp",
+    desc: "+20% yield",
   },
   {
-    id: "kotak-bekal", name: "Kotak Bekal Ekstra",
-    desc: "+2 bekal di awal perjalanan, hasil koin −10% karena perahu lebih berat.",
+    id: "kotak-bekal", name: "Extra Supply Box",
+    desc: "+2 supplies • −10% yield",
   },
   {
-    id: "senar-baja", name: "Senar Baja",
-    desc: "Risiko kehilangan bekal di simpul berbahaya separuh dari biasa.",
+    id: "senar-baja", name: "Steel Line",
+    desc: "−50% supply risk",
   },
 ];
 
@@ -75,7 +75,7 @@ export const expeditionSupplyById = (
   EXPEDITION_SUPPLIES.find((s) => s.id === id);
 
 /* Ikan khusus ekspedisi: tercatat di Jurnal Ekspedisi terpisah
-   dari koleksi 100 ikan zona, supaya koleksi zona yang sudah
+   dari koleksi ikan zona, supaya koleksi zona yang sudah
    lengkap tidak tiba-tiba bolong lagi oleh konten endgame.
    Rekor berat dan jumlah tangkapan tetap dicatat per ikan. */
 export type ExpeditionFish = {
@@ -92,39 +92,39 @@ export type ExpeditionFish = {
 
 export const EXPEDITION_FISH: readonly ExpeditionFish[] = [
   {
-    id: "pari-embun-bintang", name: "Pari Embun Bintang",
+    id: "pari-embun-bintang", name: "Star Dew Ray",
     routeId: "tenang", color: "#7dd3fc", shape: "pari",
-    desc: "Sayapnya menampung embun yang tidak pernah jatuh; nelayan Arus Tenang bilang ia membawa pulang perahu yang tersesat.",
+    desc: "Its wings hold dew that never falls; Calm Current fishers say it brings lost boats home.",
     baseWeightKg: 42,
   },
   {
-    id: "kuda-laut-lentera", name: "Kuda Laut Lentera",
+    id: "kuda-laut-lentera", name: "Lantern Seahorse",
     routeId: "tenang", color: "#fbbf24", shape: "kuda-laut",
-    desc: "Ekornya melilit lentera kecil yang menyala sendiri. Cahayanya tidak pernah padam, bahkan di dalam ember.",
+    desc: "Its tail wraps around a small self-lit lantern. The light never goes out, even inside a bucket.",
     baseWeightKg: 3,
   },
   {
-    id: "kakap-karang-galaksi", name: "Kakap Karang Galaksi",
+    id: "kakap-karang-galaksi", name: "Galaxy Reef Snapper",
     routeId: "karang", color: "#c084fc", shape: "standar",
-    desc: "Sisiknya peta bintang karang tempat ia lahir; polanya berubah mengikuti musim galaksi.",
+    desc: "Its scales are a star map of the reef where it was born; the pattern changes with the galactic seasons.",
     baseWeightKg: 28,
   },
   {
-    id: "belut-sutra-aurora", name: "Belut Sutra Aurora",
+    id: "belut-sutra-aurora", name: "Aurora Silk Eel",
     routeId: "karang", color: "#34d399", shape: "belut",
-    desc: "Tubuhnya selembut sutra dan sewarna aurora. Ia hanya muncul saat karang sedang berbunga cahaya.",
+    desc: "Its body is as soft as silk and colored like an aurora. It only appears when the reef blooms with light.",
     baseWeightKg: 12,
   },
   {
-    id: "hiu-gerhana", name: "Hiu Gerhana",
+    id: "hiu-gerhana", name: "Eclipse Shark",
     routeId: "palung", color: "#64748b", shape: "hiu",
-    desc: "Lingkaran cahaya di punggungnya mirip gerhana total. Ia berenang mengelilingi palung sekali seumur hidupnya.",
+    desc: "The ring of light on its back looks like a total eclipse. It swims around the trench once in its lifetime.",
     baseWeightKg: 180,
   },
   {
-    id: "naga-inti-semesta", name: "Naga Inti Semesta",
+    id: "naga-inti-semesta", name: "Universe Core Dragon",
     routeId: "palung", color: "#f472b6", shape: "ekor-panjang",
-    desc: "Ikan terakhir yang diceritakan penjaga Gerbang Akhir Langit: denyut jantungnya sama dengan denyut inti samudra.",
+    desc: "The last fish in the Sky's End Gate keeper's tales: its heartbeat matches the pulse of the ocean core.",
     baseWeightKg: 320,
   },
 ];
@@ -154,43 +154,43 @@ export type ExpeditionNode = {
 
 export const EXPEDITION_NODES: Record<ExpeditionNodeId, ExpeditionNode> = {
   mancing: {
-    id: "mancing", name: "Titik Mancing",
-    desc: "Air tenang penuh bayangan ikan. Lempar dekat aman, lempar jauh hasil besar tetapi arus bisa menguras bekal.",
+    id: "mancing", name: "Fishing Spot",
+    desc: "",
     choices: [
-      { id: "hati-hati", label: "Lempar hati-hati", desc: "Hasil sedang, tanpa risiko bekal." },
-      { id: "jauh", label: "Lempar jauh", desc: "Hasil besar, ada peluang kehilangan 1 bekal terseret arus." },
+      { id: "hati-hati", label: "Cast carefully", desc: "medium yield • safe" },
+      { id: "jauh", label: "Cast far", desc: "big yield • risk −1 supply" },
     ],
   },
   arus: {
-    id: "arus", name: "Arus Deras",
-    desc: "Arus memotong jalur. Terjang untuk hasil besar, atau putar jauh dengan hasil kecil yang pasti.",
+    id: "arus", name: "Rushing Current",
+    desc: "",
     choices: [
-      { id: "terjang", label: "Terjang arus", desc: "Hasil besar, peluang kehilangan 1 bekal cukup tinggi." },
-      { id: "putar", label: "Putar lewat tepi", desc: "Hasil kecil, bekal aman." },
+      { id: "terjang", label: "Charge through the current", desc: "big yield • high risk of −1 supply" },
+      { id: "putar", label: "Go around the edge", desc: "small yield • safe" },
     ],
   },
   karang: {
-    id: "karang", name: "Karang Bercahaya",
-    desc: "Karang tempat ikan khas ekspedisi bersembunyi. Menyelam mencarinya, atau mancing di permukaan saja.",
+    id: "karang", name: "Glowing Reef",
+    desc: "",
     choices: [
-      { id: "selam", label: "Selam cari ikan khas", desc: "Peluang besar ikan khas rute ini + hasil sedang." },
-      { id: "permukaan", label: "Mancing di permukaan", desc: "Hasil sedang tanpa peluang ikan khas." },
+      { id: "selam", label: "Dive for signature fish", desc: "big signature fish • medium yield" },
+      { id: "permukaan", label: "Fish at the surface", desc: "medium yield • no signature fish" },
     ],
   },
   istirahat: {
-    id: "istirahat", name: "Pulau Kecil",
-    desc: "Pulau mungil untuk berhenti. Istirahat memulihkan bekal, atau tetap mancing dari tepiannya.",
+    id: "istirahat", name: "Small Island",
+    desc: "",
     choices: [
-      { id: "istirahat", label: "Istirahat & isi bekal", desc: "+2 bekal, tanpa hasil koin." },
-      { id: "mancing-tepi", label: "Mancing dari tepi", desc: "Hasil kecil, bekal tidak bertambah." },
+      { id: "istirahat", label: "Rest & restock supplies", desc: "+2 supplies" },
+      { id: "mancing-tepi", label: "Fish from the shore", desc: "small yield" },
     ],
   },
   pusaran: {
-    id: "pusaran", name: "Pusaran Bintang",
-    desc: "Pusaran bercahaya menelan apa pun yang dekat. Masuk bisa panen besar, bisa juga kehilangan bekal dan sebagian hasil.",
+    id: "pusaran", name: "Star Whirlpool",
+    desc: "",
     choices: [
-      { id: "masuk", label: "Masuk pusaran", desc: "Hasil sangat besar + peluang ikan khas, tetapi bisa kehilangan 2 bekal dan sebagian hasil." },
-      { id: "pinggir", label: "Mancing di pinggir", desc: "Hasil sedang + peluang kecil ikan khas, tanpa risiko." },
+      { id: "masuk", label: "Enter the whirlpool", desc: "huge yield • signature fish • risk −2 supplies" },
+      { id: "pinggir", label: "Fish at the edge", desc: "medium yield • small signature fish • safe" },
     ],
   },
 };
@@ -231,20 +231,20 @@ export type ExpeditionWeeklyCondition = {
 
 const WEEKLY_CONDITIONS: readonly ExpeditionWeeklyCondition[] = [
   {
-    routeId: "tenang", name: "Embun Bintang",
-    desc: "Minggu ini Arus Tenang berkilau: hasil rute itu +25%.",
+    routeId: "tenang", name: "Star Dew",
+    desc: "+25% Calm Current yield",
   },
   {
-    routeId: "karang", name: "Karang Berbunga",
-    desc: "Minggu ini Karang Berbintang berbunga cahaya: hasil rute itu +25%.",
+    routeId: "karang", name: "Blooming Reef",
+    desc: "+25% Starry Reef yield",
   },
   {
-    routeId: "palung", name: "Gerhana Palung",
-    desc: "Minggu ini Palung Gelap sedang gerhana: hasil rute itu +25%.",
+    routeId: "palung", name: "Trench Eclipse",
+    desc: "+25% Dark Trench yield",
   },
   {
-    routeId: "karang", name: "Aurora Karang",
-    desc: "Minggu ini aurora turun ke karang: hasil Karang Berbintang +25%.",
+    routeId: "karang", name: "Reef Aurora",
+    desc: "+25% Starry Reef yield",
   },
 ];
 

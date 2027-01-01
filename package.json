@@ -2,7 +2,7 @@
   "name": "galatamax-abyss",
   "version": "1.1.1",
   "private": true,
-  "description": "Lost Fish — game incremental memancing: 16 zona, 100 ikan, panel bawah persisten, save lokal di perangkat.",
+  "description": "Lost Fish — game incremental memancing: 16 zona, 130 ikan, panel bawah persisten, save lokal di perangkat.",
   "type": "module",
   "scripts": {
     "android:debug": "bun run cap:sync && cd android && ./gradlew assembleDebug",
@@ -21,6 +21,7 @@
     "@capacitor/android": "^7.0.0",
     "@capacitor/core": "^7.0.0",
     "@fontsource-variable/fredoka": "^6.0.1",
+    "@tanstack/react-query": "5.100.10",
     "lucide-react": "^0.469.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0"

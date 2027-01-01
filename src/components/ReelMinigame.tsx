@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Coins, Fish, Hand, Info, Timer, X } from "lucide-react";
+import { ChevronDown, Coins, Fish, Hand, Info, Timer, X } from "lucide-react";
 import { FishShape } from "./FishShape";
 import { FisherBoat, FisherRod } from "./PixelSceneParts";
-import { rodArtFor } from "./RodIcon";
 import { QUALITY_BUDGET, splashParticles } from "../data/art";
 import { getGameState, useGameSelector } from "../hooks/useGameStore";
 import type { Sfx } from "../hooks/useSound";
@@ -25,9 +24,9 @@ function vibrate(pattern: number | number[]) {
 }
 
 const FAIL_TEXT: Record<string, string> = {
-  putus: "Senar putus!",
-  kabur: "Ikan kabur…",
-  waktu: "Kelamaan, ikan lepas…",
+  putus: "Line snapped!",
+  kabur: "The fish got away…",
+  waktu: "Too slow, the fish slipped free…",
 };
 
 export function ReelMinigame({
@@ -37,14 +36,17 @@ export function ReelMinigame({
   initialPattern, sky, water, winValueText, skipValueText, failValueText,
   beep, sfx = null, onResolve, onClose, startTension, tensionGainFactor,
   reelRateFactor = 1, recoverFactor = 1,
-  winMultText = "×1,90", skipMultText = "×0,35", failMultText = "×0,30",
-  bossPhases = null, bossRewardText = null,
+  winMultText = "×1.90", skipMultText = "×0.35", failMultText = "×0.30",
+  bossPhases = null, bossRewardText = null, forgotten = false,
 }: {
   mode: "real" | "practice" | "boss";
   /* Bos: 3 fase berurutan, pola berubah tiap fase, tegangan
      terbawa sebagian. Mundur = gagal aman tanpa hukuman koin. */
   bossPhases?: { name: string; pattern: ReelPatternId; rarity: number }[] | null;
   bossRewardText?: string | null;
+  /* Minigame ekstrem Misi Forgotten: mundur = umpan khusus
+     hancur + misi reset, tidak ada ikan dari skip. */
+  forgotten?: boolean;
   fishName: string;
   fishId?: string | null;
   /* Berat ikan: joran melengkung lebih dalam untuk ikan
@@ -90,11 +92,6 @@ export function ReelMinigame({
   );
   const gameReduced = useGameSelector((s) => s.fxReducedMotion, false);
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
-  /* Joran minigame mengikuti joran terpasang: warna batang,
-     gagang, aksen ujung/reel sama dengan ikon menu Item dan
-     joran di sampan; bentuk/ukuran tetap kecil. */
-  const equippedRodId = useGameSelector((s) => s.gear.equipped.joran, "joran-bambu");
-  const rodArt = rodArtFor(equippedRodId) ?? rodArtFor("joran-bambu")!;
   const reducedMotion = systemReduced || gameReduced;
 
   const stateRef = useRef<ReelState>(initialReelState({ startTension }));
@@ -293,13 +290,13 @@ export function ReelMinigame({
 
   const tensionPct = Math.round(snap.tension * 100);
   const progressPct = Math.round(snap.progress * 100);
-  const tensionLabel = snap.tension > 0.82 ? "MAU PUTUS!" : snap.tension > 0.58 ? "Hati-hati" : "Aman";
+  const tensionLabel = snap.tension > 0.82 ? "ABOUT TO SNAP!" : snap.tension > 0.58 ? "Careful" : "Safe";
   const tensionColor = snap.tension > 0.82 ? "#ff5d5d" : snap.tension > 0.58 ? "#ffc93c" : "#34d399";
   const phaseChip = snap.phase === "berontak"
-    ? { text: "BERONTAK! LEPAS!", bg: "#dc2626" }
+    ? { text: "THRASHING! RELEASE!", bg: "#dc2626" }
     : snap.phase === "melawan"
-      ? { text: "Melawan", bg: "#b45309" }
-      : { text: "Tenang — tarik!", bg: "#047857" };
+      ? { text: "Fighting", bg: "#b45309" }
+      : { text: "Calm — reel in!", bg: "#047857" };
 
   /* Geometri adegan (viewBox 360x200): ujung joran melengkung turun
      mengikuti tegangan; ikan mendekat mengikuti progress. */
@@ -308,27 +305,30 @@ export function ReelMinigame({
     x: 168 - snap.tension * 40 * bendScale,
     y: 34 + snap.tension * 48 * bendScale,
   };
-  const rodCtrl = { x: 112, y: 56 + snap.tension * 34 * bendScale };
   const fishX = 322 - snap.progress * 168;
   const fishY = 140 + (reducedMotion ? 0 : Math.sin(snap.elapsed * (2 + snap.force * 6)) * (3 + snap.force * 7));
   const fishRotate = reducedMotion ? 0 : Math.sin(snap.elapsed * 26) * snap.force * 9;
   const lineColor = snap.tension > 0.82 ? "#ff5d5d" : snap.tension > 0.58 ? "#ffc93c" : "rgba(255,255,255,0.9)";
   const outcomeBanner = snap.outcome === "win"
     ? (maxTensionRef.current < G6.perfectTensionMax
-        ? "SEMPURNA!"
-        : mode === "boss" ? "BOS TUMBANG!" : "DAPAT IKANNYA!")
+        ? "PERFECT!"
+        : mode === "boss" ? "BOSS DOWN!" : "GOT THE FISH!")
     : snap.outcome === "fail"
-      ? (FAIL_TEXT[snap.failReason ?? ""] ?? "Ikan lepas…")
+      ? (FAIL_TEXT[snap.failReason ?? ""] ?? "The fish got away…")
       : null;
 
   /* Label tombol utama pendek dan tetap satu baris di semua
      keadaan; ukuran tombol tidak berubah (h-[72px] tetap). */
-  const holdLabel = !holding ? "TAHAN"
-    : snap.phase === "berontak" ? "LEPAS!"
-    : "MENARIK\u2026";
+  const holdLabel = !holding ? "HOLD"
+    : snap.phase === "berontak" ? "RELEASE!"
+    : "REELING\u2026";
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/70 px-3 py-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Minigame tarik ikan">
+    /* z-[60] di atas popup card (z-[55]) dan popup Peta
+       (z-[55]): minigame tidak pernah jalan tertutup popup
+       Bos/Peta. Popup Bos/Peta sendiri sudah ditutup di klik
+       Challenge yang sama; ini pengaman lapis kedua. */
+    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-3 py-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Reel-in minigame">
       <div className="anim-pop-in relative flex max-h-full w-full max-w-md flex-col overflow-y-auto ph-sheet rounded-3xl p-3">
         {/* kepala ringkas: nama+rarity, pola satu baris, waktu.
             Detail lain (ukuran, mutasi, hadiah, SEMPURNA,
@@ -337,8 +337,8 @@ export function ReelMinigame({
           <div className="min-w-0">
             {(mode !== "real") && (
               <div className="font-game truncate text-[11px] font-bold uppercase tracking-wide text-[#9a6200]">
-                {mode === "practice" ? "Latihan tarik ikan"
-                  : `Bos zona — Fase ${bossPhase + 1}/${bossPhases?.length ?? 3}: ${bossPhases?.[bossPhase]?.name ?? ""}`}
+                {mode === "practice" ? "Reel practice"
+                  : `Zone boss — Phase ${bossPhase + 1}/${bossPhases?.length ?? 3}: ${bossPhases?.[bossPhase]?.name ?? ""}`}
               </div>
             )}
             <div className="ph-text-sm font-game truncate whitespace-nowrap text-xl font-bold leading-tight">
@@ -346,19 +346,19 @@ export function ReelMinigame({
               <span className="text-sm font-semibold" style={{ color: rarityColor }}>{rarityName}</span>
             </div>
             <div className="truncate whitespace-nowrap text-[11px] text-[var(--dim)]">
-              Pola <b className="text-[var(--text)]">{pattern.name}</b> • {pattern.desc}
+              Pattern <b className="text-[var(--text)]">{pattern.name}</b> • {pattern.desc}
             </div>
           </div>
-          <span className="font-game flex shrink-0 items-center gap-1 rounded-full bg-black/30 px-2.5 py-1 text-sm font-bold" aria-label={`Waktu tarikan ${snap.elapsed.toFixed(1)} detik`}>
-            <Timer size={15} /> {snap.elapsed.toFixed(1).replace(".", ",")} dtk
+          <span className="font-game flex shrink-0 items-center gap-1 rounded-full bg-black/30 px-2.5 py-1 text-sm font-bold" aria-label={`Reel time ${snap.elapsed.toFixed(1)} seconds`}>
+            <Timer size={15} /> {snap.elapsed.toFixed(1)} sec
           </span>
         </div>
 
         {mode === "practice" && (
-          <div className="flex gap-1.5 pt-2" role="group" aria-label="Pilih pola perlawanan latihan">
+          <div className="flex gap-1.5 pt-2" role="group" aria-label="Choose a practice fight pattern">
             {REEL_PATTERNS.map((p) => (
               <button key={p.id} type="button" aria-pressed={patternId === p.id}
-                aria-label={`Latihan pola ${p.name}`}
+                aria-label={`Practice pattern ${p.name}`}
                 onClick={() => startGame(p.id)}
                 className={`font-game flex-1 rounded-full px-2 py-1.5 text-xs font-bold ring-1 ${patternId === p.id ? "ph-nav-active ring-[#ffc93c]" : "bg-black/25 text-[var(--dim)] ring-[var(--border)]"}`}>
                 {p.name}
@@ -375,25 +375,25 @@ export function ReelMinigame({
         <div className="relative mt-2 aspect-[9/5] w-full shrink-0 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30"
           style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 50%, ${water[0]} 50.5%, ${water[1]} 100%)` }}>
           <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 200" aria-hidden="true">
-            {/* Avatar + sampan + joran minigame = komponen
-                beranda persis (FisherBoat + FisherRod yang
-                sama dengan FisherRig semua zona, acuan avatar
-                default beranda): layar segitiga krem/abu,
-                avatar topi biru logo ikan/rambut cokelat/
-                hoodie biru waist-up di lambung kayu, joran
-                warna terpasang + cincin + reel + tangan.
-                Bukan gambar ulang versi sederhana. Skala
-                seragam 0,27 (x = y) jadi proporsi sama
-                dengan beranda (kapal agak besar, orang agak
-                kecil, box biru di kapal, tanpa dermaga),
-                tidak gepeng; dasar lambung y936 lokal
-                ditaruh di y176 adegan. Joran melengkung
+            {/* Character + boat + cooler + rod minigame =
+                komponen beranda persis (FisherBoat + FisherRod
+                yang sama dengan FisherRig semua zona):
+                character 8-bit + rod buatan builder (rod
+                mengikuti joran terpasang), boat/cooler sprite
+                pixel kiriman Andrian. Skala seragam 0,27
+                (x = y) jadi proporsi sama dengan beranda,
+                tidak gepeng; dasar boat y936 lokal ditaruh di
+                y176 adegan. Rod nempel tangan character
+                (84,135 — pusat tangan sesudah skala, lengan
+                sprite sampai persis ke sana; gripCell 1,62 =
+                sel sprite sesudah skala 0,27 supaya kepalan
+                pixel FisherRod seukuran character
+                minigame), ujungnya turun
                 mengikuti tegangan senar. */}
             <g transform="translate(60 176) scale(0.27) translate(-330 -936)">
               <FisherBoat reduced={reducedMotion} />
             </g>
-            <FisherRod start={{ x: 65, y: 141 }} ctrl={rodCtrl}
-              tip={rodTip} rodArt={rodArt} scale={0.55} />
+            <FisherRod start={{ x: 86 + snap.tension * 7, y: 126 - snap.tension * 15 }} tip={rodTip} gripCell={1.45} shoulder={{ x: 78, y: 106 }} lift={snap.tension} />
             {/* senar: makin tegang makin lurus, tebal, dan merah */}
             <path d={`M ${rodTip.x} ${rodTip.y} C ${rodTip.x + (fishX - rodTip.x) * 0.32} ${rodTip.y + 34 * (1 - snap.tension)}, ${rodTip.x + (fishX - rodTip.x) * 0.74} ${fishY + 22 * (1 - snap.tension)}, ${fishX} ${fishY}`}
               stroke={lineColor} strokeWidth={1.6 + snap.tension * 1.8} fill="none"
@@ -440,17 +440,17 @@ export function ReelMinigame({
         {/* meter progress + tegangan */}
         <div className="shrink-0 pt-2.5">
           <div className="flex items-center justify-between text-xs font-semibold">
-            <span className="flex items-center gap-1"><Fish size={14} className="text-[#4cc9f0]" /> Ikan mendekat</span>
+            <span className="flex items-center gap-1"><Fish size={14} className="text-[#4cc9f0]" /> Progress</span>
             <span>{progressPct}%</span>
           </div>
-          <div className="mt-1 h-4 overflow-hidden rounded-full border-2 border-[#12163d] bg-[#12163d]/80" role="progressbar" aria-label="Progress ikan mendekat" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="mt-1 h-4 overflow-hidden rounded-full border-2 border-[#12163d] bg-[#12163d]/80" role="progressbar" aria-label="Fish approach progress" aria-valuenow={progressPct} aria-valuemin={0} aria-valuemax={100}>
             <div className="h-full rounded-full bg-gradient-to-r from-[#4cc9f0] to-[#34d399]" style={{ width: `${progressPct}%` }} />
           </div>
           <div className="flex items-center justify-between pt-2 text-xs font-semibold">
-            <span>Tegangan senar</span>
+            <span>Tension</span>
             <span style={{ color: tensionColor }}>{tensionLabel} {tensionPct}%</span>
           </div>
-          <div className="relative mt-1 h-4 overflow-hidden rounded-full border-2 border-[#12163d] bg-[#12163d]/80" role="progressbar" aria-label="Tegangan senar" aria-valuenow={tensionPct} aria-valuemin={0} aria-valuemax={100}>
+          <div className="relative mt-1 h-4 overflow-hidden rounded-full border-2 border-[#12163d] bg-[#12163d]/80" role="progressbar" aria-label="Line tension" aria-valuenow={tensionPct} aria-valuemin={0} aria-valuemax={100}>
             <div className="absolute inset-y-0 left-0 bg-emerald-500/25" style={{ width: "58%" }} />
             <div className="absolute inset-y-0 bg-amber-400/25" style={{ left: "58%", width: "24%" }} />
             <div className="absolute inset-y-0 right-0 bg-red-500/35" style={{ width: "18%" }} />
@@ -463,35 +463,39 @@ export function ReelMinigame({
           <p className="flex min-w-0 flex-1 items-center gap-1 truncate whitespace-nowrap text-xs text-[var(--dim)]">
             <Coins size={13} className="shrink-0 text-[#ffc93c]" />
             {mode === "boss"
-              ? <span className="truncate">Hadiah bos <b className="text-[#ffc93c]">{bossRewardText}</b> • 3 fase</span>
-              : mode === "real"
-                ? <span className="truncate">Menang <b className="text-[#ffc93c]">+{winValueText}</b> • Lewati <b>+{skipValueText}</b> • Lepas <b>+{failValueText}</b></span>
-                : <span className="truncate">Latihan • tanpa hadiah</span>}
+              ? <span className="truncate">Boss reward <b className="text-[#ffc93c]">{bossRewardText}</b> • 3 phases</span>
+              : forgotten
+                ? <span className="truncate">Forgotten quest • Win <b className="text-[#ffc93c]">+{winValueText}</b> • Fail/retreat = bait destroyed, quest resets</span>
+                : mode === "real"
+                ? <span className="truncate">Win <b className="text-[#ffc93c]">+{winValueText}</b> • Skip <b>+{skipValueText}</b> • Lose <b>+{failValueText}</b></span>
+                : <span className="truncate">Practice • no reward</span>}
           </p>
           <button type="button" onClick={() => setInfoOpen(!infoOpen)}
             aria-expanded={infoOpen}
-            aria-label="Info minigame: pola, hadiah, dan cara main"
-            className="ph-panel-soft ph-btn grid h-9 w-9 shrink-0 place-items-center rounded-full">
+            aria-label="Minigame info: pattern, rewards, and how to play"
+            className="ph-panel-soft ph-btn flex h-9 shrink-0 items-center gap-0.5 rounded-full px-2">
             <Info size={17} />
+            <ChevronDown size={14} aria-hidden="true"
+              className={`shrink-0 transition-transform ${infoOpen ? "rotate-180" : ""}`} />
           </button>
         </div>
         {infoOpen && (
           <div className="anim-pop-in ph-sheet absolute inset-x-3 bottom-[150px] z-10 max-h-[46%] overflow-y-auto p-3 text-xs leading-relaxed text-[var(--dim)]"
-            role="dialog" aria-label="Info minigame tarik ikan">
+            role="dialog" aria-label="Reel minigame info">
             <div className="flex items-start justify-between gap-2">
-              <p className="font-game text-sm font-bold text-[var(--text)]">Cara main &amp; hadiah</p>
+              <p className="font-game text-sm font-bold text-[var(--text)]">How to play &amp; rewards</p>
               <button type="button" onClick={() => setInfoOpen(false)}
-                aria-label="Tutup info minigame"
+                aria-label="Close minigame info"
                 className="ph-panel-soft ph-btn grid h-9 w-9 shrink-0 place-items-center rounded-full">
                 <X size={16} />
               </button>
             </div>
             <p className="pt-1">
-              Tahan tombol untuk menarik • lepas saat ikan berontak
-              supaya senar tidak putus.
+              Hold the button to reel in • release while the fish thrashes
+              so the line does not snap.
             </p>
             <p className="pt-1">
-              Pola <b className="text-[var(--text)]">{pattern.name}</b>: {pattern.hint}
+              Pattern <b className="text-[var(--text)]">{pattern.name}</b>: {pattern.hint}
             </p>
             {(mutationText || sizeText) && (
               <p className="pt-1">
@@ -500,26 +504,31 @@ export function ReelMinigame({
             )}
             {mode === "boss" ? (
               <p className="pt-1">
-                Menangkan <b className="text-[#ffc93c]">3 fase</b> berurutan untuk hadiah{" "}
-                <b className="text-[#ffc93c]">{bossRewardText}</b>. Gagal atau mundur:
-                tanpa kehilangan koin, bos bersembunyi 1 jam. Auto-cast tidak bisa
-                menyelesaikan bos.
+                Win <b className="text-[#ffc93c]">3 phases</b> ={" "}
+                <b className="text-[#ffc93c]">{bossRewardText}</b>. Fail: the boss hides for 1 hour.
+              </p>
+            ) : forgotten ? (
+              <p className="pt-1">
+                Win <b className="text-[#ffc93c]">+{winValueText}</b> and the
+                Forgotten fish is yours. Fail or retreat and the special
+                bait is destroyed, the fish escapes, and the whole quest
+                resets to zero. There is no skip catch.
               </p>
             ) : mode === "real" ? (
               <>
                 <p className="pt-1">
-                  Menang <b className="text-[#ffc93c]">+{winValueText}</b> ({winMultText}) •
-                  Lewati <b>+{skipValueText}</b> ({skipMultText}) •
-                  Lepas <b>+{failValueText}</b> sisik ({failMultText})
+                  Win <b className="text-[#ffc93c]">+{winValueText}</b> ({winMultText}) •
+                  Skip <b>+{skipValueText}</b> ({skipMultText}) •
+                  Lose <b>+{failValueText}</b> scales ({failMultText})
                 </p>
                 <p className="pt-1">
-                  Menang tanpa tegangan menyentuh zona merah ={" "}
-                  <b className="text-[#1d7a16]">SEMPURNA</b>: nilai ×1,12 lagi
-                  + peluang mutasi kedua.
+                  Win without tension touching the red zone ={" "}
+                  <b className="text-[#1d7a16]">PERFECT</b>: value ×1.12 more
+                  + a second mutation chance.
                 </p>
               </>
             ) : (
-              <p className="pt-1">Latihan tanpa hadiah dan tanpa risiko — cuma buat merasakan tiga polanya.</p>
+              <p className="pt-1">Practice • no reward.</p>
             )}
           </div>
         )}
@@ -531,13 +540,13 @@ export function ReelMinigame({
           <div className="anim-pop-in flex h-[124px] flex-col justify-center text-center">
             <p className="font-game truncate whitespace-nowrap text-lg font-bold">
               {practiceResult.outcome === "win"
-                ? `Menang dalam ${practiceResult.duration.toFixed(1).replace(".", ",")} detik!`
-                : `${FAIL_TEXT[practiceResult.failReason ?? ""] ?? "Ikan lepas\u2026"} (${practiceResult.duration.toFixed(1).replace(".", ",")} detik)`}
+                ? `Won in ${practiceResult.duration.toFixed(1)} seconds!`
+                : `${FAIL_TEXT[practiceResult.failReason ?? ""] ?? "The fish got away\u2026"} (${practiceResult.duration.toFixed(1)} seconds)`}
             </p>
-            <p className="truncate whitespace-nowrap pb-2 text-xs text-[var(--dim)]">Ketuk pola di atas buat coba lagi, atau tutup latihan.</p>
-            <button type="button" onClick={onClose} aria-label="Tutup latihan tarik ikan"
+            <p className="truncate whitespace-nowrap pb-2 text-xs text-[var(--dim)]">Tap a pattern to try again.</p>
+            <button type="button" onClick={onClose} aria-label="Close reel practice"
               className="btn-sambal font-game h-14 w-full whitespace-nowrap rounded-full px-6 text-lg font-bold">
-              Tutup Latihan
+              Close Practice
             </button>
           </div>
         ) : (
@@ -545,7 +554,7 @@ export function ReelMinigame({
             <button
               ref={holdBtnRef}
               type="button"
-              aria-label="Tahan untuk menarik ikan, lepas untuk mengulur senar"
+              aria-label="Hold to reel the fish in, release to let the line out"
               aria-pressed={holding}
               className={`btn-sambal ph-text font-game flex h-[72px] w-full touch-none select-none items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-[26px] font-bold leading-none ${holding ? "brightness-110" : ""}`}
               style={{ WebkitTouchCallout: "none" }}
@@ -563,15 +572,17 @@ export function ReelMinigame({
               <span className="whitespace-nowrap">{holdLabel}</span>
             </button>
             <button type="button" onClick={skip}
-              aria-label={mode === "practice" ? "Tutup latihan tarik ikan"
-                : mode === "boss" ? "Mundur dari bos tanpa hukuman koin"
-                : `Lewati minigame, dapat ${skipValueText} koin`}
+              aria-label={mode === "practice" ? "Close reel practice"
+                : mode === "boss" ? "Retreat from the boss with no coin penalty"
+                : forgotten ? "Retreat: the special bait is destroyed and the Forgotten quest resets"
+                : `Skip the minigame, get ${skipValueText} coins`}
               className="ph-panel-soft ph-btn font-game mt-2 flex h-11 w-full items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-6 text-sm font-bold">
               <X size={16} className="shrink-0" />
               <span className="truncate whitespace-nowrap">
-                {mode === "practice" ? "Tutup latihan"
-                  : mode === "boss" ? "Mundur"
-                  : `Lewati (+${skipValueText} koin)`}
+                {mode === "practice" ? "Close practice"
+                  : mode === "boss" ? "Retreat"
+                  : forgotten ? "Retreat (bait destroyed, quest resets)"
+                  : `Skip (+${skipValueText} coins)`}
               </span>
             </button>
           </>

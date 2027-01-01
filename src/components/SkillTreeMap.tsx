@@ -63,11 +63,11 @@ const BRANCH_COLORS: Record<SkillLayer, string[]> = {
 };
 
 const STATUS_LABEL: Record<SkillStatus, string> = {
-  owned: "Sudah dimiliki",
-  available: "Tersedia — bisa diambil",
-  unaffordable: "Saldo belum cukup",
-  "locked-prereq": "Terkunci — ambil node sebelumnya dulu",
-  "locked-capstone": "Capstone terkunci cabang lain",
+  owned: "Already owned",
+  available: "Available — ready to take",
+  unaffordable: "Not enough balance",
+  "locked-prereq": "Locked — take the previous node first",
+  "locked-capstone": "Capstone locked by another branch",
 };
 
 type View = { tx: number; ty: number; scale: number };
@@ -85,7 +85,7 @@ export function SkillTreeMap({ layer, controller, embedded = false,
      deskripsi cabang disembunyikan supaya petanya penuh. */
   fullscreen?: boolean;
 }) {
-  const currency = layer === "musim" ? "permata" : "mutiara";
+  const currency = layer === "musim" ? "gems" : "pearls";
   const branches = SKILL_BRANCHES.filter((b) => b.layer === layer);
   const defs = useMemo(
     () => SKILLS.filter((s) => s.layer === layer), [layer]);
@@ -240,16 +240,16 @@ export function SkillTreeMap({ layer, controller, embedded = false,
     <section className={fullscreen
       ? "flex h-full min-h-0 flex-col"
       : embedded ? "" : "pt-5"}
-      aria-label={layer === "musim" ? "Pohon skill Musim" : "Pohon skill Pelayaran"}>
+      aria-label={layer === "musim" ? "Season skill tree" : "Voyage skill tree"}>
       <div className="flex flex-wrap items-center gap-2 pb-1">
         <h3 className={`font-game flex items-center gap-2 text-lg font-bold ${embedded ? "sr-only" : ""}`}>
           {layer === "musim"
-            ? <><Gem size={19} className="text-[#0284c7]" /> Pohon Skill Musim</>
-            : <><Sparkles size={19} className="text-[#c026d3]" /> Pohon Skill Pelayaran</>}
+            ? <><Gem size={19} className="text-[#0284c7]" /> Season Skill Tree</>
+            : <><Sparkles size={19} className="text-[#c026d3]" /> Voyage Skill Tree</>}
         </h3>
         <span className="ph-panel-soft ph-btn font-game flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-base font-bold ring-1 ring-[var(--border)]"
           role="status"
-          aria-label={`Saldo ${fmt(balance)} ${currency}`}>
+          aria-label={`Balance ${fmt(balance)} ${currency}`}>
           {layer === "musim"
             ? <Gem size={18} className="text-[#0284c7]" aria-hidden="true" />
             : <Sparkles size={18} className="text-[#c026d3]" aria-hidden="true" />}
@@ -257,19 +257,18 @@ export function SkillTreeMap({ layer, controller, embedded = false,
         </span>
         {spent > 0 && (
           <button type="button" onClick={() => setConfirmRespec(true)}
-            aria-label={`Respec skill ${layer === "musim" ? "Musim" : "Pelayaran"}, kembali ${respecRefund(spent)} dari ${spent} ${currency}`}
+            aria-label={`Respec ${layer === "musim" ? "Season" : "Voyage"} skills, get back ${respecRefund(spent)} of ${spent} ${currency}`}
             className="font-game ml-auto flex min-h-11 items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-3.5 py-1.5 text-sm font-bold ring-1 ring-[var(--border)]">
             <RotateCcw size={15} /> Respec 80%
           </button>
         )}
       </div>
       {!fullscreen && (
-        <p className="pb-2 text-sm text-[var(--dim)]">
+        <p className="pb-2 text-sm font-semibold text-[var(--dim)]">
           {layer === "musim"
-            ? "Dibeli dengan permata. Permata yang dibelanjakan tidak lagi memberi +4% pasif, jadi menahan vs membelanjakan adalah pilihan. Skill Musim hilang saat Pelayaran."
-            : "Dibeli dengan mutiara dan permanen melewati Pelayaran berikutnya. Mutiara terbelanja tetap memberi pengali."}
-          {" "}Geser peta, cubit buat zoom, ketuk node buat detailnya.
-          Capstone satu cabang mengunci capstone cabang lain.
+            ? "spent gems = −4% passive • lost on Voyage"
+            : "pearls • permanent"}
+          {" "}• drag/pinch • tap a node
         </p>
       )}
 
@@ -281,8 +280,8 @@ export function SkillTreeMap({ layer, controller, embedded = false,
         }}
         role="application"
         aria-label={fullscreen
-          ? `Peta pohon skill ${layer === "musim" ? "Musim" : "Pelayaran"} tampil utuh, ketuk node untuk detail`
-          : `Peta pohon skill ${layer === "musim" ? "Musim" : "Pelayaran"}: geser untuk menggeser, cubit untuk zoom, ketuk node untuk detail`}
+          ? `${layer === "musim" ? "Season" : "Voyage"} skill tree map shown in full, tap a node for details`
+          : `${layer === "musim" ? "Season" : "Voyage"} skill tree map: drag to pan, pinch to zoom, tap a node for details`}
         onPointerDown={fullscreen ? undefined : onPointerDown}
         onPointerMove={fullscreen ? undefined : onPointerMove}
         onPointerUp={fullscreen ? undefined : endPointer}
@@ -382,7 +381,7 @@ export function SkillTreeMap({ layer, controller, embedded = false,
                   if (Date.now() - suppressClickRef.current < 250) return;
                   setSelectedId(def.id);
                 }}
-                aria-label={`Skill ${def.name}, tingkat ${def.tier}${def.tier === 4 ? " capstone" : ""}, ${STATUS_LABEL[status]}, biaya ${def.cost} ${currency}. Ketuk untuk detail.`}
+                aria-label={`Skill ${def.name}, tier ${def.tier}${def.tier === 4 ? " capstone" : ""}, ${STATUS_LABEL[status]}, cost ${def.cost} ${currency}. Tap for details.`}
                 className="absolute flex flex-col items-center"
                 style={{
                   left: pos.x, top: pos.y,
@@ -447,8 +446,8 @@ export function SkillTreeMap({ layer, controller, embedded = false,
                     {def.name}
                   </span>
                   <span className="text-[13px] font-bold leading-tight text-[#46538a]">
-                    {owned ? "Dimiliki"
-                      : lockedCap ? "TERKUNCI"
+                    {owned ? "Owned"
+                      : lockedCap ? "LOCKED"
                       : `${def.cost} ${currency}`}
                   </span>
                 </span>
@@ -479,55 +478,47 @@ export function SkillTreeMap({ layer, controller, embedded = false,
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-bold">
-                Cabang {branches.find((b) => b.id === selected.branch)?.name}
-                {" "}• Tingkat {selected.tier}
+                {branches.find((b) => b.id === selected.branch)?.name} branch
+                {" "}• Tier {selected.tier}
               </p>
-              <p className="pt-0.5 text-sm leading-relaxed text-[var(--dim)]">
+              <p className="pt-0.5 text-sm font-bold leading-relaxed text-[#1d7a16]">
                 {selected.desc}
               </p>
             </div>
           </div>
           <div className="grid gap-1.5 pt-3 text-sm">
             <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
-              <span className="text-[var(--dim)]">Biaya</span>
-              <b>{selected.cost} {currency} (saldo {fmt(balance)})</b>
-            </p>
-            <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
-              <span className="text-[var(--dim)]">Status</span>
-              <b>{STATUS_LABEL[selectedStatus]}</b>
+              <span className="text-[var(--dim)]">Cost</span>
+              <b>{selected.cost} {currency}</b>
             </p>
             {skillPrereq(selected) && (
               <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
-                <span className="text-[var(--dim)]">Syarat node sebelumnya</span>
+                <span className="text-[var(--dim)]">Requires</span>
                 <b>{skillPrereq(selected)!.name}</b>
               </p>
             )}
             {selected.tier === 4 && (
               <p className="rounded-2xl bg-red-500/10 px-3 py-2 text-[#b91c1c] ring-1 ring-red-400/40">
-                Capstone saling mengunci: mengambil ini mengunci capstone
-                dua cabang lain sampai kamu respec.
+                Locks the other branches' capstones.
               </p>
             )}
             {selectedStatus === "unaffordable" && (
               <p className="text-sm text-[var(--dim)]">
-                Kurang {fmtFull(selected.cost - balance)} {currency} lagi.
-                {layer === "musim"
-                  ? " Permata datang dari Pindah Musim, misi, dan bos pertama tiap zona."
-                  : " Mutiara datang dari Pelayaran."}
+                Need {fmtFull(selected.cost - balance)} more {currency}.
               </p>
             )}
           </div>
           {selectedStatus === "available" ? (
             <button type="button"
               onClick={() => controller.buySkill(selected.id)}
-              aria-label={`Ambil skill ${selected.name} seharga ${selected.cost} ${currency}`}
-              className="font-game mt-4 min-h-11 w-full rounded-full btn-sambal px-5 py-3 text-lg font-bold">
-              Ambil Skill • {selected.cost} {currency}
+              aria-label={`Take skill ${selected.name} for ${selected.cost} ${currency}`}
+              className="font-game mt-4 min-h-11 w-full rounded-full btn-sambal px-5 py-3 text-lg font-bold transition hover:brightness-110 active:scale-[0.98]">
+              Take Skill • {selected.cost} {currency}
             </button>
           ) : (
             <button type="button" disabled
               aria-label={`Skill ${selected.name}: ${STATUS_LABEL[selectedStatus]}`}
-              className="font-game mt-4 min-h-11 w-full cursor-not-allowed rounded-full bg-black/25 px-5 py-3 text-lg font-bold text-[var(--dim)]">
+              className="font-game mt-4 min-h-11 w-full cursor-not-allowed rounded-full bg-black/25 px-5 py-3 text-lg font-bold text-[var(--dim)] opacity-70">
               {STATUS_LABEL[selectedStatus]}
             </button>
           )}
@@ -536,21 +527,18 @@ export function SkillTreeMap({ layer, controller, embedded = false,
 
       {confirmRespec && spent > 0 && (
         <ConfirmDialog
-          title={`Respec skill ${layer === "musim" ? "Musim" : "Pelayaran"}?`}
+          title={`Respec ${layer === "musim" ? "Season" : "Voyage"} skills?`}
           body={(
             <>
-              <p>
-                Semua {ownedCount} skill {layer === "musim" ? "Musim" : "Pelayaran"} dilepas,
-                termasuk capstone yang sedang mengunci cabang lain.
-              </p>
+              <p>{ownedCount} skills will be released.</p>
               <p className="pt-2">
-                <b className="text-[var(--text)]">Kembali:</b> {respecRefund(spent)} dari {spent} {currency} (80%).
-                {" "}<b className="text-[var(--text)]">Hangus:</b> {spent - respecRefund(spent)} {currency} (20%).
+                <b className="text-[var(--text)]">Refunded:</b> {respecRefund(spent)} of {spent} {currency} (80%).
+                {" "}<b className="text-[var(--text)]">Lost:</b> {spent - respecRefund(spent)} {currency} (20%).
               </p>
-              <p className="pt-2">Progres lain (koin, zona, koleksi, pet) tidak berubah.</p>
+              <p className="pt-2">All other progress stays.</p>
             </>
           )}
-          confirmLabel="Ya, respec 80%"
+          confirmLabel="Yes, respec at 80%"
           onCancel={() => setConfirmRespec(false)}
           onConfirm={() => {
             setConfirmRespec(false);
@@ -572,20 +560,16 @@ function PelayaranTreeLocked() {
   const zones = useGameSelector((s) => unlockedCount(s), 1);
   const runEarned = useGameSelector((s) => s.runEarned, 0);
   return (
-    <section aria-label="Pohon skill Pelayaran belum terbuka">
+    <section aria-label="Voyage skill tree not unlocked yet">
       <h3 className="font-game flex items-center gap-2 text-lg font-bold">
-        <Sparkles size={19} className="text-[#c026d3]" /> Pohon Skill Pelayaran
+        <Sparkles size={19} className="text-[#c026d3]" /> Voyage Skill Tree
         <span className="flex items-center gap-1 ph-panel-soft ph-btn rounded-full px-2.5 py-1 text-xs font-bold ring-1 ring-[var(--border)]">
-          <Lock size={13} /> Belum terbuka
+          <Lock size={13} /> Not unlocked yet
         </span>
       </h3>
-      <p className="pt-1.5 text-sm leading-relaxed text-[var(--dim)]">
-        Terbuka sesudah Pelayaran pertamamu: buka {PELAYARAN_MIN_ZONES} zona
-        (sekarang {zones}/{PELAYARAN_MIN_ZONES}) dan hasilkan{" "}
-        {fmt(PELAYARAN_MIN_RUN, notation)} koin musim ini
-        (sekarang {fmt(runEarned, notation)}), lalu ketuk{" "}
-        <b className="text-[var(--text)]">Berlayar</b> di kartu Pelayaran
-        di atas. Mutiara dari sana yang dipakai membeli node di pohon ini.
+      <p className="pt-1.5 text-sm font-semibold text-[var(--dim)]">
+        Do your first Voyage • zones {zones}/{PELAYARAN_MIN_ZONES} •{" "}
+        {fmt(runEarned, notation)}/{fmt(PELAYARAN_MIN_RUN, notation)} coins
       </p>
     </section>
   );
@@ -607,11 +591,11 @@ function SkillTreeButton({ layer, onOpen }: {
     (s) => SKILLS.filter((def) =>
       def.layer === layer && skillStatus(s, def) === "available").length, 0);
   const branches = SKILL_BRANCHES.filter((b) => b.layer === layer);
-  const name = musim ? "Skill Musim" : "Skill Pelayaran";
-  const currency = musim ? "permata" : "mutiara";
+  const name = musim ? "Season Skills" : "Voyage Skills";
+  const currency = musim ? "gems" : "pearls";
   return (
     <button type="button" onClick={onOpen}
-      aria-label={`Buka ${name} layar penuh, pohon skill ${branches.map((b) => b.name).join(", ")}. Saldo ${fmt(balance)} ${currency}, ${owned} dari 12 node dimiliki${available > 0 ? `, ${available} skill bisa diambil sekarang` : ""}.`}
+      aria-label={`Open ${name} full screen, skill tree ${branches.map((b) => b.name).join(", ")}. Balance ${fmt(balance)} ${currency}, ${owned} of 12 nodes owned${available > 0 ? `, ${available} skills ready to take now` : ""}.`}
       className="ph-panel flex w-full items-center gap-2.5 rounded-3xl p-3 text-left ring-1 ring-[var(--border)]">
       <span className="ph-panel-soft grid h-12 w-12 shrink-0 place-items-center rounded-2xl ring-1 ring-[var(--border)]"
         style={{ color: musim ? "#0284c7" : "#c026d3" }} aria-hidden="true">
@@ -622,15 +606,12 @@ function SkillTreeButton({ layer, onOpen }: {
           {name}
           {available > 0 && (
             <span className="rounded-full bg-[#ffc93c] px-2 py-0.5 text-[11px] font-bold leading-tight text-[#5c3d00]">
-              {available} bisa diambil
+              {available} ready
             </span>
           )}
         </span>
-        <span className="block text-[12px] leading-snug text-[var(--dim)]">
-          {branches.map((b) => b.name).join(" • ")}
-        </span>
-        <span className="block text-[12px] font-semibold leading-snug">
-          {owned}/12 node dimiliki • dibeli pakai {currency}
+        <span className="block text-[12px] font-semibold leading-snug text-[var(--dim)]">
+          {owned}/12 nodes • {currency}
         </span>
       </span>
       <span className="font-game ph-panel-soft flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1.5 text-sm font-bold ring-1 ring-[var(--border)]"
@@ -646,12 +627,14 @@ function SkillTreeButton({ layer, onOpen }: {
   );
 }
 
-export function SkillTrees({ controller }: { controller: GameController }) {
+export function SkillTrees({ controller, topPad = true }: {
+  controller: GameController; topPad?: boolean;
+}) {
   const pelayaranOpen = useGameSelector(
     (s) => pelayaranTreeUnlocked(s), false);
   const [openLayer, setOpenLayer] = useState<SkillLayer | null>(null);
   return (
-    <section className="grid gap-2.5 pt-5" aria-label="Pohon skill">
+    <section className={`grid gap-2.5 ${topPad ? "pt-5" : ""}`} aria-label="Skill trees">
       <SkillTreeButton layer="musim"
         onOpen={() => setOpenLayer("musim")} />
       {pelayaranOpen
@@ -660,7 +643,7 @@ export function SkillTrees({ controller }: { controller: GameController }) {
         : <PelayaranTreeLocked />}
       {openLayer && (
         <PopupCard
-          title={openLayer === "musim" ? "Skill Musim" : "Skill Pelayaran"}
+          title={openLayer === "musim" ? "Season Skills" : "Voyage Skills"}
           fullscreen zClass="z-[58]"
           onClose={() => setOpenLayer(null)}>
           <SkillTreeMap layer={openLayer} controller={controller}

@@ -24,15 +24,15 @@ export function RecoveryScreen({ controller }: { controller: GameController }) {
       <main className="pb-safe mx-auto max-w-xl px-4" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 20px)" }}>
         <div className="anim-pop-in ph-panel rounded-3xl p-5 ring-1 ring-red-400/60">
           <h1 className="font-game flex items-center gap-2 text-2xl font-bold">
-            <ShieldAlert size={26} className="shrink-0 text-red-300" /> Save tidak bisa dibaca
+            <ShieldAlert size={26} className="shrink-0 text-red-300" /> Save cannot be read
           </h1>
           <p className="pt-2 text-sm text-[var(--dim)]">
-            {corrupt.error} Save aslimu <b className="text-[var(--text)]">belum ditimpa</b> dan tidak akan
-            ditimpa sampai kamu memilih sendiri di bawah ini. Pilih cara melanjutkan:
+            {corrupt.error} Your original save <b className="text-[var(--text)]">has not been overwritten</b> and will not be
+            overwritten until you choose below. Pick how to continue:
           </p>
 
           {controller.backups === undefined && (
-            <p className="pt-4 text-sm text-[var(--dim)]">Memuat daftar cadangan server…</p>
+            <p className="pt-4 text-sm text-[var(--dim)]">Loading server backup list…</p>
           )}
           {validBackups.length > 0 && (
             <div className="flex flex-col gap-2 pt-4">
@@ -40,15 +40,15 @@ export function RecoveryScreen({ controller }: { controller: GameController }) {
                 <div key={info.slot} className="rounded-2xl bg-black/25 p-3 ring-1 ring-[#4cc9f0]/50">
                   <p className="text-sm">
                     <b>{info.label}</b>
-                    {info.updatedAt ? ` (${new Date(info.updatedAt).toLocaleString("id-ID")})` : ""}
+                    {info.updatedAt ? ` (${new Date(info.updatedAt).toLocaleString("en-US")})` : ""}
                     {info.summary
-                      ? `: ${fmt(info.summary.coins)} koin, ${fmtFull(info.summary.gems)} permata, ${fmtFull(info.summary.catches)} ikan, ${info.summary.unlockedZoneIds.length}/${ZONES.length} zona.`
+                      ? `: ${fmt(info.summary.coins)} coins, ${fmtFull(info.summary.gems)} gems, ${fmtFull(info.summary.catches)} fish, ${info.summary.unlockedZoneIds.length}/${ZONES.length} zones.`
                       : "."}
                   </p>
                   <button type="button" onClick={() => controller.restoreBackup(info)}
-                    aria-label={`Pulihkan ${info.label}`}
+                    aria-label={`Restore ${info.label}`}
                     className="font-game mt-2 rounded-full btn-sambal px-4 py-2 font-bold">
-                    Pulihkan {info.label}
+                    Restore {info.label}
                   </button>
                 </div>
               ))}
@@ -58,45 +58,45 @@ export function RecoveryScreen({ controller }: { controller: GameController }) {
           <div className="mt-4"><ImportSaveBox controller={controller} /></div>
 
           <div className="mt-5 border-t border-[var(--border)] pt-4">
-            <p className="text-sm font-semibold">Simpan salinan save yang rusak</p>
-            <p className="pt-1 text-xs text-[var(--dim)]">Buat jaga-jaga sebelum memilih apa pun.</p>
+            <p className="text-sm font-semibold">Keep a copy of the corrupt save</p>
+            <p className="pt-1 text-xs text-[var(--dim)]">Just in case, before you choose anything.</p>
             <div className="flex flex-wrap gap-2 pt-2">
               <button type="button"
-                onClick={() => controller.downloadText(corrupt.raw, "save-memancing-rusak.json")}
+                onClick={() => controller.downloadText(corrupt.raw, "lost-fish-corrupt-save.json")}
                 className="font-game flex items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-4 py-2 font-bold ring-1 ring-[var(--border)]">
-                <Download size={16} /> Unduh Save Rusak
+                <Download size={16} /> Download Corrupt Save
               </button>
               <button type="button"
                 onClick={() => {
-                  void controller.copyText(corrupt.raw, "Save rusak tersalin.").then((ok) => {
-                    if (!ok) controller.showNotice("Gagal menyalin otomatis, pakai tombol unduh.");
+                  void controller.copyText(corrupt.raw, "Corrupt save copied.").then((ok) => {
+                    if (!ok) controller.showNotice("Automatic copy failed, use the download button.");
                   });
                 }}
                 className="font-game flex items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-4 py-2 font-bold ring-1 ring-[var(--border)]">
-                <Copy size={16} /> Salin Save Rusak
+                <Copy size={16} /> Copy Corrupt Save
               </button>
             </div>
           </div>
 
           <div className="mt-5 border-t border-[var(--border)] pt-4">
             <button type="button" onClick={() => setConfirmFresh(true)}
-              aria-label="Mulai game baru dari nol"
+              aria-label="Start a new game from scratch"
               className="min-h-11 text-sm font-semibold text-red-300 underline underline-offset-4">
-              Mulai game baru dari nol
+              Start a new game from scratch
             </button>
             {confirmFresh && (
               <ConfirmDialog
-                title="Mulai game baru dari nol?"
+                title="Start a new game from scratch?"
                 body={(
                   <>
-                    <p>Save yang rusak diganti game baru dan tutorial
-                      mulai lagi dari awal.</p>
-                    <p className="pt-2">Salinan save rusak disimpan ke slot
-                      karantina server, jadi masih bisa diunduh/diperiksa
-                      nanti dari Pengaturan &amp; Save.</p>
+                    <p>The corrupt save is replaced by a new game and the tutorial
+                      starts over.</p>
+                    <p className="pt-2">A copy of the corrupt save is kept in the server
+                      quarantine slot, so it can still be downloaded/inspected
+                      later from Settings &amp; Save.</p>
                   </>
                 )}
-                confirmLabel="Ya, mulai baru"
+                confirmLabel="Yes, start fresh"
                 onCancel={() => setConfirmFresh(false)}
                 onConfirm={() => void controller.recoveryFresh()}
               />

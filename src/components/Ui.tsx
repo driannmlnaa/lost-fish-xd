@@ -10,13 +10,17 @@ import { PopupCard } from "./PopupCard";
 /* Detail "i": popup card di tengah layar, bukan lembar
    timbul dari bawah. Nama BottomSheet dipertahankan supaya
    pemanggil lama tidak berubah. */
-export function BottomSheet({ title, onClose, children }: {
+export function BottomSheet({ title, onClose, children, blueGlass = false }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /* true: biru kayak menu, sama dengan popup index Koleksi
+     (detail ikan dari index). */
+  blueGlass?: boolean;
 }) {
   return (
-    <PopupCard title={title} onClose={onClose} scroll zClass="z-[60]">
+    <PopupCard title={title} onClose={onClose} scroll zClass="z-[60]"
+      blueGlass={blueGlass}>
       {children}
     </PopupCard>
   );
@@ -24,7 +28,7 @@ export function BottomSheet({ title, onClose, children }: {
 
 /* Konfirmasi aksi yang tidak bisa dibatalkan: selalu menulis
    akibat + yang hilang/bertahan sebelum pemain menyetujui. */
-export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel, danger = true, cancelLabel = "Batal" }: {
+export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel, danger = true, cancelLabel = "Cancel" }: {
   title: string;
   body: ReactNode;
   confirmLabel: string;
@@ -92,13 +96,17 @@ export function EmptyState({ title, body, actionLabel, onAction }: {
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  /* Ramping + rata inset, bukan kartu panel di dalam kartu
+     panel: state kosong sering tampil di dalam panel lain
+     (keranjang Dermaga), kartu besar berbingkai ganda cuma
+     menyisakan ruang kosong mengelilingi satu tombol. */
   return (
-    <div className="ph-panel rounded-3xl p-4 text-center">
-      <p className="ph-text-sm font-game text-lg font-bold">{title}</p>
-      <p className="mx-auto max-w-sm pt-1 text-sm font-medium text-[var(--tinta-redup)]">{body}</p>
+    <div className="rounded-3xl bg-white/55 px-4 py-3 text-center ring-1 ring-[var(--border)]">
+      <p className="ph-text-sm font-game text-base font-bold">{title}</p>
+      <p className="mx-auto max-w-sm pt-0.5 text-sm font-medium text-[var(--tinta-redup)]">{body}</p>
       {actionLabel && onAction && (
         <button type="button" onClick={onAction} aria-label={actionLabel}
-          className="btn-sambal font-game mt-3 min-h-11 rounded-full px-5 py-2.5 font-bold">
+          className="btn-sambal font-game mt-2 min-h-11 rounded-full px-5 py-2.5 font-bold">
           {actionLabel}
         </button>
       )}

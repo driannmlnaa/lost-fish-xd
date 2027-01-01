@@ -1,9 +1,10 @@
-/* Fredoka Variable (SIL OFL 1.1) diimpor dari paket npm
-   @fontsource-variable/fredoka di main.tsx supaya repo
-   hanya berisi teks dan PWA/APK offline tetap sama;
-   tidak ada @import font web yang memblokir CSS. */
+/* Font Fredoka dimuat async dari main.tsx, bukan @import di
+   sini: @import memblokir seluruh CSS sampai font selesai
+   diunduh, bikin loading screen nge-lag/black screen di HP
+   saat jaringan lambat. Fallback system-ui tampil duluan. */
 @import "tailwindcss";
-/* Area aman bawah (gesture bar Android / home indicator). */
+/* Safe-area bawah (adaptasi standalone): pb-safe yang sama
+   seperti SDK live, dihitung dari inset perangkat. */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -27,7 +28,7 @@
   --text-4xl--line-height: 40px;
   --text-5xl: 48px;
   --text-5xl--line-height: 52px;
-  --font-game: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  --font-game: "Fredoka", system-ui, sans-serif;
 }
 
 :root {
@@ -81,8 +82,8 @@
   --shadow-card: 0 2px 10px rgba(0, 0, 0, 0.28);
   --shadow-raised: 0 10px 28px rgba(0, 0, 0, 0.42);
   --shadow-sheet: 0 -12px 36px rgba(0, 0, 0, 0.5);
-  --font-display: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
-  --font-body: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  --font-display: "Fredoka", system-ui, sans-serif;
+  --font-body: "Fredoka", system-ui, sans-serif;
   --text-caption: 11px;
   --text-small: 12px;
   --text-body: 14px;
@@ -123,6 +124,34 @@
   }
 }
 
+/* Tanda dropdown semua bagian expandable (<details>:
+   Saring & urutkan pembantu/talenta/koleksi, info peluang):
+   chevron di kanan judul, berputar saat terbuka, supaya
+   jelas ada selengkapnya di dalamnya. Marker bawaan browser
+   disembunyikan karena tampilannya tidak konsisten di HP. */
+details > summary {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  list-style: none;
+}
+details > summary::-webkit-details-marker { display: none; }
+details > summary::after {
+  content: "";
+  flex: 0 0 auto;
+  width: 9px;
+  height: 9px;
+  margin-left: auto;
+  border-right: 2.5px solid currentColor;
+  border-bottom: 2.5px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+}
+details[open] > summary::after { transform: rotate(225deg); }
+@media (prefers-reduced-motion: reduce) {
+  details > summary::after { transition: none; }
+}
+
 /* Target sentuh minimal 44px (nomor 100) untuk semua kontrol;
    sengaja di luar @layer supaya tidak kalah dari utilitas
    padding Tailwind. Area adegan/minigame jauh lebih besar. */
@@ -138,10 +167,20 @@ input:not([type="checkbox"], [type="radio"]) {
 }
 
 @layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+  }
+  html, body {
+    height: 100%;
+    overscroll-behavior: none;
+  }
   body {
     font-family: var(--font-body);
     -webkit-tap-highlight-color: transparent;
     user-select: none;
+    overflow: hidden;
+    max-width: 100%;
   }
 }
 
@@ -231,8 +270,32 @@ button.scene-tap:focus:not(:focus-visible) {
 .anim-shake { animation: shakeX 0.28s ease-in-out 2; }
 .anim-bubble { animation: bubbleRise 3.4s ease-in infinite; }
 
+/* Kilau Forgotten (Iconic) super mewah: bintang kilau dua
+   lapis berdenyut bergantian, halo sinar berputar sangat
+   pelan, dan sapuan kilau melintasi badan. */
+@keyframes iconicSparkle {
+  0%, 100% { opacity: 0.3; }
+  50% { opacity: 1; }
+}
+.anim-iconic-sparkle { animation: iconicSparkle 1.6s ease-in-out infinite; }
+.anim-iconic-sparkle-late { animation-delay: 0.8s; }
+@keyframes iconicRays {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+.anim-iconic-rays { animation: iconicRays 36s linear infinite; }
+@keyframes iconicShine {
+  0% { transform: translateX(0) skewX(-18deg); opacity: 0; }
+  18% { opacity: 1; }
+  45% { transform: translateX(150px) skewX(-18deg); opacity: 0; }
+  100% { transform: translateX(150px) skewX(-18deg); opacity: 0; }
+}
+.anim-iconic-shine { animation: iconicShine 3.2s ease-in-out infinite; }
+
 @media (prefers-reduced-motion: reduce) {
-  .anim-bob, .anim-ripple, .anim-glow, .anim-bubble { animation: none; }
+  .anim-bob, .anim-ripple, .anim-glow, .anim-bubble,
+  .anim-iconic-sparkle, .anim-iconic-rays,
+  .anim-iconic-shine { animation: none; }
   /* Ikan akuarium berhenti berenang menyebrangi tank. */
   [style*="swimAcross"] { animation: none !important; left: 12% !important; }
 }
@@ -356,7 +419,7 @@ button:active:not(:disabled) {
 /* Reduced motion pilihan di game (selain media query sistem):
    matikan parallax, partikel besar, koin terbang, transisi
    zona, dan gerak latar; informasi penting tetap tampil. */
-.fx-reduced .anim-bob, .fx-reduced .anim-ripple, .fx-reduced .anim-glow, .fx-reduced .anim-bubble, .fx-reduced .anim-tail, .fx-reduced .anim-fin, .fx-reduced .anim-fish-undulate, .fx-reduced .anim-reveal-rays, .fx-reduced .anim-bite-ring, .fx-reduced .anim-coin-fly, .fx-reduced .anim-zone-wipe {
+.fx-reduced .anim-bob, .fx-reduced .anim-ripple, .fx-reduced .anim-glow, .fx-reduced .anim-bubble, .fx-reduced .anim-tail, .fx-reduced .anim-fin, .fx-reduced .anim-fish-undulate, .fx-reduced .anim-reveal-rays, .fx-reduced .anim-bite-ring, .fx-reduced .anim-coin-fly, .fx-reduced .anim-zone-wipe, .fx-reduced .anim-iconic-sparkle, .fx-reduced .anim-iconic-rays, .fx-reduced .anim-iconic-shine {
   animation: none !important;
 }
 .fx-reduced button:active:not(:disabled) { transform: none; }
@@ -421,8 +484,60 @@ button:active:not(:disabled) {
 }
 .rarity-frame-kosmik {
   box-shadow: inset 0 0 0 3px var(--rarity-color),
-    inset 0 0 0 6px rgba(199, 125, 255, 0.4),
-    0 0 20px rgba(199, 125, 255, 0.45);
+    inset 0 0 0 6px rgba(147, 184, 155, 0.4),
+    0 0 20px rgba(147, 184, 155, 0.45);
+}
+/* Lost (Iconic): outline card gradasi ungu (permintaan
+   Andrian) — cincin gradasi ungu terang turun ke ungu tua
+   dan indigo, glow ungu; beda tegas dari Kosmik yang
+   ungu polos. Cincin digambar ::before bermasker supaya
+   gradasinya mengikuti sudut membulat kartu. */
+.rarity-frame-iconic {
+  box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.35),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.rarity-frame-iconic::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: linear-gradient(145deg,
+    #e9d5ff 0%, #a855f7 22%, #6d28d9 48%,
+    #312e81 72%, #7e22ce 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
+}
+/* Forgotten (4 ikan bersyarat berlapis): outline card gradasi
+   hitam-abu netral (permintaan Andrian, jangan biru) —
+   cincin abu terang turun ke abu tua, glow abu; beda tegas
+   dari Lost ungu-indigo dan Secret hijau. */
+.forgotten-frame {
+  position: relative;
+  box-shadow: inset 0 0 18px rgba(161, 161, 170, 0.3),
+    0 2px 8px rgba(0, 0, 0, 0.3);
+}
+.forgotten-frame::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  padding: 3px;
+  background: linear-gradient(145deg,
+    #fafafa 0%, #d4d4d8 22%, #71717a 48%,
+    #3f3f46 72%, #a1a1aa 100%);
+  -webkit-mask: linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  -webkit-mask-composite: xor;
+  mask: linear-gradient(#fff 0 0) content-box,
+    linear-gradient(#fff 0 0);
+  mask-composite: exclude;
+  pointer-events: none;
 }
 
 /* Node pohon skill (82): tersedia menyala berdenyut lembut,
@@ -493,6 +608,52 @@ button:active:not(:disabled) {
     0 4px 10px rgba(254, 159, 7, 0.35);
 }
 .btn-sambal:disabled { opacity: 0.72; }
+/* Tombol Jual Pasar: pasangan hijau btn-sambal (Beli oranye,
+   Jual hijau), bentuk/bayangan/tekanan sama persis. */
+.btn-jual {
+  background: linear-gradient(180deg, #4ade80 0%, #16a34a 70%, #15803d 100%);
+  color: #ffffff;
+  border: 3px solid #14532d;
+  text-shadow: 0 2px 0 rgba(20, 83, 45, 0.85);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -6px 0 rgba(20, 83, 45, 0.55),
+    0 5px 0 #14532d,
+    0 10px 22px rgba(22, 163, 74, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-jual:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -3px 0 rgba(20, 83, 45, 0.55),
+    0 1px 0 #14532d,
+    0 4px 10px rgba(22, 163, 74, 0.3);
+}
+.btn-jual:disabled { opacity: 0.72; }
+/* Tombol Sell All keranjang: satu-satunya tombol bulk di
+   Backpack, merah, bentuk/bayangan/tekanan sama btn-jual. */
+.btn-sell-all {
+  background: linear-gradient(180deg, #f87171 0%, #dc2626 70%, #b91c1c 100%);
+  color: #ffffff;
+  border: 3px solid #7f1d1d;
+  text-shadow: 0 2px 0 rgba(127, 29, 29, 0.85);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -6px 0 rgba(127, 29, 29, 0.55),
+    0 5px 0 #7f1d1d,
+    0 10px 22px rgba(220, 38, 38, 0.35);
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+.btn-sell-all:active:not(:disabled) {
+  transform: translateY(4px);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.4),
+    inset 0 -3px 0 rgba(127, 29, 29, 0.55),
+    0 1px 0 #7f1d1d,
+    0 4px 10px rgba(220, 38, 38, 0.3);
+}
+.btn-sell-all:disabled { opacity: 0.72; }
 /* Tombol Coba lagi loading screen: tema krem panel game
    (bukan hijau polos), teks navy, tepi biru lembut,
    bayangan bawah tebal yang menyusut saat ditekan. */
@@ -553,6 +714,25 @@ button:active:not(:disabled) {
     0 6px 14px rgba(9, 11, 38, 0.25);
   color: #1b2250;
 }
+/* Hijau terpasang/ON = tombol kepencet: bentuk sama persis
+   .ph-panel-soft (radius 14, border 2) tapi tenggelam —
+   gradasi lebih gelap di atas, bayangan masuk dari atas,
+   bibir terang tipis di bawah, tanpa bayangan jatuh tebal
+   di bawah, dan turun 2px. Bukan pil hijau datar lonjong. */
+.ph-pressed-green {
+  background: linear-gradient(180deg, #2fae6b 0%, #3ecf82 55%, #57e39a 100%);
+  border: 2px solid #14663c;
+  border-radius: 14px;
+  box-shadow:
+    inset 0 3px 6px rgba(6, 60, 34, 0.55),
+    inset 0 -2px 0 rgba(255, 255, 255, 0.45),
+    0 1px 0 rgba(20, 102, 60, 0.6);
+  color: #06351d;
+  transform: translateY(2px);
+}
+.ph-pressed-green:active:not(:disabled) {
+  transform: translateY(3px);
+}
 .ph-sheet {
   background: linear-gradient(180deg, #fffdf4 0%, #fff6e3 70%, #ffefcf 100%);
   border: 3px solid #7ea6e8;
@@ -579,6 +759,25 @@ button:active:not(:disabled) {
   text-shadow: 0 1px 3px rgba(9, 11, 38, 0.85);
   backdrop-filter: blur(7px) saturate(1.25);
   -webkit-backdrop-filter: blur(7px) saturate(1.25);
+}
+/* Notifikasi dibedakan jenisnya (permintaan Andrian):
+   mancing = kaca teal air + ikon ikan, upgrade = kaca
+   emas + ikon panah naik, sistem tetap navy ph-notice.
+   Kartu catch ikan gaya teal yang sama, tampil 1,3 detik. */
+.ph-notice-mancing {
+  background: linear-gradient(180deg,
+    rgba(8, 120, 130, 0.62), rgba(4, 70, 92, 0.68));
+  border-color: rgba(126, 240, 193, 0.75);
+}
+.ph-notice-upgrade {
+  background: linear-gradient(180deg,
+    rgba(150, 98, 8, 0.62), rgba(96, 58, 4, 0.68));
+  border-color: rgba(255, 210, 60, 0.8);
+}
+.ph-notice-catch {
+  background: linear-gradient(180deg,
+    rgba(8, 120, 130, 0.55), rgba(4, 70, 92, 0.62));
+  border-color: rgba(126, 240, 193, 0.8);
 }
 /* Tombol Peta di beranda (di atas Auto): putih keabuan
    terang, tidak gelap (permintaan Andrian); teks navy dan
@@ -626,6 +825,18 @@ button:active:not(:disabled) {
     0 8px 16px rgba(254, 159, 7, 0.4);
   color: #fff;
   transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+/* Cast dipencet/ditahan: label berubah Hold dan warnanya
+   beda (teal, bukan oranye) selama ditahan; dilepas balik
+   Cast oranye. Kelas dari CastButton saat pressed/aiming. */
+.ph-cast-hold {
+  background: linear-gradient(180deg, #2fd4c4 0%, #0ea5a4 70%, #0b7f8c 100%);
+  border-color: #064e5e;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -5px 0 rgba(4, 70, 92, 0.55),
+    0 4px 0 #043c4a,
+    0 8px 16px rgba(14, 165, 164, 0.45);
 }
 .ph-cast:active {
   transform: translateY(4px);
@@ -780,11 +991,6 @@ button:active:not(:disabled) {
   50% { opacity: 1; transform: translateX(3px); }
 }
 .anim-ph-shimmer { animation: phShimmer 3.2s ease-in-out infinite; }
-@keyframes phBreathe {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-.anim-ph-breathe { animation: phBreathe 3.4s ease-in-out infinite; }
 @keyframes phBlink {
   0%, 92%, 100% { transform: scaleY(1); }
   95% { transform: scaleY(0.12); }
@@ -1052,7 +1258,7 @@ button:active:not(:disabled) {
 .fx-rendah .anim-ph-fish, .fx-rendah .anim-ph-fish-rev {
   animation-duration: 16s;
 }
-.fx-rendah .anim-ph-bobber, .fx-rendah .anim-ph-breathe {
+.fx-rendah .anim-ph-bobber {
   animation-duration: 5s;
 }
 .fx-rendah .anim-ph-wheel { animation-duration: 60s; }
@@ -1069,7 +1275,7 @@ button:active:not(:disabled) {
 .fx-reduced .anim-ph-fish, .fx-reduced .anim-ph-fish-rev,
 .fx-reduced .anim-ph-tail, .fx-reduced .anim-ph-bobber,
 .fx-reduced .anim-ph-ripple, .fx-reduced .anim-ph-ripple-drift,
-.fx-reduced .anim-ph-shimmer, .fx-reduced .anim-ph-breathe,
+.fx-reduced .anim-ph-shimmer,
 .fx-reduced .anim-ph-blink, .fx-reduced .anim-ph-rod-tension,
 .fx-reduced .anim-ph-bird, .fx-reduced .anim-ph-bird-slow,
 .fx-reduced .anim-ph-bubble, .fx-reduced .anim-ph-wheel,
@@ -1103,7 +1309,7 @@ button:active:not(:disabled) {
   .anim-ph-glow, .anim-ph-lighthouse, .anim-ph-beam,
   .anim-ph-lantern, .anim-ph-fish, .anim-ph-fish-rev,
   .anim-ph-tail, .anim-ph-bobber, .anim-ph-ripple,
-  .anim-ph-ripple-drift, .anim-ph-shimmer, .anim-ph-breathe,
+  .anim-ph-ripple-drift, .anim-ph-shimmer,
   .anim-ph-blink, .anim-ph-rod-tension, .anim-ph-bird,
   .anim-ph-bird-slow, .anim-ph-bubble, .anim-ph-wheel,
   .anim-ph-dragonfly, .anim-ph-leaf, .anim-ph-fog,
@@ -1260,6 +1466,144 @@ main input::placeholder, main textarea::placeholder {
   color: #ffffff;
 }
 .ph-settings-close:active { transform: translateY(3px); }
+
+/* ---------- Popup index Koleksi: biru kayak menu ----------
+   Permintaan Andrian: index jangan gelap, biru kayak menu,
+   paletnya disesuaikan. Card popup memakai gradasi tile
+   menu bawah .ph-menu-tile persis (#8fd8ff -> #35a9f2 ->
+   #1673d8, border navy #102a52, titik kilau, kilau atas,
+   bayangan bawah navy), teks putih bayangan navy seperti
+   label menu. Section di dalamnya biru lebih dalam
+   tembus pandang (.ph-index-section) supaya card ikan
+   biru terang + teks putih tetap kontras; chip saring
+   biru muda glossy teks navy, chip aktif tetap kuning.
+   Detail ikan dari index memakai permukaan yang sama. */
+.ph-index-card {
+  --text: #ffffff;
+  --dim: rgba(255, 255, 255, 0.82);
+  --border: rgba(255, 255, 255, 0.4);
+  color: #ffffff;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.75) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.55) 0 3px, transparent 4px),
+    linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%);
+  border: 2.5px solid #102a52;
+  border-radius: 22px;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -8px 0 rgba(8, 48, 110, 0.35),
+    0 18px 44px rgba(8, 48, 110, 0.5);
+}
+.ph-index-card h2 {
+  text-shadow: 0 2px 0 rgba(8, 48, 110, 0.85);
+}
+/* Gulir isi index tidak ikut latar krem + aturan navy
+   .ph-panel-scroll: tembus pandang ke biru popup. */
+.ph-index-card .ph-panel-scroll {
+  background: transparent;
+  color: #ffffff;
+}
+.ph-index-close {
+  background:
+    radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.8) 0 4px, transparent 5px),
+    linear-gradient(180deg, #bdefff 0%, #54c4ff 42%, #1d8fe8 100%);
+  border: 2.5px solid #102a52;
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -5px 0 rgba(8, 48, 110, 0.4),
+    0 4px 0 rgba(8, 48, 110, 0.55);
+  color: #ffffff;
+  text-shadow: 0 1.5px 0 rgba(8, 48, 110, 0.85);
+}
+.ph-index-close:active { transform: translateY(2px); }
+/* Chip saring/urut di index: biru muda glossy kayak tile
+   menu aktif, teks navy supaya kebaca; chip aktif tetap
+   kuning (.ph-nav-active). */
+.ph-index-card .ph-panel-soft {
+  background: linear-gradient(180deg, #e0f4ff 0%, #bdefff 55%, #8fd8ff 100%);
+  border: 2px solid #102a52;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.9),
+    inset 0 -3px 0 rgba(8, 48, 110, 0.25),
+    0 3px 0 rgba(8, 48, 110, 0.45);
+  color: #08306e;
+}
+/* Permukaan section index (zona/legenda/filter/Forgotten):
+   biru dalam tembus pandang di atas gradasi menu, tepi
+   putih tipis, teks putih. */
+.ph-index-section {
+  background: rgba(8, 72, 150, 0.38);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.25);
+  color: #ffffff;
+}
+/* Isi bar progres index (total, per zona, Forgotten):
+   putih dengan glow putih, bukan kuning, di 70% saja
+   (isi + glow) supaya tidak terlalu terang/silau di
+   atas biru index. Treknya tanpa overflow-hidden supaya
+   glow tidak terpotong. */
+/* Nama zona di banner index (kayak Locations): putih
+   besar beroutline gelap supaya kebaca di pemandangan
+   zona apa pun, terang atau gelap. */
+.ph-zone-banner-title {
+  text-shadow:
+    2px 0 0 rgba(8, 24, 54, 0.9),
+    -2px 0 0 rgba(8, 24, 54, 0.9),
+    0 2px 0 rgba(8, 24, 54, 0.9),
+    0 -2px 0 rgba(8, 24, 54, 0.9),
+    1.5px 1.5px 0 rgba(8, 24, 54, 0.9),
+    -1.5px 1.5px 0 rgba(8, 24, 54, 0.9),
+    1.5px -1.5px 0 rgba(8, 24, 54, 0.9),
+    -1.5px -1.5px 0 rgba(8, 24, 54, 0.9),
+    0 4px 10px rgba(8, 24, 54, 0.55);
+}
+.ph-index-progress-fill {
+  background: rgba(255, 255, 255, 0.7);
+  box-shadow:
+    0 0 6px rgba(255, 255, 255, 0.67),
+    0 0 14px rgba(255, 255, 255, 0.46),
+    0 0 22px rgba(255, 255, 255, 0.25);
+}
+/* Kotak isi detail ikan: biru dalam tembus pandang yang
+   sama. Aturan global panel krem di atas menerangkan
+   bg-black/20-35 jadi #eef2ff !important, jadi di index
+   biru dikembalikan biru dengan !important juga. */
+.ph-index-card [class~="bg-black/25"] {
+  background-color: rgba(8, 72, 150, 0.34) !important;
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+  color: #ffffff;
+}
+.ph-index-card [class~="bg-black/30"] {
+  background-color: rgba(8, 72, 150, 0.4) !important;
+  border-color: rgba(255, 255, 255, 0.35);
+  box-shadow: none;
+}
+.ph-index-card [class~="bg-black/15"] {
+  background-color: rgba(255, 255, 255, 0.14) !important;
+  border-color: rgba(255, 255, 255, 0.25);
+  box-shadow: none;
+}
+/* State kosong saringan ikut palet biru index. */
+.ph-index-card [class~="bg-white/55"] {
+  background-color: rgba(8, 72, 150, 0.38);
+  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.35);
+  color: #ffffff;
+}
+.ph-index-card [class~="bg-white/55"] p + p {
+  color: rgba(255, 255, 255, 0.82);
+}
+/* Teks putih + aksen terang di index tetap terang: aturan
+   global di bawah file ini menggelapkannya buat permukaan
+   krem, jadi di biru menu dikembalikan di sini. */
+.ph-index-card .text-white,
+.ph-index-card section .text-white { color: #ffffff; }
+.ph-index-card [class~="text-[#ffc93c]"] { color: #ffd23c; }
+.ph-index-card [class~="text-[#ffd23c]"] { color: #ffd23c; }
+.ph-index-card [class~="text-[#7ef0c1]"] { color: #7ef0c1; }
+.ph-index-card [class~="text-[#90e0ef]"] { color: #bdefff; }
+.ph-index-card [class~="text-[#a9d6e5]"] { color: #d6f0ff; }
+.ph-index-card [class~="text-[#ff9d9d]"] { color: #ffb3b3; }
 .ph-stepper-minus, .ph-stepper-plus {
   border-radius: 999px;
   color: #ffffff;
@@ -1371,25 +1715,131 @@ section .text-white, nav .text-white {
   background-color: #dbe6ff;
   color: #1b2250;
 }
+/* Permukaan yang memang gelap di dalam panel krem (tank
+   akuarium): override krem di atas tidak berlaku di sini,
+   label putih di pill gelap tetap putih dan lingkaran
+   dekorasi tetap gelap tembus pandang — bukan navy di
+   atas ungu gelap / lingkaran putih ikon pucat. */
+.ph-on-dark .text-white,
+.ph-on-dark [class~="text-white/80"] { color: #ffffff; }
+.ph-on-dark [class~="bg-black/30"] {
+  background-color: rgba(0, 0, 0, 0.3) !important;
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: none;
+  color: #ffe9a8;
+}
 
-/* Tab menu biru mengkilap, aktif kuning, semua setara */
-.ph-tab-blue {
-  background: linear-gradient(180deg, #7ec3f7 0%, #2f9be8 45%, #1d6fd1 100%);
-  border: 2px solid #144a8a;
+/* Menu bawah gaya contoh kiriman Andrian: tile biru glossy
+   tanpa card putih, ikon besar ngangkat keluar tile di atas
+   latar gelap, pasir hanya strip alas zigzag di bawah kotak
+   menu — bukan background belakang menu. */
+.ph-menu-bar {
+  position: relative;
+  /* Gradasi nyambung: lautan di atas melebur ke pasir di
+     bawah menu, tidak belang biru tua vs pasir krem. */
+  /* Tanpa bayangan/gradasi abu gelap (1 Jan 2027):
+     transparan, pasir hanya di dasar menu. */
+  background: linear-gradient(180deg,
+    rgba(217, 154, 63, 0) 55%,
+    rgba(217, 154, 63, 0.55) 88%,
+    #e8b45a 100%);
+}
+.ph-menu-sand-strip {
+  height: 18px;
+  margin-top: -2px;
+  background:
+    radial-gradient(circle at 14% 72%, rgba(146, 90, 28, 0.4) 0 2px, transparent 3px),
+    radial-gradient(circle at 47% 82%, rgba(255, 244, 190, 0.85) 0 2px, transparent 3px),
+    radial-gradient(circle at 78% 70%, rgba(146, 90, 28, 0.4) 0 2px, transparent 3px),
+    linear-gradient(180deg, #e8b45a 0%, #f2c66d 38%, #ffe3a1 72%, #fff6e3 100%);
+}
+.ph-menu-sand-strip-bottom { box-shadow: 0 80px 0 #c98a35; }
+.ph-menu-tile {
+  border: 2.5px solid #102a52;
+  border-radius: 12px 12px 8px 8px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.75) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.55) 0 3px, transparent 4px),
+    linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%);
   color: #ffffff;
   box-shadow:
-    inset 0 2px 0 rgba(255, 255, 255, 0.65),
-    inset 0 -4px 0 rgba(10, 40, 90, 0.45),
-    0 3px 0 rgba(20, 50, 110, 0.55);
-  text-shadow: 0 1.5px 0 rgba(10, 40, 90, 0.8);
+    inset 0 3px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -6px 0 rgba(8, 48, 110, 0.45),
+    0 4px 0 rgba(112, 62, 18, 0.55);
+  text-shadow: 0 1.5px 0 rgba(8, 48, 110, 0.85);
 }
-.ph-tab-blue .font-game { color: #ffffff; }
+.ph-menu-tile .font-game { color: #ffffff; }
+.ph-menu-tile-active {
+  border-top: 3.5px solid #ffd23c;
+  border-left: 3.5px solid #ffd23c;
+  border-right: 3.5px solid #ffd23c;
+  border-bottom: 3.5px solid #ffd23c;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.9) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.65) 0 3px, transparent 4px),
+    linear-gradient(180deg, #bdefff 0%, #54c4ff 42%, #1d8fe8 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.85),
+    inset 0 -6px 0 rgba(8, 48, 110, 0.4),
+    0 4px 0 rgba(112, 62, 18, 0.55);
+}
+/* Card ikan Fish Index kayak tombol menu (.ph-menu-tile):
+   sudut, titik kilau, kilau atas, dan bayangan bawah yang
+   sama; dasarnya gradasi tile menu aktif yang lebih terang
+   (#aee6ff -> #54c4ff -> #1d8fe8) supaya card menonjol di
+   atas section biru dalam, lalu gradasi langit->air zona
+   ikan itu di 20% opacity (--zone-top/mid/bottom dari
+   CollectionScreen, alpha 33) melapis di atasnya, jadi tiap
+   zona tint-nya tetap beda. Outline + nama warna rarity
+   terang dari inline style card, bayangan teks navy. */
+.ph-fish-card {
+  border-radius: 12px 12px 8px 8px;
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.75) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.55) 0 3px, transparent 4px),
+    linear-gradient(180deg, var(--zone-top) 0%, var(--zone-mid) 55%, var(--zone-bottom) 100%),
+    linear-gradient(180deg, #aee6ff 0%, #54c4ff 42%, #1d8fe8 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.7),
+    inset 0 -6px 0 rgba(8, 48, 110, 0.4),
+    0 4px 0 rgba(8, 48, 110, 0.5),
+    0 7px 12px rgba(8, 48, 110, 0.35);
+}
+/* Card Forgotten: dalamnya hitam-abu, BUKAN biru menu
+   (permintaan Andrian). Bentuk tile-nya sama (sudut, titik
+   kilau, kilau atas, bayangan bawah), tapi seluruh
+   permukaannya gradasi abu netral turun ke hitam, tanpa
+   tint zona/biru sama sekali. */
+.ph-fish-card.forgotten-frame {
+  background:
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.55) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.4) 0 3px, transparent 4px),
+    radial-gradient(circle at 50% 34%, rgba(212, 212, 216, 0.28) 0%, transparent 62%),
+    linear-gradient(180deg, #3f3f46 0%, #27272a 42%, #131315 100%);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -6px 0 rgba(0, 0, 0, 0.55),
+    inset 0 0 18px rgba(161, 161, 170, 0.25),
+    0 4px 0 rgba(0, 0, 0, 0.55),
+    0 7px 12px rgba(0, 0, 0, 0.45);
+}
+/* Ikon menu hanya di home (seperti awal): ngangkat keluar
+   tile di atas laut. Panel terbuka ikon tidak dirender,
+   menu tinggal tile + label. */
+.ph-menu-icon {
+  /* Tanpa shadow di ikon menu (permintaan Andrian). */
+  filter: none;
+}
 
 /* Kartu pita: judul biru + ikon menjorok kiri + info i kuning,
    badan krem, kolom kanan abu harga + tombol hijau besar */
 .ph-ribbon-card {
   position: relative;
   display: flex;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   border: 2px solid #4a74b8;
   border-radius: 14px;
   background: linear-gradient(180deg, #fffdf4, #fff3da);
@@ -1402,9 +1852,11 @@ section .text-white, nav .text-white {
 .ph-ribbon-title {
   display: flex;
   align-items: center;
+  min-width: 0;
+  overflow: hidden;
   gap: 6px;
   min-height: 30px;
-  padding: 2px 38px 2px 48px;
+  padding: 2px 38px 2px 54px;
   border-radius: 11px 0 0 0;
   background: linear-gradient(180deg, #7ec3f7 0%, #2f9be8 50%, #1d6fd1 100%);
   box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.65),
@@ -1414,12 +1866,12 @@ section .text-white, nav .text-white {
 }
 .ph-ribbon-icon {
   position: absolute;
-  left: -4px;
-  top: -5px;
+  left: 6px;
+  top: 5px;
   display: grid;
   place-items: center;
-  width: 44px;
-  height: 44px;
+  width: 42px;
+  height: 42px;
   border-radius: 999px;
   background: radial-gradient(circle at 35% 30%, #ffffff, #dbeafe 70%);
   border: 3px solid #144a8a;
@@ -1433,7 +1885,7 @@ section .text-white, nav .text-white {
 .ph-info-btn {
   position: absolute;
   right: 92px;
-  top: -4px;
+  top: 2px;
   display: grid;
   place-items: center;
   width: 26px;
@@ -1469,7 +1921,7 @@ section .text-white, nav .text-white {
   justify-content: center;
   gap: 4px;
   width: 88px;
-  flex-shrink: 0;
+  flex: none;
   padding: 6px;
   border-radius: 0 11px 11px 0;
   background: linear-gradient(180deg, #9aa3b2, #6b7280);
@@ -1496,25 +1948,32 @@ section .text-white, nav .text-white {
     inset 0 -4px 0 rgba(40, 60, 110, 0.35);
 }
 
-/* Sampan bergoyang pelan di permukaan air */
-@keyframes ph-sampan {
-  0%, 100% { transform: rotate(-1.1deg) translateY(0); }
-  50% { transform: rotate(1.1deg) translateY(-5px); }
-}
-.anim-ph-sampan {
-  animation: ph-sampan 3.6s ease-in-out infinite;
-  transform-origin: 320px 905px;
-}
-.fx-rendah .anim-ph-sampan, .fx-reduced .anim-ph-sampan,
-.ph-tab-hidden .anim-ph-sampan { animation: none; }
+/* Sampan + character diam, tidak bergoyang (permintaan Andrian). */
 .ph-panel-scroll {
   background: linear-gradient(180deg, #fff6e3 0%, #ffefcf 100%);
   color: #1b2250;
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+  overscroll-behavior: contain;
+}
+.ph-panel-scroll > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.ph-panel-scroll .grid > *,
+.ph-panel-scroll section,
+.ph-panel-scroll details {
+  min-width: 0;
+  max-width: 100%;
+}
+.ph-panel-scroll img {
+  max-width: 100%;
 }
 
 /* Font + warna font satu tema Pengaturan di semua permukaan */
 body, button, input, textarea, select, summary {
-  font-family: "Fredoka Variable", "Fredoka", system-ui, sans-serif;
+  font-family: "Fredoka", system-ui, sans-serif;
 }
 .ph-panel, .ph-sheet, .anyaman, .ph-panel-scroll,
 .ph-settings-card, [role="dialog"], [role="alertdialog"] {
@@ -1527,4 +1986,71 @@ body, button, input, textarea, select, summary {
 .ph-sheet .text-white\/90, .anyaman .text-white\/70,
 .anyaman .text-white\/80, .anyaman .text-white\/90 {
   color: #3d4a7d;
+}
+
+/* Sheet panel meluncur dengan transform (App.tsx);
+   ganti isi panel saat pindah menu cukup memudar +
+   naik sedikit, tidak mengulang animasi sheet-nya. */
+@keyframes panel-swap {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.anim-panel-swap { animation: panel-swap 0.22s ease-out; }
+@media (prefers-reduced-motion: reduce) {
+  .anim-panel-swap { animation: none; }
+}
+
+/* Panel terbuka: animasi bawah air yang tertutup sheet
+   dijeda supaya GPU fokus ke gerakan sheet + scroll
+   panel (kurang smooth diperbaiki); awan/air terjun/
+   character/rod di atas sheet tetap bergerak. */
+.ph-panel-open .anim-ph-fish,
+.ph-panel-open .anim-ph-fish-rev,
+.ph-panel-open .anim-ph-bubble,
+.ph-panel-open .anim-ph-ripple-drift {
+  animation-play-state: paused;
+}
+
+/* Scroll isi panel: momentum sentuh + tidak meneruskan
+   gulir ke halaman game di belakangnya. */
+.ph-panel-scroll {
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+  scrollbar-width: none;
+}
+.ph-panel-scroll::-webkit-scrollbar { display: none; }
+
+/* ============================================================
+   BUTTON TIMBUL, OUTLINE TIPIS (permintaan Andrian:
+   button timbul dipencet mendalam, outline dikurangi,
+   lalu "tidak semuanya harus button, kembalikan seperti
+   tadi"): efek timbul HANYA di button beneran (.ph-btn
+   dan btn-* yang memang sudah timbul), bukan di semua
+   elemen <button> — kartu, baris daftar, chip, tile menu,
+   dan permukaan lain kembali persis seperti sebelumnya
+   tanpa outline/bayangan tambahan. Outline button
+   ditipiskan 2px, bayangan bawah lembut 3px, dipencet
+   turun mendalam 3px sampai bayangan bawah habis. */
+.ph-btn, .btn-sambal, .btn-jual, .btn-sell-all,
+.btn-krem-loading, .ph-cast {
+  border-width: 2px;
+}
+.ph-btn:not(.btn-sambal):not(.btn-jual)
+  :not(.btn-sell-all):not(.btn-krem-loading)
+  :not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile) {
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    inset 0 -3px 0 rgba(0, 0, 0, 0.12),
+    0 3px 0 rgba(27, 34, 80, 0.38),
+    0 7px 14px rgba(9, 11, 38, 0.2);
+}
+.ph-btn:not(.btn-sambal):not(.btn-jual)
+  :not(.btn-sell-all):not(.btn-krem-loading)
+  :not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile):active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.35),
+    inset 0 -2px 0 rgba(0, 0, 0, 0.12),
+    0 0 0 rgba(27, 34, 80, 0.38),
+    0 2px 6px rgba(9, 11, 38, 0.2);
 }

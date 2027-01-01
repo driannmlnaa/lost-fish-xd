@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Coins, Sparkles, X } from "lucide-react";
+import { ArrowUp, ChevronRight, Fish, Sparkles, X } from "lucide-react";
 import { WHATS_NEW } from "../data/version";
 import { fmt } from "../engine/format";
 import { PopupCard } from "./PopupCard";
@@ -7,7 +7,9 @@ import { durationText } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
-/* Notifikasi ditumpuk maks 3 (88), di atas tombol utama dan
+/* Notifikasi ditumpuk maks 3 (88), jenisnya dibedakan:
+   mancing teal + ikon ikan, upgrade emas + panah naik,
+   sistem navy. Di atas tombol utama dan
    navigasi bawah supaya tidak menutupinya; tiap notifikasi
    bisa ditutup sendiri. Hadiah sudah masuk dompet sebelum
    notifikasi tampil, jadi menutupnya tidak menghilangkan
@@ -21,9 +23,15 @@ export function NoticeStack({ controller }: { controller: GameController }) {
       aria-live="polite">
       {controller.notices.map((notice) => (
         <div key={notice.id} role="status"
-          className={`${notice.leaving ? "anim-notice-out pointer-events-none" : "anim-pop-in pointer-events-auto"} ph-notice flex max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 pr-1.5 text-sm font-semibold`}>
+          className={`${notice.leaving ? "anim-notice-out pointer-events-none" : "anim-pop-in pointer-events-auto"} ph-notice ${notice.kind === "mancing" ? "ph-notice-mancing" : notice.kind === "upgrade" ? "ph-notice-upgrade" : ""} flex max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 pr-1.5 text-sm font-semibold`}>
+          {notice.kind === "mancing" && (
+            <Fish size={17} className="shrink-0 text-[#7ef0c1]" aria-hidden="true" />
+          )}
+          {notice.kind === "upgrade" && (
+            <ArrowUp size={17} className="shrink-0 text-[#ffd23c]" aria-hidden="true" />
+          )}
           <span className="font-game min-w-0">{notice.text}</span>
-          <button type="button" aria-label="Tutup notifikasi"
+          <button type="button" aria-label="Close notification"
             onClick={() => controller.dismissNotice(notice.id)}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
             <X size={17} />
@@ -34,12 +42,12 @@ export function NoticeStack({ controller }: { controller: GameController }) {
   );
 }
 
-/* Hasil offline: BUKAN popup selamat datang. Box kecil tema
-   krem di buritan sampan, di belakang character (kiri
-   character, tidak menutupi muka/badan/joran), dirender di
-   dalam adegan PixelHarborHome. Koin sudah langsung masuk
-   dompet saat load; ketuk box buat ambil/tutup, tidak bisa
-   dobel. Rincian pembantu/pet/batas cap ada di aria-label. */
+/* Penghasilan offline: TIDAK bikin box baru — pakai box
+   pendingin yang sudah ada di buritan sampan, di belakang
+   character (FisherBoat). Tanpa tanda apa pun di atasnya;
+   area pencet transparan menutupi box itu.
+   Uang BELUM masuk dompet — box dipencet, baru koin masuk
+   (claimOffline). Rincian ada di aria-label. */
 export function OfflineEarningBox({ controller, compact = false }: {
   controller: GameController;
   compact?: boolean;
@@ -50,46 +58,24 @@ export function OfflineEarningBox({ controller, compact = false }: {
   const helperGain = Math.max(0, summary.gain - summary.petGain);
   const capped = summary.elapsedSec > summary.capSec;
   const detail =
-    `Hasil offline +${fmt(summary.gain, notation)} koin. ` +
-    `Kamu pergi ${durationText(summary.elapsedSec).replace("±", "sekitar ")}. ` +
-    `Pembantu otomatis +${fmt(helperGain, notation)} koin` +
+    `Freezer box behind you holds offline earnings: ` +
+    `+${fmt(summary.gain, notation)} coins. ` +
+    `You were away ${durationText(summary.elapsedSec).replace("±", "about ")}. ` +
+    `Crew +${fmt(helperGain, notation)} coins` +
     (summary.petGain > 0
-      ? `, buruan pet +${fmt(summary.petGain, notation)} koin`
+      ? `, pet catches +${fmt(summary.petGain, notation)} coins`
       : "") +
-    `. Batas offline dihitung maks ${Math.round(summary.capSec / 3600)} jam` +
-    (capped ? ", yang dihitung hanya batas itu" : "") +
-    `. Koin sudah masuk dompet. Ketuk untuk ambil dan menutup box ini.`;
+    `. Offline time counts up to ${Math.round(summary.capSec / 3600)} hours` +
+    (capped ? ", only that cap was counted" : "") +
+    `. The coins are not in your wallet yet. Tap the freezer to open it and collect.`;
   return (
-    <button type="button" onClick={controller.dismissOffline}
+    <button type="button" onClick={controller.claimOffline}
       aria-label={detail}
-      className={`anim-pop-in pointer-events-auto absolute z-20 rounded-2xl border-2 border-[#8a5a34] bg-[#fff6e3] text-left text-[#1b2250] shadow-[0_4px_0_rgba(27,34,80,0.45)] ${
+      className={`pointer-events-auto absolute z-20 ${
         compact
-          ? "left-[1%] top-[23%] w-[30%] max-w-[128px] px-2 py-1.5"
-          : "left-[1.5%] top-[33%] w-[30%] max-w-[140px] px-2.5 py-2"
-      }`}>
-      {/* Ekor kecil menunjuk ke character di sampan. */}
-      <span aria-hidden="true"
-        className="absolute -right-[7px] top-1/2 h-3 w-3 -translate-y-1/2 rotate-45 border-r-2 border-t-2 border-[#8a5a34] bg-[#fff6e3]" />
-      <span className="relative block">
-        <span className={`font-game flex items-center gap-0.5 whitespace-nowrap font-bold leading-tight text-[11px]`}>
-          <Coins size={compact ? 13 : 15} className="shrink-0 text-[#b87700]" aria-hidden="true" />
-          Hasil offline
-          <X size={11} className="ml-auto shrink-0 text-[#8a5a34]" aria-hidden="true" />
-        </span>
-        <span className={`font-game block truncate font-bold leading-tight text-[#9a6200] ${compact ? "text-base" : "text-xl"}`}>
-          +{fmt(summary.gain, notation)}
-        </span>
-        <span className={`block leading-tight text-[#46538a] ${compact ? "text-[9.5px]" : "text-[10.5px]"}`}>
-          Pergi {durationText(summary.elapsedSec)}
-          {summary.petGain > 0 && <> • pet +{fmt(summary.petGain, notation)}</>}
-          <br />
-          Sudah masuk dompet
-        </span>
-        <span className={`font-game mt-1 inline-block whitespace-nowrap rounded-full bg-[#f5b921] font-bold leading-tight text-[#5b3a00] ring-1 ring-[#b87700] ${compact ? "px-2 py-0.5 text-[10px]" : "px-2.5 py-0.5 text-[11px]"}`}>
-          Ketuk ambil
-        </span>
-      </span>
-    </button>
+          ? "left-[12%] top-[26.5%] h-[17%] w-[15%] min-h-11 min-w-11"
+          : "left-[calc(199px-18.6dvh)] top-[calc(85dvh-322px)] h-[8%] w-[15%] min-h-11 min-w-11 sm:left-[19%] sm:top-[45.5%]"
+      }`} />
   );
 }
 
@@ -100,22 +86,15 @@ export function NotationNoticeModal({ controller }: { controller: GameController
   if (seen || controller.offlineGain > 0) return null;
   return (
     <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4">
-      <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Arti singkatan angka berubah">
-        <h2 className="font-game text-2xl font-bold">Arti singkatan berubah</h2>
-        <p className="pt-2 text-sm text-[var(--dim)]">
-          Mulai sekarang angka besar disingkat begini: <b className="text-[var(--text)]">K</b> = ribu,{" "}
-          <b className="text-[var(--text)]">M</b> = juta, <b className="text-[var(--text)]">B</b> = miliar,{" "}
-          <b className="text-[var(--text)]">T</b> = triliun, lalu Qa, Qi, Sx, dan seterusnya.
+      <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Number abbreviation meanings changed">
+        <h2 className="font-game text-2xl font-bold">Abbreviations changed</h2>
+        <p className="pt-2 text-sm font-semibold text-[var(--dim)]">
+          K thousand • M million • B billion • T trillion • Qa, Qi, Sx…
         </p>
-        <p className="pt-2 text-sm text-[var(--dim)]">
-          Jadi <b className="text-[#ffc93c]">1M = 1.000.000</b> dan{" "}
-          <b className="text-[#ffc93c]">1B = 1.000.000.000</b>. Koinmu tidak berubah,
-          cuma cara menuliskannya.
-        </p>
-        <button type="button" aria-label="Paham, tutup pengumuman singkatan"
+        <button type="button" aria-label="Got it, close the abbreviation notice"
           onClick={controller.dismissNotationNotice}
           className="btn-sambal font-game min-h-11 mt-4 w-full rounded-full px-6 py-3 text-lg font-bold">
-          Paham, Lanjut Mancing
+          Got it
         </button>
       </div>
     </div>
@@ -125,7 +104,7 @@ export function NotationNoticeModal({ controller }: { controller: GameController
 /* Banner pembaruan di awal game: banner kecil tema krem di
    bawah baris misi, di atas adegan (tidak menutupi tombol
    Lempar/menu bawah), tampil sekali per versi catatan
-   (WHATS_NEW) sesudah tutorial selesai. Tombol Selengkapnya
+   (WHATS_NEW) sesudah tutorial selesai. Tombol Detail
    membuka popup daftar pembaruan lengkap; menutup banner
    (X) atau popupnya mencatat versi ini sudah dilihat, jadi
    tidak tampil lagi sampai ada catatan versi berikutnya.
@@ -145,11 +124,11 @@ export function WhatsNewBanner({ controller, hidden = false }: {
   };
   if (detailOpen) {
     return (
-      <PopupCard title="Pembaruan Lost Fish" scroll
+      <PopupCard title="Lost Fish Update" scroll
         onClose={closeDetail}>
         <p className="flex justify-center pb-2">
           <span className="font-game whitespace-nowrap rounded-full bg-[#f5b921] px-3 py-1 text-sm font-bold text-[#5b3a00] ring-1 ring-[#b87700]">
-            Versi {WHATS_NEW.version}
+            Version {WHATS_NEW.version}
           </span>
         </p>
         <p className="font-game pb-3 text-center text-lg font-bold leading-tight">
@@ -170,9 +149,9 @@ export function WhatsNewBanner({ controller, hidden = false }: {
           ))}
         </ol>
         <button type="button" onClick={closeDetail}
-          aria-label="Mengerti, tutup daftar pembaruan"
+          aria-label="Got it, close the update list"
           className="btn-sambal font-game mt-4 min-h-12 w-full whitespace-nowrap rounded-full px-6 text-base font-bold">
-          Mengerti
+          Got it
         </button>
       </PopupCard>
     );
@@ -181,29 +160,30 @@ export function WhatsNewBanner({ controller, hidden = false }: {
     return null;
   }
   return (
-    <div className="pointer-events-none fixed inset-x-0 z-40 flex justify-center px-3"
+    <div className="pointer-events-none fixed inset-x-0 z-40 box-border flex w-full max-w-[100dvw] justify-center overflow-x-clip px-3"
       style={{ top: "calc(env(safe-area-inset-top, 0px) + 146px)" }}>
-      <div role="status" aria-label={`Pembaruan versi ${WHATS_NEW.version} sudah tiba`}
-        className="anim-pop-in ph-sheet pointer-events-auto flex w-full max-w-[536px] items-center gap-2 rounded-3xl py-2 pl-3 pr-1.5">
+      <div role="status" aria-label={`Update version ${WHATS_NEW.version} has arrived`}
+        className="anim-fade-in ph-sheet pointer-events-auto box-border flex w-full min-w-0 max-w-[min(536px,calc(100dvw-1.5rem))] items-center gap-2 rounded-3xl py-2 pl-3 pr-1.5">
         <span aria-hidden="true"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f5b921] text-[#7a4d00] ring-1 ring-[#b87700]">
           <Sparkles size={18} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="font-game block whitespace-nowrap text-[14px] font-bold leading-tight">
-            Pembaruan {WHATS_NEW.version}
+          <span className="font-game block truncate text-[14px] font-bold leading-tight">
+            Update {WHATS_NEW.version}
           </span>
-          <span className="block whitespace-nowrap text-[12.5px] leading-tight text-[#46538a]">
+          <span className="block truncate text-[12.5px] leading-tight text-[#46538a]">
             {WHATS_NEW.title}
           </span>
         </span>
         <button type="button" onClick={() => setDetailOpen(true)}
-          aria-label="Selengkapnya, lihat daftar pembaruan"
-          className="btn-sambal font-game min-h-11 shrink-0 whitespace-nowrap rounded-full px-3.5 text-[13px] font-bold">
-          Selengkapnya
+          aria-label="Details, see the update list"
+          className="btn-sambal font-game flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold">
+          Details
+          <ChevronRight size={15} aria-hidden="true" className="shrink-0" />
         </button>
         <button type="button" onClick={controller.dismissWhatsNew}
-          aria-label="Tutup banner pembaruan"
+          aria-label="Close the update banner"
           className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-[#46538a]">
           <X size={18} strokeWidth={3} />
         </button>
@@ -222,26 +202,20 @@ export function SaveConflictModal({ controller }: { controller: GameController }
   return (
     <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-4"
       role="alertdialog" aria-modal="true"
-      aria-label="Progres lebih baru ada di sesi lain">
+      aria-label="Newer progress exists in another session">
       <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5">
         <h2 className="font-game text-2xl font-bold">
-          Progres lebih baru ada di sesi lain
+          Newer progress in another session
         </h2>
         <p className="pt-2 text-sm text-[var(--dim)]">
-          Game ini juga terbuka di sesi lain dan progres di sana lebih
-          baru, jadi penyimpanan sesi ini dihentikan supaya progres
-          yang lebih baru tidak tertimpa. Otomatisasi sesi ini juga
-          berhenti.
+          Saving in this session has stopped so the newer progress
+          is not overwritten. Reload to continue from the latest;
+          this session's changes are not merged.
         </p>
-        <p className="pt-2 text-sm text-[var(--dim)]">
-          Ketuk <b className="text-[var(--text)]">Muat ulang</b> untuk
-          memuat progres terbaru dari server dan melanjutkan dari sana.
-          Perubahan yang belum tersimpan di sesi ini tidak digabungkan.
-        </p>
-        <button type="button" aria-label="Muat ulang progres terbaru"
+        <button type="button" aria-label="Reload the latest progress"
           onClick={() => void controller.reloadLatest()}
           className="btn-sambal font-game min-h-11 mt-4 w-full rounded-full px-6 py-3 text-lg font-bold">
-          Muat ulang
+          Reload
         </button>
       </div>
     </div>

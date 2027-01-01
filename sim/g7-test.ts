@@ -1,4 +1,4 @@
-/* Tes Giliran 7: zona 13-16, 100 ikan, ikan rahasia, peralatan,
+/* Tes Giliran 7: zona 13-16, 100 ikan, ikan Forgotten, peralatan,
    cuaca/jam, event keputusan, bos 16 zona, misi harian/mingguan,
    achievement 60, migrasi save v5 -> v6.
    Jalankan: bun sim/g7-test.ts
@@ -26,8 +26,9 @@ import {
 import {
   achievementDone, activeMods, bossStatus, claimableAchievements,
   gearOnlyMods, manualCommonMult, rarityWeights, reelTensionGainFactor,
-  secretProgress,
 } from "../src/engine/economy";
+import { secretProgress } from "../src/engine/forgotten";
+import { defaultSecret } from "../src/engine/types";
 import {
   initialReelState, mulberry32, stepReel, type ReelState,
 } from "../src/engine/reel";
@@ -78,49 +79,58 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   }
   eq("16/16 zona terbuka", s.unlockedZoneIds.length, 16);
   eq("nama zona 13-16", ZONES.slice(12).map((z) => z.name),
-    ["Palung Matahari", "Samudra Cermin", "Gerbang Akhir Langit", "Inti Samudra Semesta"]);
+    ["Sun Trench", "Mirror Ocean", "Sky's End Gate", "Universal Ocean Core"]);
 }
 
-/* ---------- Ilahi/Kosmik benar-benar bisa ditangkap ---------- */
+/* ---------- Ilahi/Kosmik/Iconic: bobot base chance ---------- */
 {
-  const rollRarities = (zoneIndex: number, n: number) => {
-    const s = stateInZone(zoneIndex);
-    const rng = mulberry32(4242 + zoneIndex);
-    const counts: Record<string, number> = {};
-    for (let i = 0; i < n; i++) {
-      const d = rollCatch(s, rng);
-      counts[d.rarityId] = (counts[d.rarityId] ?? 0) + 1;
-    }
-    return counts;
-  };
-  const z12 = rollRarities(11, 60000);
-  eq("zona 12 Ilahi/Kosmik 0", [z12.ilahi ?? 0, z12.kosmik ?? 0], [0, 0]);
-  const z13 = rollRarities(12, 120000);
-  check("zona 13 Ilahi muncul ~0,8%", (z13.ilahi ?? 0) > 500,
-    `ilahi=${z13.ilahi}`);
-  eq("zona 13 Kosmik masih 0", z13.kosmik ?? 0, 0);
-  const z14 = rollRarities(13, 60000);
-  check("zona 14 Ilahi muncul", (z14.ilahi ?? 0) > 200);
-  eq("zona 14 Kosmik masih 0", z14.kosmik ?? 0, 0);
-  const z15 = rollRarities(14, 200000);
-  check("zona 15 Kosmik muncul ~0,2%", (z15.kosmik ?? 0) > 150,
-    `kosmik=${z15.kosmik}`);
-  const z16 = rollRarities(15, 200000);
-  check("zona 16 Kosmik muncul, Ilahi memang tidak hidup di sana",
-    (z16.kosmik ?? 0) > 150 && (z16.ilahi ?? 0) === 0);
-  /* Bobot dasar persis di slot tenang. */
+  /* Kosmik hidup di semua zona, Ilahi hanya 13-14, Forgotten
+     Lost zona 10-16 semuanya berbobot >0 (maks 1 in
+     20.000.000 di zona 16, tidak ada Infinity). Bobot dasar =
+     jumlah 1/base chance ikan zona. */
+  for (let zi = 0; zi < 16; zi++) {
+    const w = rarityWeights(stateInZone(zi));
+    check(`zona ${zi + 1} Secret ${zi >= 9 ? "hidup" : "0"}`,
+      zi >= 9 ? (w[5] ?? 0) > 0 : w[5] === 0);
+    check(`zona ${zi + 1} Divine ${zi >= 9 ? "hidup" : "0"}`,
+      zi >= 9 ? (w[6] ?? 0) > 0 : w[6] === 0);
+    check(`zona ${zi + 1} Lost ${zi >= 9 ? "hidup" : "0"}`,
+      zi >= 9 ? (w[7] ?? 0) > 0 : w[7] === 0);
+  }
   const w13 = rarityWeights(stateInZone(12));
-  eq("bobot zona 13", w13, [70, 20, 7.5, 2, 0.5, 0.8, 0]);
-  /* Zona 15 jendela pertama Gerbang Bergilir: Epik+ x1,4. */
+  check("bobot zona 13 urutan menurun + Secret 1/2746401 + Divine 1/5350000",
+    (w13[0] ?? 0) > (w13[1] ?? 0) && (w13[1] ?? 0) > (w13[2] ?? 0) &&
+    Math.abs((w13[5] ?? 0) - 1 / 2746401) < 1e-12 &&
+    Math.abs((w13[6] ?? 0) - 1 / 5350000) < 1e-12, JSON.stringify(w13));
+  /* Zona 15 jendela pertama Gerbang Bergilir: Epik+ x1,4 dari
+     bobot dasarnya (bandingkan Mitos/Kosmik terhadap 1/base). */
   const w15 = rarityWeights(stateInZone(14));
-  check("bobot zona 15 jendela Rarity",
-    w15.every((w, i) => Math.abs(w - [70, 20, 10.5, 2.8, 0.7, 0, 0.28][i]!) < 1e-9));
+  check("bobot zona 15 jendela Rarity Epik+ x1,4",
+    Math.abs((w15[4] ?? 0) - 1.4 / 22299) < 1e-9 &&
+    Math.abs((w15[5] ?? 0) - 1.4 / 4094819) < 1e-12,
+    JSON.stringify(w15));
+  /* Roll seed zona 13: Biasa mendominasi, Ilahi sangat langka. */
+  const s13 = stateInZone(12);
+  const rng = mulberry32(4242);
+  let biasa = 0; let ilahi = 0;
+  for (let i = 0; i < 60000; i++) {
+    const d = rollCatch(s13, rng);
+    if (d.rarityId === "biasa") biasa++;
+    if (d.rarityId === "ilahi") ilahi++;
+  }
+  check("roll zona 13 Biasa >80%, Ilahi <0,1%",
+    biasa > 48000 && ilahi < 60, `biasa=${biasa} ilahi=${ilahi}`);
 }
 
-/* ---------- Ikan rahasia ---------- */
+/* ---------- Ikan Forgotten (hitam-abu, syarat berlapis) ---------- */
 {
-  eq("4 ikan rahasia", SECRET_FISH.length, 4);
-  check("semua rahasia punya petunjuk", SECRET_FISH.every((f) => (f.secret?.clue.length ?? 0) > 30));
+  eq("4 ikan Forgotten", SECRET_FISH.length, 4);
+  check("semua Forgotten punya petunjuk", SECRET_FISH.every((f) => (f.secret?.clue.length ?? 0) > 30));
+  check("petunjuk Forgotten menyebut syarat barunya",
+    SECRET_FISH[0]!.secret!.clue.includes("Vespera Crane") &&
+    SECRET_FISH[1]!.secret!.clue.includes("Elder Manta") &&
+    SECRET_FISH[2]!.secret!.clue.includes("Archivist Solis") &&
+    SECRET_FISH[3]!.secret!.clue.includes("Nulla Wyrm"));
   /* Tidak muncul dari bobot biasa. */
   const s16 = stateInZone(15);
   const rng = mulberry32(99);
@@ -128,70 +138,44 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   for (let i = 0; i < 80000; i++) {
     if (SECRET_FISH.some((f) => f.id === rollCatch(s16, rng).fishId)) secretSeen++;
   }
-  eq("rahasia tidak ter-roll biasa", secretSeen, 0);
+  eq("Forgotten tidak ter-roll biasa", secretSeen, 0);
 
   const pendingOf = (s: GameState): PendingCatch => rollCatch(s, mulberry32(7));
-
-  /* Ratu Empat Mutasi: retroaktif dari rekor mutasi + malam zona 12. */
   let night = CALM;
   while (dayPhaseAt(night) !== "malam") night += 3600000;
-  const ratuBase = stateInZone(11, {
+  const bossWins = (zoneIdxs: number[]) => ({
+    wins: Object.fromEntries(zoneIdxs.map((i) => [ZONE_IDS[i]!, 1])),
+    lastWinDay: {}, cooldownUntil: {},
+    attempts: zoneIdxs.length, perfectWins: 0,
+  });
+
+  /* Syarat lama tidak lagi cukup: Forgotten sekarang misi
+     NPC berurutan (engine/forgotten.ts, dites penuh di
+     sim/forgotten-quest-test.ts). Flag siap save lama dan
+     progres bos/mutasi/Aurora lama tidak membuka apa pun. */
+  const oldRatu = stateInZone(13, {
     clockMs: night,
+    secret: {
+      ...defaultSecret(), auroraEpic: 25,
+      ready: ["ratu-empat-mutasi", "penjaga-empat-gerbang", "saksi-aurora-terakhir", "anak-pelayaran-kedua"],
+    },
+    pelayaranCount: 2,
+    boss: bossWins([0, 1, 2, 9, 10, 11, 12, 13, 14, 15]),
     records: {
       "lele-kampung": {
-        count: 4, bestWeightKg: 2, bestLengthCm: 40,
-        mutations: { albino: 1, emas: 1, kristal: 1, raksasa: 1 },
+        bestWeightKg: 2, bestLengthCm: 40,
+        mutations: { albino: 5, emas: 5, kristal: 5, raksasa: 5 },
       },
     },
   });
-  eq("Ratu siap dari rekor lama", secretProgress(ratuBase, "ratu-empat-mutasi").ready, true);
-  const ratuPending = pendingOf(ratuBase);
-  eq("lemparan penjamin Ratu", ratuPending.fishId, "ratu-empat-mutasi");
-  /* Gagal minigame: kesempatan tidak hangus. */
-  const failed = resolveReelCatch(ratuBase, ratuPending, "fail");
-  eq("Ratu tetap siap sesudah lepas",
-    secretProgress(failed.state, "ratu-empat-mutasi").ready, true);
-  /* Lewati: tetap mendarat dan tercatat. */
-  const skipped = resolveReelCatch(ratuBase, ratuPending, "skip");
-  check("Ratu mendarat saat dilewati",
-    skipped.state.collection["ratu-empat-mutasi"] === 1 &&
-    !!skipped.state.records["ratu-empat-mutasi"]);
-
-  /* Penjaga Empat Gerbang: 4 bos zona berbeda. */
-  const penjaga = stateInZone(7, {
-    boss: {
-      wins: { "kolam-desa": 1, "sungai-jernih": 1, "danau-kabut": 1, "rawa-bakau": 1 },
-      lastWinDay: {}, cooldownUntil: {}, attempts: 4, perfectWins: 0,
-    },
-  });
-  eq("Penjaga siap", secretProgress(penjaga, "penjaga-empat-gerbang").ready, true);
-  eq("lemparan penjamin Penjaga", pendingOf(penjaga).fishId, "penjaga-empat-gerbang");
-
-  /* Saksi Aurora: 3 Epik+ saat Aurora zona 13+. */
-  let aurora = CALM;
-  while (weatherAt(aurora) !== "aurora") aurora += 2 * 3600000;
-  let saksi = stateInZone(12, { clockMs: aurora });
-  const epikPending: PendingCatch = {
-    fishId: "pari-lidah-api", name: "Pari Lidah Api", color: "#ff7a59",
-    shape: "pipih", rarityId: "epik", value: 1000, crit: false,
-    mutationId: null, weightKg: 5, lengthCm: 80, zoneId: ZONE_IDS[12]!,
-    secretId: null,
-  };
-  for (let i = 0; i < 3; i++) saksi = awardCatch(saksi, epikPending, 1000);
-  eq("Saksi siap sesudah 3 Epik Aurora",
-    secretProgress(saksi, "saksi-aurora-terakhir").ready, true);
-  eq("lemparan penjamin Saksi", pendingOf(saksi).fishId, "saksi-aurora-terakhir");
-
-  /* Anak Pelayaran Kedua: pelayaran 2 + bos zona 16. */
-  const anak = stateInZone(15, {
-    pelayaranCount: 2,
-    boss: {
-      wins: { [ZONE_IDS[15]!]: 1 }, lastWinDay: {}, cooldownUntil: {},
-      attempts: 1, perfectWins: 0,
-    },
-  });
-  eq("Anak Pelayaran siap", secretProgress(anak, "anak-pelayaran-kedua").ready, true);
-  eq("lemparan penjamin Anak", pendingOf(anak).fishId, "anak-pelayaran-kedua");
+  for (const f of SECRET_FISH) {
+    eq(`syarat lama tidak cukup: ${f.id}`,
+      secretProgress(oldRatu, f.id).ready, false);
+  }
+  check("flag siap lama tidak memaksa tangkapan Forgotten",
+    !SECRET_FISH.some((f) => f.id === pendingOf(oldRatu).fishId));
+  check("progres Forgotten tampil per syarat misi",
+    secretProgress(oldRatu, "saksi-aurora-terakhir").lines.length >= 4);
 }
 
 /* ---------- Mekanik zona 13-16 ---------- */
@@ -231,7 +215,7 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   /* Gerbang: siklus 6 jendela. */
   let s15 = stateInZone(14);
   const baseW = rarityWeights(s15);
-  check("jendela Rarity bobot Epik+ naik", (baseW[2] ?? 0) > 7.5);
+  check("jendela Rarity bobot Epik+ naik", (baseW[2] ?? 0) > 1 / 708);
   for (let i = 0; i < 2; i++) s15 = awardCatch(s15, small(14), 100);
   eq("jendela Mutasi sesudah 2", s15.mechanic.gerbang, 2);
   for (let i = 0; i < 2; i++) s15 = awardCatch(s15, small(14), 100);
@@ -258,16 +242,16 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   /* Tangga rarity joran: 16 joran satu per zona 1-16, rarity
      tidak pernah turun, efek manual + harga naik tiap tingkat. */
   const rods = GEAR_OPTIONS.filter((g) => g.slot === "joran");
-  const rarityOrder = ["biasa", "langka", "epik", "legendaris", "mitos", "ilahi", "kosmik"];
+  const rarityOrder = ["biasa", "langka", "epik", "legendaris", "mitos", "kosmik", "ilahi", "iconic"];
   eq("16 joran tangga rarity", rods.length, 16);
   check("joran satu per zona 1-16 berurutan",
     rods.every((r, i) => r.unlockZone === i + 1));
-  check("rarity joran naik Biasa sampai Kosmik",
+  check("rarity joran naik Common sampai Lost",
     rods.every((r) => r.rarity !== undefined) &&
     rods.every((r, i) => i === 0 ||
       rarityOrder.indexOf(r.rarity!) >= rarityOrder.indexOf(rods[i - 1]!.rarity!)) &&
-    rods[0]!.rarity === "biasa" && rods[15]!.rarity === "kosmik" &&
-    new Set(rods.map((r) => r.rarity)).size === 7);
+    rods[0]!.rarity === "biasa" && rods[15]!.rarity === "iconic" &&
+    new Set(rods.map((r) => r.rarity)).size === 8);
   check("efek manual joran naik tiap tingkat",
     rods.every((r, i) => i === 0 ||
       (r.mods.manual ?? 1) > (rods[i - 1]!.mods.manual ?? 1)));
@@ -414,9 +398,13 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
   }
   const low = stateInZone(4, { clockMs: aurora });
   const high = stateInZone(12, { clockMs: aurora });
+  const lowCalm = stateInZone(4);
+  const highCalm = stateInZone(12);
   check("aurora tidak mengubah bobot zona bawah",
-    (rarityWeights(low)[2] ?? 0) <= 7.6);
-  check("aurora menaikkan bobot zona 13", (rarityWeights(high)[2] ?? 0) > 10);
+    Math.abs((rarityWeights(low)[2] ?? 0) -
+      (rarityWeights(lowCalm)[2] ?? 0)) < 1e-12);
+  check("aurora menaikkan bobot zona 13",
+    (rarityWeights(high)[2] ?? 0) > (rarityWeights(highCalm)[2] ?? 0));
   /* Fase jam. */
   const phases = new Set<string>();
   for (let h = 0; h < 24; h++) phases.add(dayPhaseAt(CALM + h * 3600000));
@@ -581,11 +569,11 @@ const stateInZone = (zoneIndex: number, patch: Partial<GameState> = {}): GameSta
     missionProgress(afterPrestige, entry).current, before.current);
 }
 
-/* ---------- Achievement 60 ---------- */
+/* ---------- Achievement 61 ---------- */
 {
-  eq("60 achievement", ACHIEVEMENTS.length, 60);
-  eq("ID achievement unik", new Set(ACHIEVEMENTS.map((a) => a.id)).size, 60);
-  eq("total permata 471", ACHIEVEMENTS.reduce((sum, a) => sum + a.gems, 0), 471);
+  eq("61 achievement", ACHIEVEMENTS.length, 61);
+  eq("ID achievement unik", new Set(ACHIEVEMENTS.map((a) => a.id)).size, 61);
+  eq("total permata 521", ACHIEVEMENTS.reduce((sum, a) => sum + a.gems, 0), 521);
   const categories = new Set(ACHIEVEMENTS.map((a) => a.category));
   check("kategori bervariasi", categories.size >= 6, [...categories].join(","));
   /* Retroaktif: statistik lama langsung terbaca. */

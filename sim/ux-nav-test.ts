@@ -55,32 +55,33 @@ check("MAIN_TABS memuat joran paling kiri + item, tanpa menu Beranda",
 check("tab bar grid-cols-5, Koleksi bukan menu bawah",
   tabBar.includes("grid-cols-5") && !tabBar.includes("grid-cols-4") &&
   !tabBar.includes('id: "koleksi"'));
-check("ikon Koleksi di adegan di bawah Pasar, membuka popup koleksi",
-  home.indexOf('aria-label="Buka popup Pasar"') >= 0 &&
-  home.indexOf('aria-label="Buka popup Pasar"') <
+check("ikon Koleksi/Index di adegan di bawah Pet (ikon Market dihapus), membuka popup koleksi",
+  !home.includes('aria-label={"Open Market popup"}') &&
+  home.indexOf('controller.setTab("pet")') >= 0 &&
+  home.indexOf('controller.setTab("pet")') <
     home.indexOf('data-tutorial="tab-koleksi"') &&
   home.includes("IconMenuCollection") &&
   home.includes('aria-label') &&
-  home.includes('"Buka popup Koleksi Ikan"') &&
+  home.includes('"Open Fish Collection popup"') &&
   home.includes('controller.setTab("koleksi")') &&
-  !home.includes("Buka panel Koleksi"));
+  !home.includes("Open Collection panel"));
 check("Misi bukan tab di bilah bawah",
   !tabBar.includes('"misi"') || tabBar.includes('type Tab = ScreenId'));
-check("ikon trofi Misi + gerigi Pengaturan di HUD",
+check("ikon papan misi + gerigi Pengaturan di HUD",
   hud.includes('data-tutorial="hud-misi"') &&
-  hud.includes('aria-label="Buka Pengaturan & Save"') &&
-  hud.includes("hadiah siap diklaim"));
+  hud.includes('aria-label="Open Settings & Save"') &&
+  hud.includes("rewards ready to claim"));
 check("Pengaturan & Save tidak lagi di layar Misi",
   !missions.includes("SettingsSection") &&
-  !missions.includes("Ekspor Save") &&
-  !missions.includes("Hapus save dan mulai dari nol") &&
-  settings.includes("Slot Cadangan") &&
-  settings.includes("Pengaturan & Save"));
+  !missions.includes("Export Save") &&
+  !missions.includes("Delete save and start over") &&
+  settings.includes("Backup Slot") &&
+  settings.includes("Settings & Save"));
 check("popup Pengaturan dirender App + X/ketuk luar menutup",
   app.includes("settingsOpen") &&
   app.includes("onClose={closeSettings}") &&
   settings.includes("ph-settings-card") &&
-  settings.includes('aria-label="Tutup Pengaturan"') &&
+  settings.includes('aria-label={"Close Settings"}') &&
   missions.includes("controller.goBack"));
 
 /* 2: unlock bertahap */
@@ -92,11 +93,10 @@ check("pemain baru: Mancing/Peta/Kru/Talenta terbuka",
   tabUnlock(fresh, "talenta").unlocked);
 check("pemain baru: Koleksi terkunci dengan alasan tangkapan pertama",
   !tabUnlock(fresh, "koleksi").unlocked &&
-  tabUnlock(fresh, "koleksi").reason.includes("tangkapan pertamamu"));
-check("pemain baru: Dermaga terkunci menyebut zona 3 Danau Kabut",
+  tabUnlock(fresh, "koleksi").reason.includes("Catch 1 fish"));
+check("pemain baru: Dermaga terkunci menyebut Zona 3",
   !tabUnlock(fresh, "dermaga").unlocked &&
-  tabUnlock(fresh, "dermaga").reason.includes("zona 3") &&
-  tabUnlock(fresh, "dermaga").reason.includes("Danau Kabut"));
+  tabUnlock(fresh, "dermaga").reason.includes("Zone 3"));
 const caught: GameState = { ...fresh, catches: 1 };
 check("sesudah 1 tangkapan Koleksi terbuka",
   tabUnlock(caught, "koleksi").unlocked);
@@ -122,13 +122,13 @@ check("zona 3 membuka Dermaga", tabUnlock(zone3, "dermaga").unlocked);
 /* Panel adegan: syarat dari balance.ts */
 check("cuaca terkunci di zona 1, alasan menyebut zona 2",
   !scenePanelUnlock(fresh, "cuaca").unlocked &&
-  scenePanelUnlock(fresh, "cuaca").reason.includes("zona 2"));
+  scenePanelUnlock(fresh, "cuaca").reason.includes("Zone 2"));
 check("event terkunci di zona 1, alasan menyebut zona 5",
   !scenePanelUnlock(fresh, "event").unlocked &&
-  scenePanelUnlock(fresh, "event").reason.includes("zona 5"));
+  scenePanelUnlock(fresh, "event").reason.includes("Zone 5"));
 check("pasar terkunci di zona 1, alasan menyebut zona 7",
   !scenePanelUnlock(fresh, "pasar").unlocked &&
-  scenePanelUnlock(fresh, "pasar").reason.includes("zona 7"));
+  scenePanelUnlock(fresh, "pasar").reason.includes("Zone 7"));
 check("bos selalu bisa dibuka panelnya",
   scenePanelUnlock(fresh, "bos").unlocked);
 const zone8: GameState = {
@@ -141,7 +141,7 @@ check("zona 8: cuaca/event/pasar terbuka",
   scenePanelUnlock(zone8, "pasar").unlocked);
 check("sesudah prestige panel cuaca jujur terkunci lagi (efek mati)",
   !scenePanelUnlock(veteran, "cuaca").unlocked &&
-  scenePanelUnlock(veteran, "cuaca").reason.includes("zona 2"));
+  scenePanelUnlock(veteran, "cuaca").reason.includes("Zone 2"));
 
 /* 3: peta ketukan fitur lama */
 check("semua fitur lama <= 2 ketukan",
@@ -150,22 +150,22 @@ check("semua fitur lama <= 2 ketukan",
 check("peta ketukan mencakup >= 30 fitur", FEATURE_MAP.length >= 30,
   String(FEATURE_MAP.length));
 const featureSources: [string, string][] = [
-  ["Lempar umpan", home],
-  ["Latihan Tarik Ikan", home],
+  ["Cast!", home],
+  ["Reel Practice", home],
   ["Auto-cast", home],
-  ["Cuaca", panels],
+  ["Weather", panels],
   ["Event", panels],
-  ["Bos", panels],
-  ["Pasar", panels],
-  ["Pindah Musim", missions],
-  ["Pelayaran", season],
-  ["Otomatisasi", season],
-  ["Achievement", missions],
-  ["Statistik", missions],
-  ["Ekspor Save", settings],
-  ["Slot Cadangan", settings],
-  ["Petunjuk Menu", settings],
-  ["Hapus save dan mulai dari nol", settings],
+  ["Boss", panels],
+  ["Market", panels],
+  ["Season Shift", missions],
+  ["Voyage", season],
+  ["Automation", season],
+  ["Achievements", missions],
+  ["Statistics", missions],
+  ["Export", settings],
+  ["Backup Slot", settings],
+  ["Menu Guide", settings],
+  ["Delete save and start over", settings],
 ];
 for (const [needle, src] of featureSources) {
   check(`fitur "${needle}" masih ada di UI`, src.includes(needle));
@@ -189,12 +189,12 @@ for (const goal of goals) {
   for (const screen of screens) {
     const hint = goalHint(goal, screen);
     /* Tombol Lempar Umpan hanya boleh disebut di tab Mancing. */
-    if (screen !== "mancing" && hint.includes("tombol oranye")) {
+    if (screen !== "mancing" && hint.includes("orange Cast button")) {
       hintOk = false;
       hintDetail = `${goal.kind} di ${screen}: ${hint}`;
     }
     /* "di menu ini" hanya boleh di layar tujuan sendiri. */
-    if (screen !== goal.tab && hint.includes("di menu ini")) {
+    if (screen !== goal.tab && hint.includes("in this menu")) {
       hintOk = false;
       hintDetail = `${goal.kind} di ${screen}: ${hint}`;
     }
@@ -204,12 +204,12 @@ for (const goal of goals) {
 check("petunjuk tujuan tidak menyuruh tombol di layar lain",
   hintOk, hintDetail);
 check("tujuan lempar di Misi menyuruh ketuk kartu ke Mancing",
-  goalHint(goals[0]!, "misi").includes("ketuk kartu ini buat kembali ke home"));
+  goalHint(goals[0]!, "misi").includes("tap this card to go back home"));
 check("tujuan talenta mampu di Pengaturan menyuruh ke menu Talenta",
-  goalHint(goals[2]!, "pengaturan").includes("ketuk buat ke menu Talenta"));
+  goalHint(goals[2]!, "pengaturan").includes("tap to go to the Talent menu"));
 check("tujuan pembantu mampu menyuruh ke menu Kru",
   goalHint({ ...goals[3]!, affordable: true, etaSec: 0 }, "pengaturan")
-    .includes("ketuk buat ke menu Kru"));
+    .includes("tap to go to the Crew menu"));
 
 /* 5: ikon adegan + panel */
 check("strip cuaca/event/bos tidak lagi bertumpuk di layar mancing",
@@ -223,13 +223,13 @@ check("ikon adegan terpasang di dalam adegan",
   home.includes('data-tutorial="cast"') &&
   fishing.includes("<PixelHarborHome"));
 check("empat ikon berlabel Cuaca/Event/Bos/Pasar",
-  ["Cuaca", "Event", "Bos", "Pasar"].every((l) => panels.includes(`label: "${l}"`)));
+  ["Weather", "Event", "Boss", "Market"].every((l) => panels.includes(`label: "${l}"`)));
 check("ikon target >= 44px (h-[52px] w-14) + label 12px",
   panels.includes("h-[52px] w-14") && panels.includes("text-[12px]"));
 check("ikon aria-expanded + aria-label keadaan terkunci/badge",
   panels.includes("aria-expanded={open}") &&
-  panels.includes("terkunci, ketuk untuk melihat syaratnya") &&
-  panels.includes("butuh perhatian"));
+  panels.includes("locked, tap to see the requirement") &&
+  panels.includes("needs attention"));
 check("popup tengah bos/event/cuaca/pasar, bisa ditutup, dialog berlabel",
   panels.includes("<PopupCard") &&
   !panels.includes("absolute inset-x-2 bottom-") &&

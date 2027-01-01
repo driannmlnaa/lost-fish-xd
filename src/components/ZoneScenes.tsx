@@ -20,7 +20,7 @@ import {
    bakau raksasa (4), kelapa+gazebo+kapal layar (5),
    pelampung suar+rig tua (6). V4: menara kristal+dasar
    permata (7), observatorium apung+planet bercincin (8),
-   gua obor+stalaktit+rel tambang (9), pilar obsidian+
+   gua obor+stalaktit+terowongan (9), pilar obsidian+
    retakan menyala+pantulan cermin (10), pulau melayang+
    balon udara+awan sebagai air (11). V5 zona akhir:
    pulau berbatu+mercusuar mati+bangkai kapal (12),
@@ -1316,7 +1316,7 @@ function SamudraBintangScene(props: ZoneSceneProps) {
    Gua cahaya obor. Sumber cahaya: obor kiri (132,512),
    bayangan jatuh kanan-bawah, rim hangat sisi kiri.
    Landmark: stalaktit + tiang tambang kiri, mulut terowongan
-   + rel tambang + gerobak kanan. Dermaga berrel.
+   berobor kanan (rel + gerobak tambang di atas air dihapus).
    Bawah air jamur menyala + kristal sungai.
    Efek: tetes gua + gema riak. */
 function SungaiBawahTanahScene(props: ZoneSceneProps) {
@@ -1367,7 +1367,7 @@ function SungaiBawahTanahScene(props: ZoneSceneProps) {
         <line x1="66" y1="560" x2="206" y2="478" strokeWidth="12" />
       </g>
       <Torch x={132} y={560} reduced={reduced} glowId="gua" />
-      {/* mulut terowongan kanan + rel tambang + gerobak permata */}
+      {/* mulut terowongan kanan + obor di dalamnya */}
       <g>
         <path d="M712 686 L712 512 a104 104 0 0 1 208 0 L920 686 Z" fill="#04120f" />
         <path d="M712 686 L712 512 a104 104 0 0 1 208 0 L920 686"
@@ -1379,25 +1379,6 @@ function SungaiBawahTanahScene(props: ZoneSceneProps) {
       </g>
       <Surface id="gua" sparkleX={150} sparkleColor="#ffb26b"
         rippleColor="#7ef0c1" quality={quality} reduced={reduced} />
-      <g>
-        {/* rel keluar terowongan ke tepi sungai */}
-        <path d="M742 686 L596 826 M890 686 L756 826" stroke="#aab4d8"
-          strokeWidth="8" strokeLinecap="round" />
-        {[0, 1, 2, 3].map((i) => (
-          <line key={i} x1={720 - i * 34} y1={702 + i * 32}
-            x2={866 - i * 34} y2={702 + i * 32} stroke="#4a3220" strokeWidth="13"
-            strokeLinecap="round" />
-        ))}
-        {/* gerobak tambang berisi permata */}
-        <g>
-          <polygon points="606,756 710,756 690,814 626,814" fill="#5b3a1a" />
-          <polygon points="606,756 710,756 702,780 614,780" fill="#7a4a22" />
-          <CrystalShard x={626} y={760} w={34} h={52} color="#2ec4b6" lean={-6} />
-          <CrystalShard x={660} y={762} w={30} h={42} color="#ffd23c" lean={8} />
-          <circle cx="632" cy="826" r="15" fill="#232c52" stroke="#aab4d8" strokeWidth="5" />
-          <circle cx="684" cy="826" r="15" fill="#232c52" stroke="#aab4d8" strokeWidth="5" />
-        </g>
-      </g>
       {/* tetes gua jatuh + gema riak di permukaan */}
       {!reduced && [[420, 428], [668, 458], [292, 390]].slice(0, drips).map(
         ([x = 0, y = 0], i) => (

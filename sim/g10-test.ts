@@ -12,7 +12,7 @@ import { GENERATORS, RARITIES, UPGRADES } from "../src/data/gameData";
 import { GEAR_OPTIONS } from "../src/data/gear";
 import { SKILLS, skillPrereq } from "../src/data/skills";
 import {
-  applyOffline, claimAllRewards, setTutorialStep,
+  applyOffline, claimAllRewards, claimOfflineBox, setTutorialStep,
 } from "../src/engine/actions";
 import {
   effIncomePerSec, generatorPurchase, nextZone, respecRefund,
@@ -46,15 +46,15 @@ check("penghasilan tak terhingga = tidak bisa diperkirakan",
   timeToAffordSec(200, 100, Infinity) === null);
 check("NaN tidak jadi angka pasti",
   timeToAffordSec(NaN, 100, 10) === null &&
-  etaText(NaN, 100, 10).includes("belum bisa"));
+  etaText(NaN, 100, 10) === "");
 check("eta teks mampu sekarang",
-  etaText(100, 100, 0) === "bisa dibeli sekarang");
-check("durasi detik", durationText(45) === "±45 dtk");
-check("durasi menit", durationText(300) === "±5 mnt");
-check("durasi jam+menit", durationText(7500) === "±2 jam 5 mnt");
-check("durasi hari", durationText(90000).startsWith("±1 hari"));
+  etaText(100, 100, 0) === "affordable now");
+check("durasi detik", durationText(45) === "±45 sec");
+check("durasi menit", durationText(300) === "±5 min");
+check("durasi jam+menit", durationText(7500) === "±2 hr 5 min");
+check("durasi hari", durationText(90000).startsWith("±1 days"));
 check("durasi tak terhingga jujur",
-  durationText(Infinity) === "belum bisa diperkirakan");
+  durationText(Infinity) === "cannot be estimated yet");
 
 /* HUD: tujuan berikutnya */
 const fresh = freshState(1_700_000_000_000);
@@ -206,7 +206,8 @@ check("pemain baru mulai tutorial langkah 0", fresh.tutorialStep === 0);
   check("klaim semua kedua tidak dobel", again.count === 0);
 }
 
-/* 94: offline masuk sekali, ringkasan dari angka yang sama */
+/* 94: offline masuk box freezer sekali, uang baru nambah
+   saat box dipencet, tidak dobel antar login */
 {
   const away = {
     ...fresh, casts: 10, catches: 10,
@@ -215,18 +216,39 @@ check("pemain baru mulai tutorial langkah 0", fresh.tutorialStep === 0);
   };
   const first = applyOffline(away, away.lastSeen + 2 * 3600 * 1000);
   check("offline 2 jam memberi koin", first.gain > 0);
-  check("koin offline langsung di dompet",
-    first.state.coins === away.coins + first.gain);
+  check("koin offline masuk box freezer, dompet belum nambah",
+    first.state.coins === away.coins &&
+    first.state.offlineBox?.coins === first.gain);
   const second = applyOffline(first.state, away.lastSeen + 2 * 3600 * 1000);
-  check("reload di waktu sama tidak dobel", second.gain === 0);
+  check("reload di waktu sama tidak dobel",
+    second.gain === 0 &&
+    second.state.offlineBox?.coins === first.gain);
   check("elapsed tercatat buat ringkasan", first.elapsedSec === 7200);
+  const claimed = claimOfflineBox(first.state);
+  check("pencet box: koin baru masuk dompet, box kosong",
+    claimed.gain === first.gain &&
+    claimed.state.coins === away.coins + first.gain &&
+    claimed.state.offlineBox === null);
+  check("pencet box kedua tidak dobel",
+    claimOfflineBox(claimed.state).gain === 0);
+  /* Login lagi sebelum box dibuka: isi box menumpuk. */
+  const stacked = applyOffline(
+    first.state, away.lastSeen + 4 * 3600 * 1000);
+  check("offline login berikutnya menumpuk di box yang sama",
+    (stacked.state.offlineBox?.coins ?? 0) > first.gain &&
+    stacked.state.coins === away.coins);
+  /* Box bertahan lewat simpan/muat save. */
+  const roundTrip = migrateSave(
+    JSON.parse(serializeSave(first.state, away.lastSeen)));
+  check("box freezer bertahan di save",
+    roundTrip.ok && roundTrip.state.offlineBox?.coins === first.gain);
 }
 
 /* 73 + 98: bingkai + simbol rarity */
-check("7 rarity punya bingkai berbeda",
-  new Set(RARITIES.map((r) => RARITY_FRAME_CLASS[r.id])).size === 7);
-check("7 rarity punya simbol berbeda (bukan warna saja)",
-  new Set(RARITIES.map((r) => r.symbol)).size === 7);
+check("8 rarity punya bingkai berbeda",
+  new Set(RARITIES.map((r) => RARITY_FRAME_CLASS[r.id])).size === 8);
+check("8 rarity punya simbol berbeda (bukan warna saja)",
+  new Set(RARITIES.map((r) => r.symbol)).size === 8);
 
 /* 72: ikon buatan sendiri untuk semua item + skill */
 {
@@ -257,7 +279,7 @@ const balance = readFileSync(
   new URL("../src/data/balance.ts", import.meta.url));
 const hash = new Bun.CryptoHasher("sha256").update(balance).digest("hex");
 check("balance.ts hash rebalance 1.1.1 (harga/buff seimbang)",
-  hash === "85dceed9a47c4ea93d811097d7d51525ebf3341dae1082dfc709a4047c77c0ef",
+  hash === "db9b7e97d931b5b4926b012e044dcabea625687d1e2e2086c55fad7ec79dd6b4",
   hash);
 
 console.log(`\nGiliran 10: ${passed} lolos, ${failed} gagal`);

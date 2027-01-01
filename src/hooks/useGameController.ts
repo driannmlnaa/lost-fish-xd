@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-import { slotKey, type SaveResponse } from "../platform/localSave";
 import {
   CAST_STAGE_LABEL, castPlan, type CastFx, type CastPlan,
   type CastStageId, type CatchInfo, type Floater, type RevealInfo,
@@ -14,7 +14,7 @@ import {
   advanceClock, applyCastSkill, applyOffline, applyTick, awardCatch, buyGear,
   buyGenerator, buySkill, buyUpgrade, catchGolden, catchRecordInfo,
   chooseEvent, claimAchievement, claimAllAchievements, claimAllRewards,
-  claimMission,
+  claimMission, claimOfflineBox,
   declineEvent, doPelayaran, doPrestige, equipGear, isBigFish,
   markNotationNoticeSeen, markStoryRead, markWhatsNewSeen, missionProgress, recordAutoBuy,
   recordCastSkill, setBait,
@@ -28,17 +28,22 @@ import {
   autoCastUnlocked, autoClaimUnlocked, autoPrestigeCooldownMs,
   autoPrestigeUnlocked, bossStatus, castMs,
   claimableAchievements, goldenIntervalFactor, goldenVisibleMs,
-  offlineCapSec, offlineRate, prestigeGain,
+  prestigeGain,
 } from "../engine/economy";
 import {
   adoptPet, autoFillAquarium, buyFacilityLevel, buyMarketContract,
+  equipBestAquarium,
   claimDish, displaySpecimen, levelUpPet, moveDisplay, petCatch,
-  recordPetGoldenHelp, releaseSpecimen, sellMarketContract, sellSpecimen,
+  recordPetGoldenHelp, releaseAllSpecimens, releaseSpecimen,
+  sellAllSpecimens, sellMarketContract, sellSpecimen,
   setActivePet, setAquariumTheme, setDisplayLayout, toggleAquariumDecor,
+  unequipPet,
   setBasketMode, startCooking, toggleFavorite, undisplaySpecimen, useDish,
   type SystemActionResult,
 } from "../engine/systemActions";
 import { petGoldenChance } from "../engine/systemEconomy";
+import { claimForgottenBait } from "../engine/forgotten";
+import { forgottenQuestById } from "../data/forgottenQuests";
 import { anchoredNow, type ClockAnchor } from "../engine/clock";
 import {
   abandonExpedition, chooseExpeditionNode, startExpedition,
@@ -70,6 +75,9 @@ import { useSound } from "./useSound";
 
 export type BackupKind = "legacy" | "rotating" | "protected" | "quarantine" | "manual";
 
+/* Jenis notifikasi: tampilannya dibedakan di NoticeStack. */
+export type NoticeKind = "mancing" | "upgrade" | "sistem";
+
 export type BackupReason =
   | "sebelum-reset" | "sebelum-impor" | "sebelum-pulihkan"
   | "prestige" | "pelayaran" | "auto-prestige" | "berkala"
@@ -97,23 +105,23 @@ const ROTATING_BACKUP_INTERVAL_MS = 30 * 60 * 1000;
 const backupLabel = (
   slot: number, kind: BackupKind, reason: string | null,
 ): string => {
-  if (kind === "legacy") return "Cadangan lama";
-  if (kind === "manual") return "Slot Cadangan";
-  if (kind === "quarantine") return "Salinan save rusak";
+  if (kind === "legacy") return "Legacy backup";
+  if (kind === "manual") return "Backup Slot";
+  if (kind === "quarantine") return "Corrupt save copy";
   if (kind === "protected") {
     const base = reason === "sebelum-impor"
-      ? "Cadangan terlindungi sebelum impor"
-      : "Cadangan terlindungi sebelum reset";
+      ? "Protected backup before import"
+      : "Protected backup before reset";
     return `${base} ${slot - PROTECTED_SLOTS[0] + 1}`;
   }
   const base =
-    reason === "auto-prestige" ? "Cadangan auto-prestige"
-    : reason === "berkala" ? "Cadangan berkala"
-    : reason === "prestige" ? "Cadangan sebelum Pindah Musim"
-    : reason === "pelayaran" ? "Cadangan sebelum Pelayaran"
-    : reason === "migrasi" ? "Cadangan sebelum migrasi save lama"
-    : reason === "sebelum-pulihkan" ? "Pengaman sebelum pulihkan"
-    : "Cadangan bergilir lama (alasan tidak tercatat)";
+    reason === "auto-prestige" ? "Auto-prestige backup"
+    : reason === "berkala" ? "Periodic backup"
+    : reason === "prestige" ? "Backup before Season Shift"
+    : reason === "pelayaran" ? "Backup before Voyage"
+    : reason === "migrasi" ? "Backup before old-save migration"
+    : reason === "sebelum-pulihkan" ? "Safety copy before restore"
+    : "Old rotating backup (reason not recorded)";
   return `${base} ${slot - ROTATING_SLOTS[0] + 1}`;
 };
 
@@ -121,55 +129,37 @@ export type GameController = ReturnType<typeof useGameController>;
 
 export function useGameController() {
   /* Muat save tidak boleh jadi jalan buntu "Gagal memuat":
-     versi publik membaca save lokal perangkat, tetapi jalur
-     muatnya sama seperti versi aslinya — tiap percobaan
-     dibatasi 8 detik, kegagalan dicoba lagi sendiri terus
-     dengan jeda naik 1-6 detik sampai berhasil, dan sesudah
-     2x gagal loading screen menampilkan catatan + tombol
-     Coba lagi (ketukan mempercepat percobaan berikutnya,
-     bukan satu-satunya jalan). Save tidak pernah disentuh
-     jalur ini: loadGame murni membaca. */
-  const [loadData, setLoadData] = useState<SaveResponse | null>(null);
+     jaringan HP yang putus-nyambung / server yang lambat
+     bangun dulu menghabiskan retry bawaan lalu berhenti
+     selamanya sampai tombol diketuk. Sekarang tiap percobaan
+     dibatasi 8 detik (permintaan menggantung tidak menahan
+     loading), kegagalan dicoba lagi sendiri terus dengan
+     jeda naik 1-6 detik sampai berhasil, dan sesudah 2x gagal
+     loading screen menampilkan catatan + tombol Coba lagi
+     (ketukan mempercepat percobaan berikutnya, bukan satu-
+     satunya jalan). Save tidak pernah disentuh jalur ini:
+     loadGame murni membaca. */
   const [loadFailures, setLoadFailures] = useState(0);
-  const loadStateRef = useRef({ loaded: false, inFlight: false, failures: 0 });
-  const loadTimerRef = useRef<number | null>(null);
-  const retryLoad = useCallback(() => {
-    const st = loadStateRef.current;
-    if (st.loaded || st.inFlight) return;
-    if (loadTimerRef.current !== null) {
-      window.clearTimeout(loadTimerRef.current);
-      loadTimerRef.current = null;
-    }
-    st.inFlight = true;
-    void (async () => {
+  const load = useQuery({
+    queryKey: ["game-save"],
+    queryFn: async () => {
       try {
-        const data = await Promise.race([
+        return await Promise.race([
           api.loadGame({}),
           new Promise<never>((_, reject) =>
             window.setTimeout(
               () => reject(new Error("load-timeout")), 8000)),
         ]);
-        st.loaded = true;
-        setLoadData(data);
-      } catch {
-        st.failures += 1;
-        setLoadFailures(st.failures);
-        const delay = Math.min(6000, 1000 * 2 ** (st.failures - 1));
-        loadTimerRef.current = window.setTimeout(() => retryLoad(), delay);
-      } finally {
-        st.inFlight = false;
+      } catch (err) {
+        setLoadFailures((n) => n + 1);
+        throw err;
       }
-    })();
-  }, []);
-  useEffect(() => {
-    retryLoad();
-    return () => {
-      if (loadTimerRef.current !== null) {
-        window.clearTimeout(loadTimerRef.current);
-      }
-    };
-  }, [retryLoad]);
-
+    },
+    retry: true,
+    retryDelay: (attempt) => Math.min(6000, 1000 * 2 ** attempt),
+    staleTime: Infinity,
+    refetchOnWindowFocus: false,
+  });
   const { beep, sfx } = useSound();
 
   const [ready, setReady] = useState(false);
@@ -246,7 +236,8 @@ export function useGameController() {
      (600-900 ms sebanding panjang teks), lalu memudar
      keluar 0,2 detik (leaving) sebelum benar-benar dicabut. */
   const [notices, setNotices] = useState<
-    { id: number; text: string; leaving?: boolean }[]>([]);
+    { id: number; text: string; kind: NoticeKind; leaving?: boolean;
+      sticky?: boolean }[]>([]);
   const noticeSeqRef = useRef(0);
   /* Indikator simpan (95): membedakan menyimpan / tersimpan /
      gagal + waktu terakhir berhasil. */
@@ -354,15 +345,33 @@ export function useGameController() {
     }, 200);
   }, []);
 
-  const showNotice = useCallback((text: string) => {
+  /* Jenis notifikasi dibedakan tampilannya: mancing (teal
+     + ikon ikan), upgrade (emas + panah naik), sistem
+     (navy, bawaan). */
+  const showNotice = useCallback((
+    text: string, kind: NoticeKind = "sistem",
+    opts?: { sticky?: boolean },
+  ) => {
     noticeSeqRef.current += 1;
     const id = noticeSeqRef.current;
+    const sticky = opts?.sticky === true;
     setNotices((list) => {
       /* Teks sama persis tidak ditumpuk dobel; yang lama
-         diganti yang baru, maks 3 tampil sekaligus. */
+         diganti yang baru, maks 3 notifikasi sekilas tampil
+         sekaligus. Popup sticky (rincian Blessing/mekanik
+         zona) tidak pernah tergusur notifikasi lain dan
+         tidak hilang otomatis: hanya tombol X yang
+         menutupnya. Popup sticky baru menggantikan yang
+         lama (satu popup rincian saja). */
       const withoutSame = list.filter((n) => n.text !== text);
-      return [...withoutSame.slice(-2), { id, text }];
+      const keptSticky = sticky
+        ? []
+        : withoutSame.filter((n) => n.sticky);
+      const fleeting = withoutSame.filter((n) => !n.sticky);
+      return [...keptSticky, ...fleeting.slice(-2),
+        { id, text, kind, sticky }];
     });
+    if (sticky) return;
     /* Muncul sekilas saja, milidetik (permintaan Andrian:
        sekitar 1 detik pun masih terlalu lama): teks pendek
        600 ms, teks panjang maks 900 ms, lalu fade keluar. */
@@ -499,12 +508,12 @@ export function useGameController() {
              cadangan yang sudah tidak ada. */
           label: info.updatedAt
             ? backupLabel(info.slot, info.kind, info.reason)
-            : info.kind === "legacy" ? "Cadangan lama"
-            : info.kind === "manual" ? "Slot Cadangan"
-            : info.kind === "quarantine" ? "Karantina save rusak"
+            : info.kind === "legacy" ? "Legacy backup"
+            : info.kind === "manual" ? "Backup Slot"
+            : info.kind === "quarantine" ? "Corrupt save quarantine"
             : info.kind === "protected"
-              ? `Cadangan terlindungi ${info.slot - PROTECTED_SLOTS[0] + 1}`
-              : `Cadangan bergilir ${info.slot - ROTATING_SLOTS[0] + 1}`,
+              ? `Protected backup ${info.slot - PROTECTED_SLOTS[0] + 1}`
+              : `Rotating backup ${info.slot - ROTATING_SLOTS[0] + 1}`,
           updatedAt: info.updatedAt, stateText, summary,
         };
       }));
@@ -566,7 +575,7 @@ export function useGameController() {
 
   /* ---------- Muat save + migrasi + offline ---------- */
   useEffect(() => {
-    if (!loadData || initRef.current) return;
+    if (!load.data || initRef.current) return;
     initRef.current = true;
     setLoadProgress(55);
     void (async () => {
@@ -586,28 +595,28 @@ export function useGameController() {
     const nowMs = await syncClock();
     setLoadProgress(75);
     await nextFrame();
-    revisionRef.current = loadData.revision;
+    revisionRef.current = load.data.revision;
     lastRotatingBackupRef.current = Date.now();
     /* Save utama kosong/null (mis. setelah reset) = mulai fresh.
        Cadangan server tidak pernah dipulihkan otomatis; pemulihan
        hanya lewat pilihan manual pemain. */
     let s = freshState(nowMs);
     let migratedFromText: string | null = null;
-    if (loadData.state) {
-      const parsed = parseSaveText(loadData.state);
+    if (load.data.state) {
+      const parsed = parseSaveText(load.data.state);
       if (!parsed.ok) {
         /* Save rusak: jangan diganti state baru dan jangan ditimpa.
            Salinan lokal di browser; slot utama + cadangan lama utuh
            sampai pemain memilih sendiri di layar pemulihan. */
         try {
-          window.localStorage.setItem("memancing-save-rusak-cadangan", loadData.state);
+          window.localStorage.setItem("memancing-save-rusak-cadangan", load.data.state);
         } catch { /* abaikan */ }
-        setCorrupt({ raw: loadData.state, error: parsed.error });
+        setCorrupt({ raw: load.data.state, error: parsed.error });
         void refreshBackups();
         return;
       }
       s = parsed.state;
-      if (parsed.migrated) migratedFromText = loadData.state;
+      if (parsed.migrated) migratedFromText = load.data.state;
     }
     const offline = applyOffline(s, nowMs);
     s = advanceClock(offline.state, nowMs);
@@ -621,22 +630,25 @@ export function useGameController() {
        langsung game tampil, tanpa layar hitam di antaranya. */
     await new Promise<void>((resolve) => window.setTimeout(resolve, 320));
     setReady(true);
-    if (loadData.updatedAt) {
-      const at = Date.parse(loadData.updatedAt);
+    if (load.data.updatedAt) {
+      const at = Date.parse(load.data.updatedAt);
       if (Number.isFinite(at)) {
         setLastSavedAt(at);
         setSaveStatus("tersimpan");
       }
     }
-    if (offline.gain > 10 && offline.elapsedSec > 120) {
-      setOfflineGain(offline.gain);
-      setOfflinePetGain(offline.petGain);
+    /* Box freezer: ! tampil dari isi box tersimpan (termasuk
+       tumpukan login sebelumnya yang belum dibuka), uangnya
+       belum masuk dompet sampai box dipencet. */
+    if (s.offlineBox) {
+      setOfflineGain(s.offlineBox.coins);
+      setOfflinePetGain(s.offlineBox.petGain);
       setOfflineSummary({
-        gain: offline.gain,
-        petGain: offline.petGain,
-        elapsedSec: offline.elapsedSec,
-        capSec: offlineCapSec(s),
-        ratePct: Math.round(offlineRate(s) * 100),
+        gain: s.offlineBox.coins,
+        petGain: s.offlineBox.petGain,
+        elapsedSec: s.offlineBox.elapsedSec,
+        capSec: s.offlineBox.capSec,
+        ratePct: s.offlineBox.ratePct,
       });
     }
     if (migratedFromText) {
@@ -655,31 +667,31 @@ export function useGameController() {
       /* Kejutan saat menerapkan save tidak boleh menggantung
          loading selamanya: save mentah utuh masuk layar
          pemulihan (tidak ditimpa), tanpa save coba muat lagi. */
-      if (loadData.state) {
+      if (load.data.state) {
         try {
           window.localStorage.setItem(
-            "memancing-save-rusak-cadangan", loadData.state);
+            "memancing-save-rusak-cadangan", load.data.state);
         } catch { /* abaikan */ }
         setCorrupt({
-          raw: loadData.state,
-          error: "Save terbaca tapi gagal diterapkan.",
+          raw: load.data.state,
+          error: "The save was read but could not be applied.",
         });
         void refreshBackups();
       } else {
         initRef.current = false;
         setLoadFailures((n) => n + 1);
-        window.setTimeout(() => retryLoad(), 1500);
+        window.setTimeout(() => void load.refetch(), 1500);
       }
     }
     })();
-  }, [loadData, retryLoad, refreshBackups, save, syncClock, enqueueWrite,
+  }, [load, load.data, refreshBackups, save, syncClock, enqueueWrite,
     saveInternal, writeBackupInternal]);
 
   /* Jaringan kembali / aplikasi dibuka lagi saat masih
      loading: langsung coba muat, tidak menunggu jeda retry. */
   useEffect(() => {
-    if (ready || loadData) return;
-    const retryNow = () => { retryLoad(); };
+    if (ready || load.data) return;
+    const retryNow = () => { void load.refetch(); };
     const onVisible = () => {
       if (document.visibilityState === "visible") retryNow();
     };
@@ -689,7 +701,7 @@ export function useGameController() {
       window.removeEventListener("online", retryNow);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [ready, loadData, retryLoad]);
+  }, [ready, load]);
 
   /* Muat ulang sesudah konflik: ambil state + revisi server
      terbaru, buang progres lokal sesi basi, lalu sesi ini boleh
@@ -717,7 +729,7 @@ export function useGameController() {
         staleSessionRef.current = false;
         setStaleSession(false);
         setSaveStatus("belum");
-        showNotice("Save terbaru dimuat. Selamat memancing lagi!");
+        showNotice("Latest save loaded. Happy fishing again!");
         return;
       }
       const parsed = parseSaveText(latest.state);
@@ -745,22 +757,26 @@ export function useGameController() {
         if (Number.isFinite(at)) setLastSavedAt(at);
       }
       setSaveStatus("tersimpan");
-      if (offline.gain > 10 && offline.elapsedSec > 120) {
-        setOfflineGain(offline.gain);
-        setOfflinePetGain(offline.petGain);
+      if (next.offlineBox) {
+        setOfflineGain(next.offlineBox.coins);
+        setOfflinePetGain(next.offlineBox.petGain);
         setOfflineSummary({
-          gain: offline.gain,
-          petGain: offline.petGain,
-          elapsedSec: offline.elapsedSec,
-          capSec: offlineCapSec(next),
-          ratePct: Math.round(offlineRate(next) * 100),
+          gain: next.offlineBox.coins,
+          petGain: next.offlineBox.petGain,
+          elapsedSec: next.offlineBox.elapsedSec,
+          capSec: next.offlineBox.capSec,
+          ratePct: next.offlineBox.ratePct,
         });
+      } else {
+        setOfflineGain(0);
+        setOfflinePetGain(0);
+        setOfflineSummary(null);
       }
-      showNotice("Progres terbaru dari sesi lain dimuat. Selamat memancing lagi!");
+      showNotice("Latest progress from another session loaded. Happy fishing again!");
       if (parsed.migrated || offline.gain > 0) save();
       void refreshBackups();
     } catch {
-      showNotice("Gagal memuat progres terbaru. Periksa koneksi, lalu ketuk Muat ulang lagi.");
+      showNotice("Failed to load the latest progress. Check your connection, then tap Reload again.");
     }
   }, [refreshBackups, save, showNotice, syncClock]);
 
@@ -829,26 +845,6 @@ export function useGameController() {
     };
   }, [ready, save, backupCurrent]);
 
-  /* Konflik antar-tab (versi publik): tab lain menulis save
-     utama dengan revisi lebih tinggi -> sesi ini basi dan
-     berhenti menyimpan, sama seperti penolakan revisi.
-     Peristiwa storage tidak menyala di tab penulisnya sendiri. */
-  useEffect(() => {
-    if (!ready) return;
-    const onStorage = (e: StorageEvent) => {
-      if (e.key !== slotKey(1) || !e.newValue) return;
-      try {
-        const parsed = JSON.parse(e.newValue) as { revision?: number };
-        if (typeof parsed.revision === "number" &&
-            parsed.revision > revisionRef.current) {
-          markStaleSession();
-        }
-      } catch { /* abaikan isi tidak terbaca */ }
-    };
-    window.addEventListener("storage", onStorage);
-    return () => window.removeEventListener("storage", onStorage);
-  }, [ready, markStaleSession]);
-
   /* Ikan emas muncul berkala. Pet aktif berpeluang mengambilkannya
      sesudah 2,5 detik (pemain tetap bisa klik sendiri lebih dulu). */
   const goldenRef = useRef(false);
@@ -883,7 +879,7 @@ export function useGameController() {
           setGolden(false);
           gameStore.setState(recordPetGoldenHelp(result.state));
           addFloater(`+${fmt(result.bonus, state.notation)}`, "#ffd700");
-          showNotice(`Petmu mengambilkan Ikan Emas! Bonus ${fmt(result.bonus, state.notation)} koin.`);
+          showNotice(`Your pet fetched a Golden Fish! Bonus ${fmt(result.bonus, state.notation)} coins.`, "mancing");
           scheduleSave();
           schedule();
         }, 2500);
@@ -919,13 +915,13 @@ export function useGameController() {
       key: Date.now(), fishId: data.fishId, name: data.name, color: data.color, shape: data.shape,
       rarityId: data.rarityId, value, crit: data.crit, isNew: data.isNew,
       outcomeLabel: stored
-        ? `${outcomeLabel ? `${outcomeLabel} • ` : ""}MASUK KERANJANG`
+        ? `${outcomeLabel ? `${outcomeLabel} • ` : ""}IN BACKPACK`
         : outcomeLabel,
       mutationId: data.mutationId,
       weightKg: data.weightKg, lengthCm: data.lengthCm, isRecord,
       mechanicLabel: data.mechanicLabel, stored,
     });
-    addFloater(stored ? "Keranjang +1" : `+${fmt(value, notation)}`,
+    addFloater(stored ? "Backpack +1" : `+${fmt(value, notation)}`,
       data.mutationId ? "#ffd700" : data.crit ? "#ff5d8f" : "#ffc93c");
     if (!silent) {
       const idx = rarityIndex(data.rarityId);
@@ -950,8 +946,8 @@ export function useGameController() {
       }
     }
     window.setTimeout(
-      () => setLastCatch((c) => (c && Date.now() - c.key > 2200 ? null : c)),
-      2400,
+      () => setLastCatch((c) => (c && Date.now() - c.key >= 1300 ? null : c)),
+      1300,
     );
   }, [addFloater, flyCoins, sfx]);
 
@@ -1000,6 +996,13 @@ export function useGameController() {
     /* Roll di awal: bayangan/suara/getar mengisyaratkan ikan
        yang sama dengan yang akhirnya diberikan. Nilai memakai
        keadaan saat ketukan, seperti umpan yang sudah terlempar. */
+    const armedQuest = s.secret.forgotten.baitQuestId
+      ? forgottenQuestById(s.secret.forgotten.baitQuestId) : undefined;
+    if (armedQuest && armedQuest.zoneId !== s.zoneId) {
+      showNotice(
+        `${armedQuest.baitName} is armed but only works in ` +
+        `${armedQuest.zoneName}. This cast does not use it.`, "mancing");
+    }
     const data = rollCatch(s, Math.random);
     const rarityIdx = rarityIndex(data.rarityId);
     const reduced = s.fxReducedMotion ||
@@ -1086,11 +1089,11 @@ export function useGameController() {
         if (biteGradeRef.current === "sempurna") {
           sfx.bite(3, 1175);
           vibrateCast([30, 40, 60]);
-          showNotice("Sambaran sempurna! Rentetan naik kalau ikannya mendarat.");
+          showNotice("Perfect bite! Your streak rises if the fish lands.", "mancing");
         } else if (biteGradeRef.current === "bagus") {
-          showNotice("Sambaran bagus. Rentetan sempurna putus, ikan tetap didapat.");
+          showNotice("Good bite. The perfect streak breaks, but you still get the fish.", "mancing");
         } else {
-          showNotice("Sambaran meleset dari jendela. Ikan tetap didapat seperti biasa, rentetan putus.");
+          showNotice("The bite missed the window. You still get the fish as usual, streak broken.", "mancing");
         }
         if (elapsed < plan.biteAtMs) return;
       }
@@ -1104,11 +1107,11 @@ export function useGameController() {
       if (stage === "mendekat") setBitePrompt(true);
       setCastStageLabel(
         stage === "mendekat"
-          ? "Siap-siap… ketuk tepat saat lingkaran pas di pelampung!"
+          ? "Get ready… tap exactly when the ring fits the bobber!"
           : stage === "menyambar" && rarityIdx >= 2
-          ? "Ikan besar menyambar! Ketuk sekarang buat sambaran sempurna"
+          ? "A big fish is biting! Tap now for a perfect bite"
           : stage === "menarik" && rarityIdx >= 2
-            ? "Menarik ikan besar… ketuk untuk langsung menarik"
+            ? "Reeling in a big fish… tap to reel right away"
             : CAST_STAGE_LABEL[stage]);
       if (stage === "lempar") sfx.cast();
       else if (stage === "mendarat") {
@@ -1182,14 +1185,14 @@ export function useGameController() {
     const target = aimTargetXPct(performance.now(), s.baitId, reduced);
     const grade = aimGradeFor(marker - target, s.baitId, reduced);
     const luncuran = s.baitId === "kilat" && grade !== "meleset"
-      ? " Luncuran Kilat aktif: siklus lemparan jauh lebih singkat." : "";
+      ? " Flash Glide active: the cast cycle is far shorter." : "";
     if (grade === "tepat") {
-      showNotice(`Bidik tepat! Umpan mendarat pas di depan bayangan ikan.${luncuran}`);
+      showNotice(`Perfect aim! The bait landed right in front of the fish shadow.${luncuran}`, "mancing");
       vibrateCast([25, 35, 25]);
     } else if (grade === "dekat") {
-      showNotice(`Bidik dekat. Bonus kecil masuk lemparan ini.${luncuran}`);
+      showNotice(`Near aim. A small bonus applies to this cast.${luncuran}`, "mancing");
     } else {
-      showNotice("Bidik meleset dari bayangan. Lemparan tetap biasa, tanpa hukuman.");
+      showNotice("Aim missed the shadow. The cast stays normal, no penalty.", "mancing");
     }
     cast(grade);
   }, [cast, showNotice, vibrateCast]);
@@ -1216,56 +1219,90 @@ export function useGameController() {
     pendingReelRef.current = null;
     setPendingReel(null);
     const notation = s.notation;
-    const dur = durationSec.toFixed(1).replace(".", ",");
+    const dur = durationSec.toFixed(1);
     const result = resolveReelCatch(s, data, outcome, {
       perfect, source: "manual", nowMs: systemNow(),
     });
     const record = catchRecordInfo(s, result.data);
     gameStore.setState(recordCastSkill(
       result.state, data.aimGrade ?? "biasa",
-      data.biteGrade ?? "lewat", outcome !== "fail"));
-    if (outcome === "fail") {
+      data.biteGrade ?? "lewat",
+      outcome === "win" || (!data.forgottenQuestId && outcome !== "fail")));
+    if (data.forgottenQuestId && outcome !== "win") {
+      const quest = forgottenQuestById(data.forgottenQuestId);
+      sfx.fail();
+      vibrateCast([60, 60, 30]);
+      setLastCatch({
+        key: Date.now(), fishId: data.fishId, name: data.name, color: data.color, shape: data.shape,
+        rarityId: data.rarityId, value: 0, crit: false, isNew: false,
+        outcomeLabel: "ESCAPED… bait destroyed", mutationId: null,
+        weightKg: data.weightKg, lengthCm: data.lengthCm, isRecord: false,
+        mechanicLabel: null, stored: false,
+      });
+      window.setTimeout(
+        () => setLastCatch((c) => (c && Date.now() - c.key >= 1600 ? null : c)),
+        1600,
+      );
+      showNotice(
+        `${data.name} escaped. The ${quest?.baitName ?? "special bait"} ` +
+        `is destroyed and ${quest?.title ?? "the quest"} resets to zero.`,
+        "mancing");
+    } else if (outcome === "fail") {
       sfx.fail();
       vibrateCast([60, 60, 30]);
       setLastCatch({
         key: Date.now(), fishId: data.fishId, name: data.name, color: data.color, shape: data.shape,
         rarityId: data.rarityId, value: result.value, crit: false, isNew: false,
-        outcomeLabel: "LEPAS… sisik ×0,30", mutationId: null,
+        outcomeLabel: "ESCAPED… scales ×0.30", mutationId: null,
         weightKg: data.weightKg, lengthCm: data.lengthCm, isRecord: false,
         mechanicLabel: null, stored: false,
       });
       addFloater(`+${fmt(result.value, notation)}`, "#a8cfd6");
       window.setTimeout(
-        () => setLastCatch((c) => (c && Date.now() - c.key > 2200 ? null : c)),
-        2400,
+        () => setLastCatch((c) => (c && Date.now() - c.key >= 1300 ? null : c)),
+        1300,
       );
-      showNotice(`${data.name} lepas setelah ${dur} detik. Sisiknya laku ${fmt(result.value, notation)} koin, tidak apa-apa.`);
+      showNotice(`${data.name} escaped after ${dur} seconds. Its scales sold for ${fmt(result.value, notation)} coins, no worries.`, "mancing");
     } else {
       vibrateCast(outcome === "win" ? [25, 45, 25, 45, 60] : [20]);
-      const multText = (result.value / data.value).toFixed(2).replace(".", ",");
+      const multText = (result.value / data.value).toFixed(2);
       showCatchCard(
         result.data, result.value,
         [
           result.perfect
-            ? `SEMPURNA ×${multText}`
-            : outcome === "win" ? `MENANG TARIK ×${multText}` : `DILEWATI ×${multText}`,
+            ? `PERFECT ×${multText}`
+            : outcome === "win" ? `REEL WIN ×${multText}` : `SKIPPED ×${multText}`,
           data.skillLabel,
         ].filter(Boolean).join(" • "),
         false,
         record.isWeightRecord && !record.isFirstRecord,
         result.stored,
       );
-      showNotice(result.stored
-        ? `${result.data.name} masuk keranjang (nilai dasar ${fmt(result.value, notation)} koin dilepas). Pajang, masak, atau jual di Dermaga.`
+      showNotice(data.forgottenQuestId
+        ? `${result.data.name} caught! Forgotten quest complete — ` +
+          `the fish is in your backpack, ready to surrender to the next NPC.`
+        : result.stored
+        ? `${result.data.name} went into the backpack (base value ${fmt(result.value, notation)} coins given up). Display, cook, or sell it at the Dock.`
         : result.perfect
-        ? `Tangkapan sempurna dalam ${dur} detik! ${result.data.name} +${fmt(result.value, notation)} koin (×${multText}).`
+        ? `Perfect catch in ${dur} seconds! ${result.data.name} +${fmt(result.value, notation)} coins (×${multText}).`
         : outcome === "win"
-          ? `Menang tarik dalam ${dur} detik! ${data.name} +${fmt(result.value, notation)} koin (×${multText}).`
-          : `${data.name} didapat tanpa tarik-menarik: +${fmt(result.value, notation)} koin (×${multText}).`);
+          ? `Reel win in ${dur} seconds! ${data.name} +${fmt(result.value, notation)} coins (×${multText}).`
+          : `${data.name} caught without a fight: +${fmt(result.value, notation)} coins (×${multText}).`, "mancing");
     }
     scheduleSave(60);
   }, [addFloater, scheduleSave, sfx, showCatchCard, showNotice, systemNow,
     vibrateCast]);
+
+  const claimForgottenBaitAction = useCallback((questId: string) => {
+    const s = getGameState();
+    if (!s) return;
+    const result = claimForgottenBait(s, questId);
+    if (result.ok) {
+      gameStore.setState(result.state);
+      scheduleSave(60);
+    }
+    showNotice(result.message, "sistem");
+  }, [scheduleSave, showNotice]);
 
   /* ---------- Aksi ekonomi ---------- */
 
@@ -1275,13 +1312,13 @@ export function useGameController() {
     const result = buyGenerator(s, id, buyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
-      showNotice(`Koin kurang ${fmt(result.cost - s.coins, s.notation)} lagi buat ${result.name}.`);
+      showNotice(`You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
       return;
     }
     gameStore.setState(result.state);
     beep(880, 0.1, 0, "triangle");
     beep(1175, 0.14, 0.07, "triangle");
-    showNotice(`${result.name} +${result.amount} bergabung!`);
+    showNotice(`${result.name} +${result.amount} joined!`, "upgrade");
     scheduleSave();
   }, [beep, buyAmt, scheduleSave, showNotice]);
 
@@ -1291,13 +1328,13 @@ export function useGameController() {
     const result = buyUpgrade(s, id, buyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
-      showNotice(`Koin kurang ${fmt(result.cost - s.coins, s.notation)} lagi buat ${result.name}.`);
+      showNotice(`You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
       return;
     }
     gameStore.setState(result.state);
     beep(880, 0.1, 0, "triangle");
     beep(1319, 0.16, 0.07, "triangle");
-    showNotice(`${result.name} naik ke level ${result.level}!`);
+    showNotice(`${result.name} reached level ${result.level}!`, "upgrade");
     scheduleSave();
   }, [beep, buyAmt, scheduleSave, showNotice]);
 
@@ -1310,12 +1347,12 @@ export function useGameController() {
          lama, tidak dihitung dan tidak masuk zona baru. */
       if (waitingRef.current) {
         cancelCastSequence();
-        showNotice("Lemparan dibatalkan karena pindah zona. Lempar lagi di zona baru.");
+        showNotice("Cast canceled because you changed zones. Cast again in the new zone.");
       }
       gameStore.setState(result.state);
       sfx.travel();
       setTab("mancing");
-      showNotice(`Pindah ke ${result.zoneName}. Ikan di sini ×${fmt(result.mult, s.notation)} lebih mahal!`);
+      showNotice(`Moved to ${result.zoneName}. Fish here are worth ×${fmt(result.mult, s.notation)} more!`);
       return true;
     }
     if (result.kind === "unlock") {
@@ -1325,15 +1362,15 @@ export function useGameController() {
       beep(659, 0.15, 0, "triangle");
       beep(880, 0.15, 0.1, "triangle");
       beep(1319, 0.25, 0.2, "triangle");
-      showNotice(`Zona baru terbuka: ${result.zoneName}! Bonus otomatis naik.`);
+      showNotice(`New zone unlocked: ${result.zoneName}! Idle bonus increased.`, "upgrade");
       scheduleSave();
       setTab("mancing");
       return true;
     }
     beep(180, 0.15, 0, "square");
     showNotice(result.isNext
-      ? `Butuh ${fmt(result.cost, s.notation)} koin buat membuka ${result.zoneName}. Kurang ${fmt(result.cost - s.coins, s.notation)} lagi.`
-      : `Buka zona sebelumnya dulu sebelum ke ${result.zoneName}.`);
+      ? `You need ${fmt(result.cost, s.notation)} coins to unlock ${result.zoneName}. ${fmt(result.cost - s.coins, s.notation)} more to go.`
+      : `Unlock the previous zone before going to ${result.zoneName}.`);
     return false;
   }, [beep, cancelCastSequence, scheduleSave, sfx, showNotice]);
 
@@ -1350,7 +1387,7 @@ export function useGameController() {
     addFloater(`+${fmt(result.bonus, s.notation)}`, "#ffd700");
     sfx.golden();
     flyCoins();
-    showNotice(`Ikan Emas tertangkap! Bonus ${fmt(result.bonus, s.notation)} koin.`);
+    showNotice(`Golden Fish caught! Bonus ${fmt(result.bonus, s.notation)} coins.`, "mancing");
     scheduleSave();
   }, [addFloater, flyCoins, scheduleSave, sfx, showNotice]);
 
@@ -1366,7 +1403,7 @@ export function useGameController() {
       await enqueueWrite(async () => {
         if (!(await backupCurrentInternal("rotating", "prestige"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan server gagal dibuat, Pindah Musim dibatalkan. Coba lagi sebentar.");
+            showNotice("Server backup failed, Season Shift canceled. Try again in a moment.");
           }
           return;
         }
@@ -1382,7 +1419,7 @@ export function useGameController() {
         setTab("mancing");
         beep(784, 0.2, 0, "triangle");
         beep(1047, 0.3, 0.12, "triangle");
-        showNotice(`Musim baru dimulai dengan +${result.gain} permata. Cadangan musim lama tersimpan.`);
+        showNotice(`New season started with +${result.gain} gems. The old season backup is saved.`, "upgrade");
         await saveInternal();
       });
     } finally { resetBusyRef.current = false; }
@@ -1398,7 +1435,7 @@ export function useGameController() {
       await enqueueWrite(async () => {
         if (!(await backupCurrentInternal("rotating", "pelayaran"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan server gagal dibuat, Pelayaran dibatalkan. Coba lagi sebentar.");
+            showNotice("Server backup failed, Voyage canceled. Try again in a moment.");
           }
           return;
         }
@@ -1413,7 +1450,7 @@ export function useGameController() {
         beep(659, 0.2, 0, "triangle");
         beep(880, 0.25, 0.12, "triangle");
         beep(1319, 0.35, 0.24, "triangle");
-        showNotice(`Pelayaran selesai: +${result.gain} mutiara. Permata dan skill Musim tereset; cadangan lama tersimpan.`);
+        showNotice(`Voyage complete: +${result.gain} pearls. Gems and Season skills reset; the old backup is saved.`, "upgrade");
         await saveInternal();
       });
     } finally { resetBusyRef.current = false; }
@@ -1426,13 +1463,13 @@ export function useGameController() {
     const result = buySkill(s, id);
     if (!result.ok) {
       beep(180, 0.15, 0, "square");
-      showNotice("Skill belum bisa dibeli: cek prasyarat, capstone yang mengunci, atau saldo.");
+      showNotice("That skill cannot be bought yet: check prerequisites, a locking capstone, or your balance.", "upgrade");
       return;
     }
     gameStore.setState(result.state);
     beep(988, 0.14, 0, "triangle");
     beep(1319, 0.2, 0.08, "triangle");
-    showNotice(`Skill "${result.name}" aktif!`);
+    showNotice(`Skill "${result.name}" active!`, "upgrade");
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
 
@@ -1443,8 +1480,8 @@ export function useGameController() {
     if (result.spent <= 0) return;
     gameStore.setState(result.state);
     showNotice(layer === "musim"
-      ? `Skill Musim dilepas: ${result.refund} dari ${result.spent} permata kembali (20% hangus).`
-      : `Skill Pelayaran dilepas: ${result.refund} dari ${result.spent} mutiara kembali (20% hangus).`);
+      ? `Season skills released: ${result.refund} of ${result.spent} gems returned (20% lost).`
+      : `Voyage skills released: ${result.refund} of ${result.spent} pearls returned (20% lost).`, "upgrade");
     scheduleSave();
   }, [scheduleSave, showNotice]);
 
@@ -1462,14 +1499,14 @@ export function useGameController() {
     const result = buyGear(s, id);
     if (!result.ok) {
       beep(180, 0.15, 0, "square");
-      showNotice(result.reason === "Koin belum cukup."
-        ? `Koin kurang ${fmt(result.cost - s.coins, s.notation)} lagi buat ${result.name}.`
-        : result.reason);
+      showNotice(result.reason === "Not enough coins yet."
+        ? `You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`
+        : result.reason, "upgrade");
       return;
     }
     gameStore.setState(result.state);
     beep(880, 0.1, 0, "triangle"); beep(1319, 0.16, 0.07, "triangle");
-    showNotice(`${result.name} dibeli dan langsung terpasang. Peralatan tidak hilang saat prestige.`);
+    showNotice(`${result.name} bought and equipped right away. Gear is never lost on prestige.`, "upgrade");
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
 
@@ -1479,7 +1516,7 @@ export function useGameController() {
     const result = equipGear(s, id);
     if (!result.ok) return;
     gameStore.setState(result.state);
-    showNotice(`${result.name} terpasang.`);
+    showNotice(`${result.name} equipped.`, "upgrade");
     scheduleSave();
   }, [scheduleSave, showNotice]);
 
@@ -1488,7 +1525,7 @@ export function useGameController() {
     if (!s) return;
     const result = chooseEvent(s, choiceId);
     if (!result.ok) {
-      showNotice("Event sudah kedaluwarsa.");
+      showNotice("That event has expired.");
       update((prev) => advanceClock(prev, systemNow()));
       return;
     }
@@ -1497,30 +1534,39 @@ export function useGameController() {
     const travelName = result.travelZoneId
       ? zoneById(result.travelZoneId).name : null;
     showNotice(
-      `${result.label} dipilih.` +
-      (travelName ? ` Pindah ke ${travelName}.` : "") +
-      (result.coins > 0 ? ` +${fmt(result.coins, s.notation)} koin.` : ""));
+      `${result.label} chosen.` +
+      (travelName ? ` Moved to ${travelName}.` : "") +
+      (result.coins > 0 ? ` +${fmt(result.coins, s.notation)} coins.` : ""));
     scheduleSave();
   }, [beep, scheduleSave, showNotice, update]);
 
   const declineEventAction = useCallback(() => {
     update(declineEvent);
-    showNotice("Event dilewati. Event berikutnya muncul sesudah cooldown.");
+    showNotice("Event skipped. The next event appears after the cooldown.");
     scheduleSave();
   }, [scheduleSave, showNotice, update]);
 
-  const startBossAction = useCallback((zoneId: string) => {
+  /* Balik true hanya kalau minigame bos benar-benar mulai:
+     pemanggil (popup Bos / popup Peta) langsung menutup
+     popupnya di klik yang sama, jadi popup itu hilang dan
+     yang tampil popup minigame — bukan minigame jalan di
+     belakang popup Bos. Gagal mulai: popup tetap terbuka. */
+  const startBossAction = useCallback((zoneId: string): boolean => {
     const s = getGameState();
-    if (!s || pendingBossRef.current || pendingReelRef.current) return;
+    if (!s || pendingBossRef.current || pendingReelRef.current) return false;
     const status = bossStatus(s, zoneId, dailyKeyAt(s.clockMs));
     if (!status.canFight) {
       beep(180, 0.15, 0, "square");
       showNotice(status.reason);
-      return;
+      return false;
     }
-    /* Hadiah dikunci saat tantangan dimulai. */
+    /* Hadiah dikunci saat tantangan dimulai. Ref diisi
+       sinkron juga, jadi klik ganda sebelum render berikut
+       tidak memulai bos dua kali. */
+    pendingBossRef.current = { zoneId, reward: status.reward };
     setPendingBoss({ zoneId, reward: status.reward });
     beep(392, 0.2, 0, "square"); beep(587, 0.25, 0.15, "square");
+    return true;
   }, [beep, showNotice]);
 
   const resolveBossAction = useCallback((
@@ -1532,7 +1578,7 @@ export function useGameController() {
     pendingBossRef.current = null;
     setPendingBoss(null);
     const zone = zoneById(pending.zoneId);
-    const dur = durationSec.toFixed(1).replace(".", ",");
+    const dur = durationSec.toFixed(1);
     if (outcome === "win") {
       const result = resolveBoss(s, pending.zoneId, "win", {
         perfect, reward: pending.reward,
@@ -1542,17 +1588,17 @@ export function useGameController() {
       sfx.golden();
       flyCoins();
       showNotice(
-        `${zone.boss.name} tumbang dalam ${dur} detik${perfect ? " tanpa zona merah" : ""}! ` +
-        `+${fmt(result.coins, s.notation)} koin` +
-        (result.gems > 0 ? ` dan +${result.gems} permata pertama kali` : "") +
-        ". Kembali besok untuk menantangnya lagi.");
+        `${zone.boss.name} defeated in ${dur} seconds${perfect ? " with no red zone" : ""}! ` +
+        `+${fmt(result.coins, s.notation)} coins` +
+        (result.gems > 0 ? ` and +${result.gems} first-time gems` : "") +
+        ". Come back tomorrow to challenge it again.");
     } else {
       const result = resolveBoss(s, pending.zoneId, "fail");
       gameStore.setState(result.state);
       sfx.fail();
       showNotice(
-        `${zone.boss.name} lolos sesudah ${dur} detik. Tidak ada koin hilang; ` +
-        "bos bersembunyi 1 jam, lalu bisa ditantang lagi.");
+        `${zone.boss.name} escaped after ${dur} seconds. No coins lost; ` +
+        "the boss hides for 1 hour, then can be challenged again.");
     }
     scheduleSave(60);
   }, [scheduleSave, showNotice]);
@@ -1566,7 +1612,7 @@ export function useGameController() {
     if (result.coins <= 0) return;
     gameStore.setState(result.state);
     beep(1175, 0.15, 0, "triangle"); beep(1568, 0.22, 0.09, "triangle");
-    showNotice(`Misi "${result.name}" selesai: +${fmt(result.coins, s.notation)} koin!`);
+    showNotice(`Mission "${result.name}" complete: +${fmt(result.coins, s.notation)} coins!`);
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
 
@@ -1598,7 +1644,7 @@ export function useGameController() {
     else if (result.finished) { sfx.splash(true); flyCoins(); }
     else beep(740, 0.1, 0, "triangle");
     showNotice(result.finished && result.coins > 0
-      ? `${result.message} +${fmt(result.coins, s.notation)} koin.`
+      ? `${result.message} +${fmt(result.coins, s.notation)} coins.`
       : result.message);
     scheduleSave();
   }, [beep, flyCoins, scheduleSave, sfx, showNotice]);
@@ -1610,7 +1656,7 @@ export function useGameController() {
     if (!result.ok) { showNotice(result.message); return; }
     gameStore.setState(result.state);
     showNotice(result.coins > 0
-      ? `${result.message} +${fmt(result.coins, s.notation)} koin.`
+      ? `${result.message} +${fmt(result.coins, s.notation)} coins.`
       : result.message);
     scheduleSave();
   }, [scheduleSave, showNotice]);
@@ -1631,7 +1677,7 @@ export function useGameController() {
         if (!(await backupCurrentInternal("protected", "sebelum-reset")) ||
             !(await backupCurrentInternal("manual", "manual"))) {
           if (!staleSessionRef.current) {
-            showNotice("Cadangan server gagal dibuat, reset dibatalkan supaya progresmu tidak hilang. Coba lagi sebentar.");
+            showNotice("Server backup failed, reset canceled so your progress is not lost. Try again in a moment.");
           }
           return;
         }
@@ -1642,7 +1688,7 @@ export function useGameController() {
         }).catch(() => null);
         if (!result?.ok) {
           if (result?.conflict) markStaleSession();
-          else showNotice("Reset gagal tersimpan di server, progresmu tidak diubah. Coba lagi sebentar.");
+          else showNotice("The reset failed to save on the server, your progress is unchanged. Try again in a moment.");
           return;
         }
         revisionRef.current = result.revision;
@@ -1651,7 +1697,7 @@ export function useGameController() {
         setTab("mancing");
         setSaveStatus("tersimpan");
         setLastSavedAt(Date.now());
-        showNotice("Game dimulai dari awal. Save lama tersimpan di Slot Cadangan, bisa dimuat lagi dari Pengaturan.");
+        showNotice("Game restarted from scratch. Your old save is in the Backup Slot and can be loaded again from Settings.");
         void refreshBackups();
       });
     } finally { resetBusyRef.current = false; }
@@ -1666,7 +1712,7 @@ export function useGameController() {
     gameStore.setState(result.state);
     beep(1175, 0.15, 0, "triangle");
     beep(1568, 0.22, 0.09, "triangle");
-    showNotice(`Misi "${result.name}" selesai: +${result.gems} permata!`);
+    showNotice(`Mission "${result.name}" complete: +${result.gems} gems!`);
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
 
@@ -1677,35 +1723,35 @@ export function useGameController() {
     if (!s) return;
     const result = claimAllRewards(s);
     if (result.count === 0) {
-      showNotice("Belum ada misi yang bisa diklaim. Selesaikan satu misi dulu, lalu klaim di sini.");
+      showNotice("No missions can be claimed yet. Complete one first, then claim it here.");
       return;
     }
     gameStore.setState(result.state);
     beep(1175, 0.15, 0, "triangle");
     beep(1568, 0.22, 0.09, "triangle");
     const parts: string[] = [];
-    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} permata`);
-    if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} koin`);
-    showNotice(`${result.count} hadiah diklaim: ${parts.join(" dan ")}!`);
+    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} gems`);
+    if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} coins`);
+    showNotice(`${result.count} rewards claimed: ${parts.join(" and ")}!`);
     scheduleSave();
   }, [beep, scheduleSave, showNotice]);
 
   /* Code redeem Pengaturan: teks code langsung di-hash
      (tidak disimpan/ditampilkan), hasil dikembalikan ke UI
-     buat pesan rapi di bawah kolom. Hadiah masuk +
-     tersimpan hanya bila code valid dan belum diklaim. */
+     buat pesan rapi di bawah kolom. Code hadiah sekali
+     klaim; code tester index berulang buat kosong/full. */
   const redeemCodeAction = useCallback(async (input: string):
     Promise<{ ok: boolean; message: string }> => {
     const s = getGameState();
-    if (!s) return { ok: false, message: "Game belum siap, coba lagi sebentar." };
+    if (!s) return { ok: false, message: "The game is not ready yet, try again in a moment." };
     if (!normalizeRedeemCode(input)) {
-      return { ok: false, message: "Masukkan code dulu, lalu ketuk Klaim." };
+      return { ok: false, message: "Enter a code first, then tap Claim." };
     }
     let hash: string;
     try {
       hash = await hashRedeemCode(input);
     } catch {
-      return { ok: false, message: "Code belum bisa diperiksa di perangkat ini. Coba lagi sebentar." };
+      return { ok: false, message: "The code cannot be checked on this device yet. Try again in a moment." };
     }
     const result = redeemCode(s, hash);
     if (!result.ok) {
@@ -1713,18 +1759,30 @@ export function useGameController() {
       return {
         ok: false,
         message: result.reason === "sudah"
-          ? "Code itu sudah pernah diklaim, tidak bisa dua kali."
-          : "Code tidak dikenal. Periksa lagi tulisannya, ya.",
+          ? "That code has already been claimed; it cannot be used twice."
+          : "Unknown code. Check the spelling again.",
       };
     }
     gameStore.setState(result.state);
     beep(1175, 0.15, 0, "triangle");
     beep(1568, 0.22, 0.09, "triangle");
-    const parts: string[] = [];
-    if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} koin`);
-    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} permata`);
     scheduleSave();
-    return { ok: true, message: `Code berhasil diklaim: ${parts.join(" dan ")}!` };
+    if (result.effect === "index-empty") {
+      return {
+        ok: true,
+        message: `Index emptied: ${result.collectionCount}/${result.collectionTotal} fish.`,
+      };
+    }
+    if (result.effect === "index-full") {
+      return {
+        ok: true,
+        message: `Index filled: ${result.collectionCount}/${result.collectionTotal} fish. All images and previews are open.`,
+      };
+    }
+    const parts: string[] = [];
+    if (result.coins > 0) parts.push(`+${fmt(result.coins, s.notation)} coins`);
+    if (result.gems > 0) parts.push(`+${fmt(result.gems, s.notation)} gems`);
+    return { ok: true, message: `Code claimed: ${parts.join(" and ")}!` };
   }, [beep, scheduleSave]);
 
   /* Tutorial (86): langkah tersimpan di save; lewati/selesai
@@ -1819,7 +1877,7 @@ export function useGameController() {
             const claimedMission = claimMission(s, weekly, ready.templateId);
             if (claimedMission.coins > 0) {
               gameStore.setState(claimedMission.state);
-              showNotice(`Misi ${weekly ? "mingguan" : "harian"} terklaim otomatis: +${fmt(claimedMission.coins, s.notation)} koin.`);
+              showNotice(`${weekly ? "Weekly" : "Daily"} mission auto-claimed: +${fmt(claimedMission.coins, s.notation)} coins.`);
               scheduleSave();
               return;
             }
@@ -1833,7 +1891,7 @@ export function useGameController() {
             readyCarry.templateId, readyCarry.periodKey);
           if (claimedMission.coins > 0) {
             gameStore.setState(claimedMission.state);
-            showNotice(`Kontrak tertunda terklaim otomatis: +${fmt(claimedMission.coins, s.notation)} koin.`);
+            showNotice(`Pending contract auto-claimed: +${fmt(claimedMission.coins, s.notation)} coins.`);
             scheduleSave();
             return;
           }
@@ -1843,7 +1901,7 @@ export function useGameController() {
         const claimed = claimAllAchievements(s);
         if (claimed.count > 0) {
           gameStore.setState(claimed.state);
-          showNotice(`${claimed.count} misi terklaim otomatis: +${claimed.gems} permata.`);
+          showNotice(`${claimed.count} missions auto-claimed: +${claimed.gems} gems.`);
           scheduleSave();
           return;
         }
@@ -1866,7 +1924,7 @@ export function useGameController() {
             if (staleSessionRef.current) return;
             if (!(await backupCurrentInternal("rotating", "auto-prestige"))) {
               if (!staleSessionRef.current) {
-                showNotice("Auto-prestige dibatalkan: cadangan server gagal dibuat.");
+                showNotice("Auto-prestige canceled: server backup failed.");
               }
               return;
             }
@@ -1886,7 +1944,7 @@ export function useGameController() {
                 lastAutoPrestigeAt: Date.now(),
               },
             });
-            showNotice(`Auto-prestige: musim baru dengan +${result.gain} permata (cadangan lama tersimpan).`);
+            showNotice(`Auto-prestige: new season with +${result.gain} gems (old backup saved).`);
             await saveInternal();
           } finally {
             autoPrestigeBusyRef.current = false;
@@ -1909,8 +1967,8 @@ export function useGameController() {
             : buyUpgrade(s, choice.id);
           if (bought.afford) {
             const text = choice.kind === "generator"
-              ? `${choice.name} +${choice.amount} (${fmt(choice.cost, s.notation)} koin)`
-              : `${choice.name} naik level (${fmt(choice.cost, s.notation)} koin)`;
+              ? `${choice.name} +${choice.amount} (${fmt(choice.cost, s.notation)} coins)`
+              : `${choice.name} leveled up (${fmt(choice.cost, s.notation)} coins)`;
             gameStore.setState(recordAutoBuy(bought.state, text));
             scheduleSave();
             return;
@@ -1936,7 +1994,7 @@ export function useGameController() {
             source: "auto", nowMs: systemNow(),
           });
           gameStore.setState(recordAutoCast(result.state));
-          showCatchCard(result.data, result.value, "AUTO-CAST • DILEWATI", true, isRecord, result.stored);
+          showCatchCard(result.data, result.value, "AUTO-CAST • SKIPPED", true, isRecord, result.stored);
         } else {
           const next = awardCatch(s, data, data.value, false, "auto", systemNow());
           gameStore.setState(recordAutoCast(next));
@@ -1965,7 +2023,7 @@ export function useGameController() {
     }
     gameStore.setState(result.state);
     beep(880, 0.1, 0, "triangle");
-    if (result.text) showNotice(result.text);
+    if (result.text) showNotice(result.text, "upgrade");
     scheduleSave();
     return true;
   }, [beep, scheduleSave, showNotice, systemNow]);
@@ -1997,7 +2055,7 @@ export function useGameController() {
       gameStore.setState(result.state);
       const gained = result.state.coins - s.coins;
       addFloater(
-        gained > 0 ? `Pet +${fmt(gained, s.notation)}` : "Pet: keranjang +1",
+        gained > 0 ? `Pet +${fmt(gained, s.notation)}` : "Pet: backpack +1",
         "#90e0ef");
       scheduleSave();
     }, 1000);
@@ -2007,8 +2065,8 @@ export function useGameController() {
   const setBasketAction = useCallback((mode: BasketMode, autoStore: boolean) => {
     update((s) => setBasketMode(s, mode, autoStore));
     showNotice(mode === "jual"
-      ? "Keranjang: semua tangkapan dijual seperti biasa."
-      : "Mode keranjang aktif. Tangkapan tersimpan tidak memberi koin sampai dijual/dimasak/dipajang.");
+      ? "Auto Sell on: every catch is sold right away."
+      : "Backpack mode active. Stored catches give no coins until sold/cooked/displayed.");
     scheduleSave();
   }, [scheduleSave, showNotice, update]);
 
@@ -2018,7 +2076,7 @@ export function useGameController() {
     const s = getGameState();
     if (!s) return;
     setExportText(makeExportText(s, systemNow()));
-    showNotice("Kode ekspor dibuat. Salin atau unduh, lalu simpan di tempat aman.");
+    showNotice("Export code created. Copy or download it, then keep it somewhere safe.");
   }, [showNotice]);
 
   const downloadText = useCallback((text: string, filename: string) => {
@@ -2037,7 +2095,7 @@ export function useGameController() {
     setExportText(text);
     const stamp = new Date().toISOString().slice(0, 10);
     downloadText(text, `save-memancing-${stamp}.json`);
-    showNotice("File save diunduh. Kalau unduhan tidak muncul, salin kodenya manual.");
+    showNotice("Save file downloaded. If the download does not appear, copy the code manually.");
   }, [downloadText, exportText, showNotice]);
 
   const checkImport = useCallback((text: string) => {
@@ -2080,7 +2138,7 @@ export function useGameController() {
           if (!(await writeBackupInternal(
             "quarantine", "save-rusak", corruptRef.current.raw))) {
             if (!staleSessionRef.current) {
-              showNotice("Salinan save rusak gagal disimpan ke karantina, impor dibatalkan. Coba lagi sebentar.");
+              showNotice("The corrupt save copy could not be quarantined, import canceled. Try again in a moment.");
             }
             return;
           }
@@ -2092,7 +2150,7 @@ export function useGameController() {
             : await backupCurrentInternal("rotating", "sebelum-pulihkan");
           if (!backedUp) {
             if (!staleSessionRef.current) {
-              showNotice("Cadangan save berjalan gagal dibuat, impor dibatalkan supaya progresmu tidak hilang. Coba lagi sebentar.");
+              showNotice("The current-save backup failed, import canceled so your progress is not lost. Try again in a moment.");
             }
             return;
           }
@@ -2115,8 +2173,8 @@ export function useGameController() {
         setReady(true);
         setTab("mancing");
         showNotice(source === "impor"
-          ? "Save berhasil diimpor. Save sebelumnya tersimpan di Slot Cadangan."
-          : `${source} dimuat. Selamat memancing lagi!`);
+          ? "Save imported. Your previous save is in the Backup Slot."
+          : `${source} loaded. Happy fishing again!`);
         void refreshBackups();
         await saveInternal(nextState);
       });
@@ -2131,15 +2189,15 @@ export function useGameController() {
      kelas lain tidak pernah menimpa slot ini. */
   const saveManualBackup = useCallback(async (): Promise<boolean> => {
     if (staleSessionRef.current) {
-      showNotice("Cadangan tidak disimpan karena progres yang lebih baru ada di sesi lain. Muat ulang untuk melanjutkan.");
+      showNotice("Backup not saved because newer progress exists in another session. Reload to continue.");
       return false;
     }
     return enqueueWrite(async () => {
       const ok = await backupCurrentInternal("manual", "manual");
       await refreshBackups().catch(() => undefined);
       showNotice(ok
-        ? "Progres tersimpan di Slot Cadangan."
-        : "Cadangan gagal disimpan. Coba lagi sebentar.");
+        ? "Progress saved to the Backup Slot."
+        : "Backup failed to save. Try again in a moment.");
       return ok;
     });
   }, [backupCurrentInternal, enqueueWrite, refreshBackups, showNotice]);
@@ -2157,7 +2215,7 @@ export function useGameController() {
   ): Promise<boolean> => {
     if (!info.updatedAt) return false;
     if (staleSessionRef.current) {
-      showNotice("Cadangan tidak dihapus karena progres yang lebih baru ada di sesi lain. Muat ulang untuk melanjutkan.");
+      showNotice("Backup not deleted because newer progress exists in another session. Reload to continue.");
       void refreshBackups();
       return false;
     }
@@ -2173,16 +2231,16 @@ export function useGameController() {
         });
         await refreshBackups();
         if (result.ok) {
-          showNotice(`${info.label} berhasil dihapus. Save utama tidak berubah.`);
+          showNotice(`${info.label} deleted. Your main save is unchanged.`);
           return true;
         }
         if (result.conflict) markStaleSession();
         showNotice(result.message ??
-          "Cadangan gagal dihapus dan masih tersimpan. Coba lagi sebentar.");
+          "Backup could not be deleted and is still saved. Try again in a moment.");
         return false;
       } catch {
         await refreshBackups().catch(() => undefined);
-        showNotice("Cadangan gagal dihapus karena server tidak terjangkau. Cadangan masih tersimpan; coba lagi sebentar.");
+        showNotice("Backup could not be deleted because the server is unreachable. It is still saved; try again in a moment.");
         return false;
       }
     });
@@ -2192,7 +2250,7 @@ export function useGameController() {
     if (!info.stateText) return;
     const parsed = parseSaveText(info.stateText);
     if (!parsed.ok) {
-      setImportError(`${info.label} tidak bisa dibaca, jadi tidak dipulihkan.`);
+      setImportError(`${info.label} cannot be read, so it was not restored.`);
       return;
     }
     setImportError("");
@@ -2208,7 +2266,7 @@ export function useGameController() {
           if (!(await writeBackupInternal(
             "quarantine", "save-rusak", corruptRef.current.raw))) {
             if (!staleSessionRef.current) {
-              showNotice("Salinan save rusak gagal disimpan ke karantina, mulai baru dibatalkan. Coba lagi sebentar.");
+              showNotice("The corrupt save copy could not be quarantined, fresh start canceled. Try again in a moment.");
             }
             return;
           }
@@ -2220,7 +2278,7 @@ export function useGameController() {
         }).catch(() => null);
         if (!result?.ok) {
           if (result?.conflict) markStaleSession();
-          else showNotice("Mulai baru gagal tersimpan di server. Coba lagi sebentar.");
+          else showNotice("The fresh start failed to save on the server. Try again in a moment.");
           return;
         }
         revisionRef.current = result.revision;
@@ -2255,9 +2313,9 @@ export function useGameController() {
     loadProgress,
     /* Bukan jalan buntu: retry otomatis tetap jalan, ini
        hanya penanda "sudah 2x gagal" buat catatan + tombol. */
-    loadSlow: loadFailures >= 2 && !loadData,
-    retryLoad,
-    tab, setTab, goBack, dermagaSection, openDermaga,
+    loadSlow: loadFailures >= 2 && !load.data,
+    retryLoad: () => void load.refetch(),
+    tab, setTab, goBack, dermagaSection, openDermaga, claimForgottenBait: claimForgottenBaitAction,
     buyAmt, setBuyAmt,
     waiting, casting, castFx, castStageLabel, aiming, aimStartedAt, bitePrompt,
     lastCatch, floaters, golden,
@@ -2271,10 +2329,22 @@ export function useGameController() {
     coinFxKey, hudPulseKey, sfx,
     offlineGain, offlinePetGain, offlineSummary,
     clockSynced, systemNow,
-    dismissOffline: () => {
+    /* Pencet box freezer: koin offline baru masuk dompet
+       sekarang (bukan saat login), ! hilang, langsung simpan
+       supaya reload tidak menghidupkan box yang sama. */
+    claimOffline: () => {
+      const cur = getGameState();
+      if (!cur?.offlineBox) return;
+      const { state: next, gain } = claimOfflineBox(cur);
+      if (gain <= 0) return;
+      update(() => next);
       setOfflineGain(0);
+      setOfflinePetGain(0);
       setOfflineSummary(null);
       beep(1047, 0.18, 0, "triangle");
+      flyCoins();
+      showNotice(`Freezer opened! +${fmt(gain, cur.notation)} coins.`);
+      save();
     },
     corrupt,
     exportText, importText, importError, pendingImport, backups,
@@ -2290,12 +2360,14 @@ export function useGameController() {
     setBasket: setBasketAction,
     adoptPet: (id: PetRoleId) => runSystemAction((s, now) => adoptPet(s, id, now)),
     setActivePet: (id: PetRoleId) => runSystemAction((s, now) => setActivePet(s, id, now)),
+    unequipPet: (id: PetRoleId) => runSystemAction((s) => unequipPet(s, id)),
     levelUpPet: (id: PetRoleId) => runSystemAction((s) => levelUpPet(s, id)),
     buyFacility: (kind: "aquarium" | "cooking" | "market") =>
       runSystemAction((s) => buyFacilityLevel(s, kind)),
     displaySpecimen: (uid: string) => runSystemAction((s) => displaySpecimen(s, uid)),
     undisplaySpecimen: (uid: string) => runSystemAction((s) => undisplaySpecimen(s, uid)),
     autoFillAquarium: () => runSystemAction((s) => autoFillAquarium(s)),
+    equipBestAquarium: () => runSystemAction((s) => equipBestAquarium(s)),
     moveDisplay: (uid: string, direction: -1 | 1) =>
       runSystemAction((s) => moveDisplay(s, uid, direction)),
     setDisplayLayout: (uid: string, patch: Partial<AquariumLayoutEntry>) =>
@@ -2319,6 +2391,10 @@ export function useGameController() {
       runSystemAction((s, now) => sellMarketContract(s, targetCoins, now)),
     sellSpecimen: (uid: string, confirmed: boolean) =>
       runSystemAction((s, now) => sellSpecimen(s, uid, confirmed, now)),
+    sellAllBasket: () =>
+      runSystemAction((s, now) => sellAllSpecimens(s, now)),
+    releaseAllBasket: () =>
+      runSystemAction((s) => releaseAllSpecimens(s)),
     buyGenerator: buyGeneratorAction,
     buyUpgrade: buyUpgradeAction,
     tapZone: tapZoneAction,

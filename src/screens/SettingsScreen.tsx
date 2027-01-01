@@ -1,11 +1,11 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
-  Copy, Copyright, Download, Gift, Minus, Plus, ShieldAlert, X,
+  Copy, Copyright, Download, Gift, Minus, Plus, ShieldCheck, Upload, X,
 } from "lucide-react";
 import { ImportSaveBox } from "../components/ImportSaveBox";
 import { PopupCard } from "../components/PopupCard";
 import { ConfirmDialog } from "../components/Ui";
-import { ZONES } from "../data/gameData";
+import { ALL_FISH, ZONES } from "../data/gameData";
 import { fmt, fmtFull } from "../engine/format";
 import type { BackupSlotInfo, GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
@@ -46,17 +46,17 @@ function VolumeRow({ label, volume, onChange }: {
         <span className="font-game block text-base font-bold leading-tight">{label}</span>
       </span>
       <button type="button" disabled={level <= 0}
-        aria-label={`Kurangi ${label.toLowerCase()}, sekarang tingkat ${level}`}
+        aria-label={`Decrease ${label.toLowerCase()}, currently level ${level}`}
         onClick={() => onChange((level - 1) / 10)}
         className="ph-stepper-minus grid h-11 w-11 shrink-0 place-items-center">
         <Minus size={22} strokeWidth={3.5} />
       </button>
       <span className="font-game w-9 shrink-0 text-center text-2xl font-bold"
-        role="status" aria-label={`${label} tingkat ${level} dari 10`}>
+        role="status" aria-label={`${label} level ${level} of 10`}>
         {level}
       </span>
       <button type="button" disabled={level >= 10}
-        aria-label={`Tambah ${label.toLowerCase()}, sekarang tingkat ${level}`}
+        aria-label={`Increase ${label.toLowerCase()}, currently level ${level}`}
         onClick={() => onChange((level + 1) / 10)}
         className="ph-stepper-plus grid h-11 w-11 shrink-0 place-items-center">
         <Plus size={22} strokeWidth={3.5} />
@@ -85,7 +85,7 @@ function ToggleRow({ label, sublabel, on, onToggle, ariaLabel }: {
       <button type="button" aria-pressed={on} aria-label={ariaLabel}
         onClick={onToggle}
         className={`font-game min-h-11 min-w-[118px] shrink-0 px-4 py-2 text-base font-bold ${on ? "ph-toggle-on" : "ph-toggle-off"}`}>
-        {on ? "Menyala" : "Mati"}
+        {on ? "On" : "Off"}
       </button>
     </div>
   );
@@ -109,10 +109,10 @@ function BackupSlotCard({ info, loading, controller }: {
   const [confirm, setConfirm] = useState<"simpan" | "muat" | "hapus" | null>(null);
   const [busy, setBusy] = useState(false);
   const whenText = info?.updatedAt
-    ? new Date(info.updatedAt).toLocaleString("id-ID")
+    ? new Date(info.updatedAt).toLocaleString("en-US")
     : "";
   const summaryText = summary
-    ? `${fmt(summary.coins, notation)} koin \u2022 ${fmtFull(summary.gems)} permata \u2022 ${fmtFull(summary.catches)} ikan \u2022 ${summary.unlockedZoneIds.length}/${ZONES.length} zona`
+    ? `${fmt(summary.coins, notation)} coins \u2022 ${fmtFull(summary.gems)} gems \u2022 ${fmtFull(summary.catches)} fish \u2022 ${summary.unlockedZoneIds.length}/${ZONES.length} zones`
     : "";
   const doSave = () => {
     setConfirm(null);
@@ -129,103 +129,92 @@ function BackupSlotCard({ info, loading, controller }: {
     if (!summary) return;
     setConfirm(null);
     setBusy(true);
-    void controller.applyImported(summary, "Slot Cadangan")
+    void controller.applyImported(summary, "Backup Slot")
       .finally(() => setBusy(false));
   };
   return (
     <div className="rounded-2xl bg-black/20 px-3 py-3 ring-1 ring-[var(--border)]">
       <span className="font-game block text-base font-bold leading-tight">
-        Slot Cadangan
+        {"Backup Slot"}
       </span>
       <span className="block pt-0.5 text-xs text-[var(--dim)]" role="status">
         {loading
-          ? "Memuat slot cadangan\u2026"
+          ? "Loading backup slot\u2026"
           : !filled
-            ? "Masih kosong"
+            ? "Empty"
             : summary
               ? `${whenText} \u2022 ${summaryText}`
-              : `${whenText} \u2022 isi tidak bisa dibaca`}
+              : `${whenText} \u2022 ${"contents unreadable"}`}
       </span>
       <div className="flex flex-wrap gap-2 pt-3">
         {!filled ? (
           <button type="button" disabled={busy || loading} onClick={doSave}
-            aria-label="Tambah cadangan, simpan progres sekarang ke Slot Cadangan"
+            aria-label={"Add backup, save current progress to the Backup Slot"}
             className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
-            {busy ? "Menyimpan\u2026" : "Tambah Cadangan"}
+            {busy ? "Saving\u2026" : "Add Backup"}
           </button>
         ) : (
           <>
             <button type="button" disabled={busy}
               onClick={() => setConfirm("simpan")}
-              aria-label="Simpan progres sekarang ke Slot Cadangan, menimpa isi slot"
+              aria-label={"Save current progress to the Backup Slot, overwriting it"}
               className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
-              Simpan
+              {"Save"}
             </button>
             <button type="button" disabled={busy || !summary}
               onClick={() => setConfirm("muat")}
-              aria-label="Muat Slot Cadangan, ganti progres berjalan dengan isi slot"
+              aria-label={"Load Backup Slot, replace current progress with the slot"}
               className="font-game min-h-11 shrink-0 whitespace-nowrap ph-panel-soft ph-btn rounded-full px-4 py-2 text-sm font-bold ring-1 ring-[var(--border)] disabled:opacity-50">
-              Muat
+              {"Load"}
             </button>
             <button type="button" disabled={busy}
               onClick={() => setConfirm("hapus")}
-              aria-label="Hapus isi Slot Cadangan"
+              aria-label={"Delete Backup Slot contents"}
               className="font-game min-h-11 shrink-0 whitespace-nowrap rounded-full bg-red-100 px-4 py-2 text-sm font-bold text-red-700 ring-1 ring-red-400 disabled:opacity-50">
-              Hapus
+              {"Delete"}
             </button>
           </>
         )}
       </div>
       {confirm === "simpan" && (
         <ConfirmDialog
-          title="Timpa Slot Cadangan?"
+          title={"Overwrite Backup Slot?"}
           body={(
             <>
-              <p>Isi slot sekarang ({whenText}
-                {summaryText ? ` \u2022 ${summaryText}` : ""})
-                diganti progres yang sedang berjalan.</p>
-              <p className="pt-2">Isi lama tidak bisa dimuat lagi
-                sesudah ditimpa.</p>
+              <p>{`The old contents (${whenText}${summaryText ? ` \u2022 ${summaryText}` : ""}) will be replaced by your current progress and can no longer be loaded.`}</p>
             </>
           )}
-          confirmLabel="Ya, simpan ke slot"
-          cancelLabel="Batal"
+          confirmLabel={"Yes, save to slot"}
+          cancelLabel={"Cancel"}
           onCancel={() => setConfirm(null)}
           onConfirm={doSave}
         />
       )}
       {confirm === "muat" && summary && (
         <ConfirmDialog
-          title="Muat Slot Cadangan?"
+          title={"Load Backup Slot?"}
           body={(
             <>
-              <p>Isi slot: {whenText} \u2022 {summaryText}.</p>
-              <p className="pt-2">Progres yang sedang berjalan
-                diganti isi slot ini. Progres sekarang dicadangkan
-                dulu sebagai pengaman sebelum diganti.</p>
+              <p>{"Slot contents"}: {whenText} \u2022 {summaryText}.</p>
+              <p className="pt-2">{"Your current progress will be replaced by the slot (backed up first)."}</p>
             </>
           )}
-          confirmLabel="Ya, muat slot ini"
-          cancelLabel="Batal"
+          confirmLabel={"Yes, load this slot"}
+          cancelLabel={"Cancel"}
           onCancel={() => setConfirm(null)}
           onConfirm={doLoad}
         />
       )}
       {confirm === "hapus" && (
         <ConfirmDialog
-          title="Hapus Slot Cadangan?"
+          title={"Delete Backup Slot?"}
           body={(
             <>
-              <p>Isi slot ({whenText}
-                {summaryText ? ` \u2022 ${summaryText}` : ""})
-                dihapus permanen dan tidak bisa dimuat lagi.</p>
-              <p className="pt-2">Save utama yang sedang berjalan
-                tidak ikut terhapus dan tidak berubah. Slot yang
-                kosong bisa diisi lagi dengan Tambah Cadangan.</p>
+              <p>{`The slot contents (${whenText}${summaryText ? ` \u2022 ${summaryText}` : ""}) will be permanently deleted. Your main save will not change.`}</p>
             </>
           )}
-          confirmLabel="Ya, hapus cadangan"
-          cancelLabel="Batal, simpan cadangan"
+          confirmLabel={"Yes, delete backup"}
+          cancelLabel={"Cancel, keep backup"}
           onCancel={() => setConfirm(null)}
           onConfirm={doDelete}
         />
@@ -260,25 +249,25 @@ function RedeemRow({ controller }: { controller: GameController }) {
           <Gift size={32} strokeWidth={2.2} />
         </span>
         <span className="min-w-0 flex-1">
-          <span className="font-game block text-base font-bold leading-tight">Code Redeem</span>
+          <span className="font-game block text-base font-bold leading-tight">{"Redeem Code"}</span>
           <span className="block text-xs text-[var(--dim)]">
-            Punya code hadiah? Masukkan di sini, tiap code hanya bisa diklaim sekali.
+            {"Rewards apply instantly"}
           </span>
         </span>
       </div>
       <form className="flex gap-2 pt-3"
         onSubmit={(e) => { e.preventDefault(); claim(); }}>
-        <label htmlFor="redeem-code" className="sr-only">Masukkan Code</label>
+        <label htmlFor="redeem-code" className="sr-only">{"Enter Code"}</label>
         <input id="redeem-code" type="text" value={code}
           onChange={(e) => { setCode(e.target.value); setFeedback(null); }}
-          placeholder="Masukkan Code"
+          placeholder={"Enter Code"}
           autoComplete="off" autoCorrect="off" autoCapitalize="characters"
           spellCheck={false} maxLength={32}
           className="font-game min-h-11 min-w-0 flex-1 rounded-full bg-white/80 px-4 py-2 text-base font-bold uppercase tracking-wide text-[#1b2250] ring-1 ring-[var(--border)] placeholder:font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:text-[#8a94b8]" />
         <button type="submit" disabled={busy}
-          aria-label="Klaim code redeem"
+          aria-label={"Claim redeem code"}
           className="ph-toggle-on font-game min-h-11 min-w-[96px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
-          {busy ? "Mengecek…" : "Klaim"}
+          {busy ? "Checking…" : "Claim"}
         </button>
       </form>
       {feedback && (
@@ -296,24 +285,21 @@ function ResetRow({ controller }: { controller: GameController }) {
   return (
     <div className="pt-4">
       <button type="button" onClick={() => setConfirm(true)}
-        aria-label="Hapus save dan mulai dari nol"
+        aria-label={"Delete save and start over"}
         className="min-h-11 text-sm font-semibold text-red-700 underline underline-offset-4">
-        Hapus save dan mulai dari nol
+        {"Delete save and start over"}
       </button>
       {confirm && (
         <ConfirmDialog
-          title="Hapus save dan mulai dari nol?"
+          title={"Delete save and start over?"}
           body={(
             <>
-              <p>Seluruh progres diganti game baru dan tutorial mulai lagi
-                dari awal.</p>
-              <p className="pt-2">Save lama disimpan dulu ke Slot
-                Cadangan sebelum reset dan bisa dimuat lagi kapan pun
-                dari Pengaturan, jadi ini bisa dibatalkan
-                lewat Muat Slot Cadangan.</p>
+              <p>{"All progress will be replaced with a new game."}</p>
+              <p className="pt-2">{"Your old save goes to the Backup Slot first, so it can be loaded again."}</p>
             </>
           )}
-          confirmLabel="Ya, hapus semua"
+          confirmLabel={"Yes, delete everything"}
+          cancelLabel={"Cancel"}
           onCancel={() => setConfirm(false)}
           onConfirm={() => { setConfirm(false); void controller.reset(); }}
         />
@@ -400,9 +386,11 @@ export function SettingsScreen({ controller, onClose,
 
   return (
     <div className="anim-fade-in fixed inset-0 z-[55] grid place-items-center px-3 py-4"
-      role="dialog" aria-modal="true" aria-label="Pengaturan & Save">
-      {/* Ketuk luar card menutup popup. */}
-      <button type="button" aria-label="Tutup Pengaturan"
+      role="dialog" aria-modal="true" aria-label={"Settings & Save"}>
+      {/* Ketuk luar card menutup popup. Nama beda dari
+          tombol X supaya X-nya sendiri yang terjangkau
+          (popup hilang kalau di X). */}
+      <button type="button" aria-label={"Tap outside to close Settings"}
         onClick={close}
         className="absolute inset-0 h-full w-full bg-black/65" />
       <div ref={cardRef}
@@ -436,25 +424,27 @@ export function SettingsScreen({ controller, onClose,
         }}
         className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col">
         {/* Cincin spiral buku catatan di tepi atas card. */}
-        <div className="pointer-events-none absolute inset-x-0 -top-4 flex justify-between px-9"
+        <div className="pointer-events-none absolute inset-x-0 -top-3 flex justify-between px-9"
           aria-hidden="true">
           {Array.from({ length: 6 }, (_, i) => (
             <span key={i} className="ph-spiral-ring" />
           ))}
         </div>
-        {/* X merah besar selalu terlihat di pojok kanan atas. */}
+        {/* X merah besar di dalam pojok kanan atas card:
+            tidak menjorok keluar, jadi tidak kepotong tepi
+            layar/status bar di HP mana pun. */}
         <button type="button" onClick={close}
-          aria-label="Tutup Pengaturan"
-          className="ph-settings-close absolute -right-2 -top-3 z-10 grid h-14 w-14 place-items-center rounded-full">
+          aria-label={"Close Settings"}
+          className="ph-settings-close absolute right-2 top-2 z-10 grid h-14 w-14 place-items-center rounded-full">
           <X size={30} strokeWidth={3.5} />
         </button>
         <h2 className="font-game shrink-0 px-12 pb-1 pt-6 text-center text-[32px] font-bold leading-none tracking-wide">
-          PENGATURAN
+          {"SETTINGS"}
         </h2>
         <div ref={scrollRef} style={{ overflowAnchor: "none" }} className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-2">
-          <Ribbon>Suara</Ribbon>
+          <Ribbon>{"Sound"}</Ribbon>
           <VolumeRow
-            label="Suara Latar"
+            label={"Music"}
             volume={musicVolume}
             onChange={(next) => controller.setVolumes({ musicVolume: next })}
           />
@@ -467,19 +457,17 @@ export function SettingsScreen({ controller, onClose,
             }}
           />
 
-          <Ribbon>Lainnya</Ribbon>
+          <Ribbon>{"Other"}</Ribbon>
           <div className="pt-3">
-            <p className="font-game text-base font-bold leading-tight">Kualitas efek</p>
-            <p className="pt-0.5 text-xs text-[var(--dim)]">
-              Rendah mengurangi partikel, gelombang, dan parallax buat HP
-              yang lebih ringan. Hanya tampilan, hasil mancing tidak berubah.
-            </p>
-            <div className="flex gap-2 pt-2" role="group" aria-label="Pilih kualitas efek">
+            <p className="font-game text-base font-bold leading-tight">{"Effects quality"}</p>
+            <div className="flex gap-2 pt-2" role="group" aria-label={"Choose effects quality"}>
               {([
-                ["rendah", "Rendah"], ["sedang", "Sedang"], ["tinggi", "Tinggi"],
+                ["rendah", "Low"],
+                ["sedang", "Medium"],
+                ["tinggi", "High"],
               ] as const).map(([value, label]) => (
                 <button key={value} type="button" aria-pressed={fxQuality === value}
-                  aria-label={`Kualitas efek ${label.toLowerCase()}`}
+                  aria-label={`${"Effects quality"} ${label.toLowerCase()}`}
                   onClick={() => controller.setFxQuality(value)}
                   className={`font-game min-h-11 flex-1 rounded-xl px-3 py-2 font-bold ${fxQuality === value ? "ph-toggle-on" : "ph-panel-soft ph-btn"}`}>
                   {label}
@@ -488,28 +476,28 @@ export function SettingsScreen({ controller, onClose,
             </div>
           </div>
           <ToggleRow
-            label="Kurangi gerak"
-            sublabel="Mematikan parallax, partikel besar, koin terbang, transisi zona"
+            label={"Reduce motion"}
+            sublabel={"parallax • particles • transitions off"}
             on={fxReduced}
             onToggle={() => controller.setFxReducedMotion(!fxReduced)}
-            ariaLabel={fxReduced ? "Matikan kurangi gerak" : "Nyalakan kurangi gerak"}
+            ariaLabel={fxReduced ? "Turn off reduce motion" : "Turn on reduce motion"}
           />
           <ToggleRow
-            label="Getar"
-            sublabel="Getar pendek saat ikan menyambar dan menarik"
+            label={"Vibration"}
+            sublabel={"on bite/reel"}
             on={vibrateOn}
             onToggle={() => controller.setFxVibrate(!vibrateOn)}
-            ariaLabel={vibrateOn ? "Matikan getar" : "Nyalakan getar"}
+            ariaLabel={vibrateOn ? "Turn off vibration" : "Turn on vibration"}
           />
           <div className="flex items-center gap-2 pt-3">
             <span className="min-w-0 flex-1">
-              <span className="font-game block text-base font-bold leading-tight">Petunjuk Menu</span>
-              <span className="block text-xs text-[var(--dim)]">Ulangi tutorial dari awal</span>
+              <span className="font-game block text-base font-bold leading-tight">{"Menu Guide"}</span>
+              <span className="block text-xs text-[var(--dim)]">{"replay tutorial"}</span>
             </span>
             <button type="button" onClick={controller.replayTutorial}
-              aria-label="Tunjukkan petunjuk menu, ulangi tutorial dari awal"
+              aria-label={"Show menu guide, replay the tutorial from the start"}
               className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 px-4 py-2 text-base font-bold">
-              Tunjukkan!
+              {"Show!"}
             </button>
           </div>
 
@@ -517,94 +505,84 @@ export function SettingsScreen({ controller, onClose,
           <div className="flex flex-wrap items-center gap-2 pt-3">
             <p className="min-w-0 flex-1 text-sm" role="status"
               aria-label={controller.saveStatus === "konflik"
-                ? "Progres lebih baru ada di sesi lain, muat ulang untuk melanjutkan"
+                ? "Newer progress exists in another session, reload to continue"
                 : controller.saveStatus === "gagal"
-                ? "Penyimpanan terakhir gagal"
+                ? "Last save failed"
                 : controller.saveStatus === "menyimpan"
-                  ? "Sedang menyimpan progres"
+                  ? "Saving progress"
                   : controller.lastSavedAt
-                    ? `Progres terakhir tersimpan ${new Date(controller.lastSavedAt).toLocaleString("id-ID")}`
-                    : "Progres belum tersimpan"}>
+                    ? `${"Progress last saved"} ${new Date(controller.lastSavedAt).toLocaleString("en-US")}`
+                    : "Progress not saved yet"}>
               {controller.saveStatus === "konflik" ? (
                 <span className="font-semibold text-amber-700">
-                  Progres lebih baru ada di sesi lain. Penyimpanan sesi ini
-                  dihentikan; ketuk Muat ulang pada pemberitahuan untuk
-                  memuat progres terbaru.
+                  {"Newer progress in another session. Reload first."}
                 </span>
               ) : controller.saveStatus === "gagal" ? (
                 <span className="font-semibold text-red-700">
-                  Penyimpanan terakhir gagal. Progres di layar tetap aman;
-                  coba simpan lagi.
+                  {"Save failed. Try again."}
                 </span>
               ) : controller.saveStatus === "menyimpan" ? (
-                <span className="text-[var(--dim)]">Menyimpan progres…</span>
+                <span className="text-[var(--dim)]">{"Saving…"}</span>
               ) : controller.lastSavedAt ? (
                 <span className="text-[var(--dim)]">
-                  Terakhir tersimpan{" "}
+                  {"Last saved"}{" "}
                   <b className="text-[var(--text)]">
-                    {new Date(controller.lastSavedAt).toLocaleString("id-ID")}
+                    {new Date(controller.lastSavedAt).toLocaleString("en-US")}
                   </b>
                 </span>
               ) : (
-                <span className="text-[var(--dim)]">Belum tersimpan di sesi ini.</span>
+                <span className="text-[var(--dim)]">{"Not saved yet."}</span>
               )}
             </p>
             {controller.saveStatus === "gagal" && (
               <button type="button" onClick={controller.retrySave}
-                aria-label="Coba simpan lagi"
+                aria-label={"Try saving again"}
                 className="font-game min-h-11 btn-sambal rounded-full px-4 py-2 font-bold">
-                Simpan Lagi
+                {"Save Again"}
               </button>
             )}
           </div>
 
-          <p className="pt-3 text-sm text-[var(--dim)]">
-            Ekspor save buat cadangan atau pindah perangkat. Impor akan mengganti progres
-            yang sedang berjalan, tapi save sekarang otomatis disimpan dulu ke
-            Slot Cadangan sebelum impor.
-            Kode ekspor lama tetap diterima dan dimigrasi otomatis.
+          <p className="pt-3 text-sm font-semibold text-[var(--dim)]">
+            {"Import replaces progress • current save goes to Backup Slot first."}
           </p>
           <div className="flex flex-wrap gap-2 pt-3">
             <button type="button" onClick={controller.doExport}
               className="font-game flex min-h-11 items-center gap-1.5 rounded-full btn-sambal px-4 py-2 font-bold">
-              <Download size={16} /> Ekspor Save
+              <Upload size={16} /> {"Export Save"}
             </button>
             <button type="button" onClick={controller.downloadExport}
               className="font-game flex min-h-11 items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-4 py-2 font-bold ring-1 ring-[var(--border)]">
-              <Download size={16} /> Unduh File Save
+              <Download size={16} /> {"Download Save File"}
             </button>
           </div>
           {controller.exportText && (
             <div className="pt-3">
-              <label htmlFor="export-save-text" className="text-sm font-semibold">Kode ekspor save</label>
+              <label htmlFor="export-save-text" className="text-sm font-semibold">{"Save export code"}</label>
               <textarea id="export-save-text" ref={exportRef} value={controller.exportText} readOnly rows={3}
                 autoComplete="off" autoCorrect="off" autoCapitalize="off" spellCheck={false}
                 onFocus={(e) => e.target.select()}
                 className="mt-1 w-full break-all rounded-2xl bg-black/25 px-3 py-2 text-xs text-[var(--text)] ring-1 ring-[var(--border)]" />
               <button type="button"
                 onClick={() => {
-                  void controller.copyText(controller.exportText, "Kode ekspor tersalin.").then((ok) => {
+                  void controller.copyText(controller.exportText, "Export code copied.").then((ok) => {
                     if (!ok) {
                       allowFocusRef.current = true;
                       exportRef.current?.focus();
                       exportRef.current?.select();
-                      controller.showNotice("Salin manual dari kotak teks yang sudah terpilih.");
+                      controller.showNotice("Copy manually from the selected text box.");
                     }
                   });
                 }}
                 className="font-game mt-2 flex min-h-11 items-center gap-1.5 btn-sambal rounded-full px-4 py-2 font-bold">
-                <Copy size={16} /> Salin Kode Ekspor
+                <Copy size={16} /> {"Copy Export Code"}
               </button>
             </div>
           )}
 
           <div className="mt-4 border-t border-[var(--border)] pt-4">
             <p className="flex items-center gap-1.5 text-sm font-semibold">
-              <ShieldAlert size={16} className="text-[#2f7ee8]" /> Cadangan
-            </p>
-            <p className="pt-1 text-xs text-[var(--dim)]">
-              Satu slot saja: simpan progres sekarang, muat lagi
-              kapan pun, atau hapus isinya.
+              <ShieldCheck size={16} className="text-[#2f7ee8]" /> {"Backup"}
             </p>
             <div className="pt-2">
               <BackupSlotCard
@@ -622,18 +600,18 @@ export function SettingsScreen({ controller, onClose,
 
           <div className="flex items-center gap-2 border-t border-[var(--border)] pt-4">
             <span className="min-w-0 flex-1">
-              <span className="font-game block text-base font-bold leading-tight">Update Game</span>
+              <span className="font-game block text-base font-bold leading-tight">{"Game Update"}</span>
               <span className="block text-xs text-[var(--dim)]" role="status">
                 {updateChecking
-                  ? "Mengecek Release terbaru\u2026"
-                  : updateMessage ?? `Versi sekarang ${GAME_VERSION}. Cek Release terbaru di GitHub.`}
+                  ? "Checking latest release\u2026"
+                  : updateMessage ?? `Version ${GAME_VERSION}`}
               </span>
             </span>
             <button type="button" onClick={onCheckUpdate}
               disabled={updateChecking || !onCheckUpdate}
-              aria-label="Cek update game sekarang"
+              aria-label={"Check for game updates now"}
               className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
-              {updateChecking ? "Mengecek\u2026" : "Cek Update"}
+              {updateChecking ? "Checking\u2026" : "Check Update"}
             </button>
           </div>
 
@@ -642,21 +620,20 @@ export function SettingsScreen({ controller, onClose,
           <p className="pt-5 text-center">
             <span className="font-game block text-lg font-bold">Lost Fish</span>
             <span className="font-game block pt-1 text-sm font-bold">
-              oleh driannmlnaa
+              {"by"} driannmlnaa
             </span>
             <span className="block pt-0.5 text-xs text-[var(--dim)]">
               GitHub: driannmlnaa
             </span>
             <span className="block pt-1.5 text-xs text-[var(--dim)]">
-              Versi {GAME_VERSION} • Game incremental memancing — 16 zona,
-              100 ikan, dari Kolam Desa sampai Inti Samudra Semesta.
+              {"Version"} {GAME_VERSION} • {ZONES.length} {"zones"} • {ALL_FISH.length} {"fish"}
             </span>
           </p>
           {/* Credit paling bawah, di bawah nama: logo ©,
               diketuk membuka popup copyright. */}
           <div className="flex justify-center pt-3">
             <button type="button" onClick={() => setCopyrightOpen(true)}
-              aria-label="Lihat copyright"
+              aria-label={"View copyright"}
               className="font-game flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 text-sm font-bold text-[var(--dim)]">
               <Copyright size={18} aria-hidden="true" />
               Copyright
@@ -672,24 +649,24 @@ export function SettingsScreen({ controller, onClose,
             Lost Fish
           </p>
           <p className="font-game pt-1 text-center text-sm font-bold">
-            oleh driannmlnaa
+            {"by"} driannmlnaa
           </p>
           <p className="pt-4 text-sm leading-relaxed">
-            Musik latar:{" "}
+            {"Background music:"}{" "}
             <a href="https://opengameart.org/content/first-light-particles-%E2%80%93-cc0-atmospheric-pianoambient-track"
               target="_blank" rel="noreferrer"
-              aria-label="Sumber musik latar First Light Particles oleh Yoiyami di OpenGameArt"
+              aria-label={"Background music source: First Light Particles by Yoiyami on OpenGameArt"}
               className="font-semibold text-[#1d6fd1] underline">
               “First Light Particles” — Yoiyami
             </a>{" "}
-            (OpenGameArt), lisensi{" "}
+            (OpenGameArt), {"license"}{" "}
             <a href="https://creativecommons.org/publicdomain/zero/1.0/"
               target="_blank" rel="noreferrer"
-              aria-label="Lisensi CC0 1.0 Universal"
+              aria-label={"CC0 1.0 Universal license"}
               className="font-semibold text-[#1d6fd1] underline">
               CC0 1.0
             </a>{" "}
-            (bebas copyright).
+            {"(copyright-free)."}
           </p>
         </PopupCard>
       )}

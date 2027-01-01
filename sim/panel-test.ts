@@ -25,57 +25,91 @@ const tabbar = read("src/components/TabBar.tsx");
 const upgrade = read("src/screens/UpgradeScreen.tsx");
 const theme = read("src/theme.css");
 const settings = read("src/screens/SettingsScreen.tsx");
+const missions = read("src/screens/MissionsScreen.tsx");
+const collection = read("src/screens/CollectionScreen.tsx");
+const popupCard = read("src/components/PopupCard.tsx");
 const indexHtml = read("index.html");
 const spaceJson = read("package.json");
 
 /* Adegan persisten: satu FishingScreen selalu dirender,
    compact saat panel terbuka; layar lain hanya di panel. */
-check("adegan selalu terpasang, menyusut bukan unmount",
+check("adegan selalu terpasang utuh, bukan unmount/menyusut",
   (app.match(/<FishingScreen/g) ?? []).length === 1 &&
   app.includes("compact={panelOpen}") &&
   app.includes("BOTTOM_PANELS.includes(underTab)"));
-check("urutan adegan -> menu -> panel",
+check("urutan seperti semula: adegan -> menu -> isi panel di bawah menu",
   app.indexOf("<FishingScreen") < app.indexOf("<TabBar") &&
-  app.indexOf("<TabBar") < app.indexOf("Panel ${PANEL_TITLES") &&
-  app.includes("gridTemplateRows"));
+  app.indexOf("<TabBar") < app.indexOf('aria-label={panelOpen') &&
+  app.includes('height: panelOpen ? "52%" : "0px"') &&
+  !app.includes("onHandleDown") &&
+  !app.includes("gridTemplateRows"));
 check("panel bawah hanya lima menu, Koleksi+Misi popup tengah",
-  app.includes("mapOpen") && app.includes('"33dvh"') &&
+  app.includes("mapOpen") && app.includes('height: panelOpen ? "52%"') &&
+  !app.includes("onHandleDown") &&
+  app.includes("fixed inset-0") && app.includes("overscroll-none") &&
   app.includes('"joran", "item", "kru", "talenta", "dermaga"') &&
   !app.includes('"item", "kru", "talenta", "koleksi", "dermaga"') &&
-  app.includes('panelTab === "joran"') &&
-  app.includes('panelTab === "dermaga"') &&
+  app.includes('renderedPanel === "joran"') &&
+  app.includes('renderedPanel === "dermaga"') &&
   !app.includes('panelTab === "koleksi"') &&
   app.includes('tab === "misi" || tab === "koleksi"') &&
   app.includes("<PopupCard") &&
-  app.includes('"Koleksi Ikan"') &&
-  app.includes('"Misi & Musim"') &&
+  app.includes('"Fish Collection"') &&
+  app.includes('"Missions & Season"') &&
   app.includes("<CollectionScreen />") &&
   !app.includes('panelTab === "misi"'));
+check("popup index Koleksi biru kayak menu, palet disesuaikan, Misi tetap krem",
+  app.includes('blueGlass={popupTab === "koleksi"}') &&
+  popupCard.includes("ph-index-card") &&
+  popupCard.includes("ph-index-close") &&
+  theme.includes(".ph-index-card {") &&
+  theme.includes("linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%)") &&
+  theme.includes(".ph-index-section {") &&
+  theme.includes("background: rgba(8, 72, 150, 0.38)") &&
+  collection.includes("ph-index-section") &&
+  !collection.includes("bg-black/35") &&
+  !collection.includes("bg-[#fffdf7]") &&
+  collection.includes("RARITY_CARD[fish.rarityId]") &&
+  collection.includes("blueGlass>"));
 check("pengaturan popup card tengah, bukan panel bawah",
   app.includes("settingsOpen") &&
   app.includes("<SettingsScreen controller={controller} onClose={closeSettings}") &&
   !app.includes('panelTab === "pengaturan"') &&
   settings.includes("ph-settings-card") &&
-  settings.includes("PENGATURAN") &&
+  settings.includes("SETTINGS") &&
   settings.includes("ph-settings-close") &&
   settings.includes("bg-black/65"));
-check("popup pengaturan: pita Suara/Lainnya/Save + stepper volume",
-  settings.includes("<Ribbon>Suara</Ribbon>") &&
-  settings.includes("<Ribbon>Lainnya</Ribbon>") &&
+check("popup pengaturan: pita Sound/Other/Save + stepper volume, tanpa pemilih bahasa",
+  settings.includes('{"Sound"}') &&
+  settings.includes('{"Other"}') &&
+  !settings.includes("setLanguage") &&
+  !settings.includes('"Indonesia"') &&
+  settings.includes('{"Backup Slot"}') &&
+  tabbar.includes('label: "Rod"') &&
+  tabbar.includes('label: "Dock"') &&
   settings.includes("<Ribbon>Save</Ribbon>") &&
-  settings.includes("Suara Latar") &&
+  settings.includes('label={"Music"}') &&
   settings.includes("ph-stepper-minus") &&
   settings.includes("ph-stepper-plus") &&
   settings.includes("setVolumes({ musicVolume: next })") &&
   settings.includes("setVolumes({ sfxVolume: next })"));
+check("bahasa English layar utama: CAST/HOLD/Mission/Skill/Boss/Event + judul popup",
+  home.includes('{holding ? "HOLD" : "CAST"}') &&
+  home.includes('{"Skill"}') &&
+  home.includes('{"Mission"}') &&
+  home.includes('label={"Boss"}') &&
+  home.includes('label="Event"') &&
+  !home.includes('"Lempar!"') &&
+  app.includes('"Fish Collection"') &&
+  app.includes('"Missions & Season"'));
 check("pengaturan suara bersih: tanpa deskripsi, tanpa mute utama",
   !settings.includes("Piano lembut") &&
   !settings.includes("Efek cipratan") &&
   !settings.includes("Mute utama") &&
   !settings.includes("toggleSound"));
 check("credit copyright paling bawah di bawah nama, diketuk membuka popup",
-  settings.indexOf("oleh driannmlnaa") <
-    settings.indexOf('aria-label="Lihat copyright"') &&
+  settings.indexOf("driannmlnaa") <
+    settings.indexOf('"View copyright"') &&
   settings.includes("<Copyright") &&
   settings.includes('title="Copyright"') &&
   settings.includes("First Light Particles") &&
@@ -83,7 +117,7 @@ check("credit copyright paling bawah di bawah nama, diketuk membuka popup",
 check("popup pengaturan: isi digulir, X + ketuk luar menutup",
   settings.includes("overflow-y-auto") &&
   settings.includes("max-h-[calc(100dvh-2rem)]") &&
-  settings.includes('aria-label="Tutup Pengaturan"') &&
+  settings.includes('"Close Settings"') &&
   settings.includes("Escape"));
 check("popup pengaturan: buka dari atas, box text tidak auto-fokus",
   settings.includes("onFocusCapture") &&
@@ -92,15 +126,16 @@ check("popup pengaturan: buka dari atas, box text tidak auto-fokus",
   settings.includes("scrollRef.current.scrollTop = 0") &&
   !settings.includes("autoFocus") &&
   !read("src/components/ImportSaveBox.tsx").includes("autoFocus"));
-check("kepala panel: tanpa garis pegangan/judul menu/X/banner upgrade",
+check("kepala panel: menu di atas isi panel, tanpa pegangan/judul menu/X/banner upgrade",
   !app.includes('h-1.5 w-14') &&
+  !app.includes("aria-expanded={expanded}") &&
   !app.includes("Tutup panel ${PANEL_TITLES") &&
   !app.includes("{PANEL_TITLES[panelTab]}") &&
   !app.includes("GoalBar") &&
   !read("src/components/Hud.tsx").includes("Siap dinaikkan"));
 check("ketuk menu aktif lagi menutup panel ke home penuh",
   app.includes('id === panelTab && !popupTab ? "mancing" : id') &&
-  tabbar.includes("Tutup panel ${label}"));
+  tabbar.includes("Close ${label} panel"));
 check("panel bergulir sendiri (layar h-full overflow-y-auto)",
   ["MapScreen", "UpgradeScreen", "CollectionScreen",
    "DermagaScreen", "MissionsScreen"]
@@ -112,59 +147,166 @@ check("panel bergulir sendiri (layar h-full overflow-y-auto)",
 
 /* Menu setara, aktif kuning saja (koreksi pemilik). */
 check("lima menu setara Joran/Item/Kru/Talenta/Dermaga, Koleksi ikon adegan, tanpa Beranda",
-  tabbar.includes('id: "joran", label: "Joran"') &&
+  tabbar.includes('id: "joran", label: "Rod"') &&
   tabbar.includes('id: "item", label: "Item"') &&
-  tabbar.includes('id: "kru", label: "Kru"') &&
-  tabbar.includes('id: "talenta", label: "Talenta"') &&
+  tabbar.includes('id: "kru", label: "Crew"') &&
+  tabbar.includes('id: "talenta", label: "Talent"') &&
   !tabbar.includes('id: "koleksi"') &&
-  tabbar.includes('id: "dermaga", label: "Dermaga"') &&
-  !tabbar.includes('label: "Beranda"') &&
+  tabbar.includes('id: "dermaga", label: "Dock"') &&
+  !tabbar.includes('label: "Home"') &&
   !tabbar.includes('id: "mancing"') &&
   tabbar.indexOf('id: "joran"') < tabbar.indexOf('id: "item"') &&
   tabbar.indexOf('id: "item"') < tabbar.indexOf('id: "kru"') &&
   tabbar.indexOf('id: "kru"') < tabbar.indexOf('id: "talenta"') &&
   tabbar.indexOf('id: "talenta"') < tabbar.indexOf('id: "dermaga"') &&
-  home.indexOf('aria-label="Buka popup Pasar"') <
+  !home.includes('aria-label={"Open Market popup"}') &&
+  home.indexOf('controller.setTab("pet")') >= 0 &&
+  home.indexOf('controller.setTab("pet")') <
     home.indexOf('data-tutorial="tab-koleksi"'));
 check("menu setara: grid 5, tinggi/ikon/label sama",
   tabbar.includes("grid-cols-5") &&
-  tabbar.includes("h-[48px]") &&
-  tabbar.includes('<Icon className="h-6 w-6" />') &&
+  tabbar.includes("h-[54px]") &&
+  tabbar.includes('<Icon className="h-12 w-12" />') &&
   tabbar.includes('text-[11px] font-bold') &&
   !tabbar.includes("-mt-") && !tabbar.includes("h-[84px]"));
-check("aktif kuning teks gelap, tepi setara panel lain",
-  theme.includes(".ph-nav-active") &&
-  theme.includes("#fec52b") &&
-  theme.includes("border: 2px solid #8a4d00") &&
-  theme.includes("color: #5c3d00") &&
-  tabbar.includes('active ? "ph-nav-active"'));
+check("menu tile biru ikon ngangkat alas pasir, aktif bingkai kuning",
+  theme.includes(".ph-menu-sand-strip") &&
+  theme.includes(".ph-menu-tile") &&
+  theme.includes(".ph-menu-tile-active") &&
+  theme.includes("border-top: 3.5px solid #ffd23c") &&
+  theme.includes("border-bottom: 3.5px solid #ffd23c") &&
+  !theme.includes("clip-path: polygon") &&
+  !theme.includes("#123a7a") &&
+  tabbar.includes("ph-menu-sand-strip") &&
+  tabbar.includes("-top-6") &&
+  tabbar.includes('active ? "ph-menu-tile-active"'));
+/* Ikon menu jangan dihilangkan (2 Jan 2027): ikon besar
+   Joran/Item/Kru/Talenta/Dermaga selalu tampil, di home
+   maupun panel terbuka; ruang ikon pt-7 tetap supaya
+   tinggi menu tidak berubah. Ikon scene samping hilang
+   saat panel; header atas tetap ada. */
+check("ikon menu selalu tampil, home maupun panel terbuka",
+  tabbar.includes('<Icon className="h-12 w-12" />') &&
+  !tabbar.includes("{!panelOpen && (") &&
+  !tabbar.includes("panelOpen") &&
+  tabbar.includes("justify-end overflow-visible px-0.5 pb-1.5") &&
+  tabbar.includes("px-2 pt-7`}") &&
+  home.includes("pointer-events-none opacity-0") &&
+  home.includes("<SidePanelIcons controller={controller}"));
+/* Semua badge alert tanda seru, bukan angka: menu bawah
+   (termasuk Dermaga 2), Misi, Bos, Event, panel
+   adegan. Jumlahnya tetap di aria-label. */
+check("semua badge alert tanda seru bukan angka",
+  !tabbar.includes('badge === 1 ? "!" : badge') &&
+  tabbar.includes('ph-badge absolute -right-1 -top-5') &&
+  tabbar.includes('z-20 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">!</span>') &&
+  !home.includes("{claimable}\n        </span>") &&
+  !home.includes("{badge}\n        </span>") &&
+  (home.match(/ph-badge/g) ?? []).length >= 2 &&
+  !read("src/components/Hud.tsx")
+    .includes("{claimable}\n          </span>") &&
+  !read("src/components/ScenePanels.tsx")
+    .includes("{badge}\n        </span>"));
+/* Saldo koin muat penuh: dua baris (saldo + /dtk), profil
+   kiri atas diperpanjang DAN dilebarin ke bawah (90px,
+   margin bawah negatif supaya baris HUD tidak terdorong)
+   supaya dua baris nama+zona muat utuh, Peta dari profil
+   itu, kartu Peta kanan dihapus. */
+check("saldo koin dua baris muat, banner preview map kiri atas lebar ke bawah, tanpa kartu kanan",
+  home.includes("MapBanner") &&
+  home.includes("min-w-0 flex-1 self-stretch") &&
+  home.includes("w-[210px] shrink-0") &&
+  home.includes("min-[390px]:w-[224px]") &&
+  home.includes("min-[412px]:w-[240px]") &&
+  home.includes("h-12 w-[98px] shrink-0 min-[412px]:w-[108px]") && !home.includes("-mb-6") &&
+  home.includes("banner preview map lokasi sekarang") &&
+  home.includes("flex min-w-0 flex-1 flex-col justify-center gap-0.5") &&
+  home.includes('+{fmt(cps, notation)}/{"sec"}') &&
+  !home.includes("MapIconButton") &&
+  home.includes("current location") &&
+  home.includes('controller.setTab("peta")'));
+/* Scene turun mentok alas pasir, tanpa gap laut-pasir:
+   adegan memenuhi barisnya sampai belakang menu+pasir
+   (tanpa padding bawah 100px), kontrol Lempar digeser
+   naik setinggi menu (offset bawah 106/108px). */
+check("menu seperti semula + layout terkunci fixed",
+  app.includes("Menu seperti semula") &&
+  app.includes("fixed inset-0") && app.includes("overscroll-none") &&
+  app.indexOf("<TabBar") < app.indexOf('aria-label={panelOpen') &&
+  tabbar.includes("pt-7") &&
+  home.includes("bottom-2") &&
+  home.includes("bottom-[64px]"));
 
-/* Strip compact: kontrol ringkas, HUD koin tetap. */
-check("compact: Umpan+Lempar+Auto sebaris ringkas",
+/* Panel terbuka: adegan utuh, HUD penuh, CAST ukuran
+   penuh memudar di belakang sheet (bukan strip sempit). */
+check("panel terbuka: CAST+Auto ukuran penuh memudar, bukan ringkas sempit",
   home.includes("<BaitChip controller={controller} open={baitOpen}") &&
-  home.includes("<CastButton controller={controller} compact />") &&
-  home.includes("<AutoCard controller={controller} compact />"));
-check("compact: HUD koin + misi + pengaturan tetap ada",
+  home.includes("<CastButton controller={controller} />") &&
+  home.includes("<AutoCard controller={controller} />") &&
+  !home.includes("<CastButton controller={controller} compact />"));
+check("panel terbuka: HUD penuh koin+misi+skill+pengaturan tetap ada",
   home.includes("<CoinPill controller={controller} />") &&
-  home.includes("CompactQuestButton") &&
+  home.includes("<MissionButton controller={controller} wide />") &&
+  home.includes("<SkillButton controller={controller} wide />") &&
   home.includes("IconSettings"));
-check("compact: kartu besar disembunyikan, strip lega",
-  home.includes("<MapIconButton") &&
-  home.includes("}/dtk") && !home.includes("CoinGainCard") &&
-  home.includes("scale(0.94)"));
+/* Misi diperkecil disamakan ikon header kecil di sampingnya
+   (permintaan 1 Jan 2027): cuma logo + bawahnya tulisan
+   Misi, ukuran persis TopIcon, tanpa kartu misi harian
+   lebar; satu tombol yang sama di mode penuh dan compact. */
+check("misi kartu kecil logo+label seperti ikon header",
+  home.includes('{"Mission"}') &&
+  home.includes('<IconQuest className="h-6 w-6" />') &&
+  !home.includes("QuestCard") &&
+  home.includes("const HEADER_BOX =") &&
+  home.includes('wide ? "min-w-0 w-full" : "w-11"') &&
+  home.includes('className="grid grid-cols-4 gap-1.5"') &&
+  home.includes("<MissionButton controller={controller} wide />"));
+/* Popup Misi dipisah 3 menu tab (permintaan Andrian
+   1 Jan 2027): Misi Harian, Pencapaian, Musim — isi tiap
+   tab sendiri, tidak lagi satu gulungan campur. */
+check("popup Misi 3 menu tab Misi Harian/Pencapaian/Musim",
+  missions.includes('label: "Daily Missions"') &&
+  missions.includes('label: "Achievements"') &&
+  missions.includes('label: "Season"') &&
+  missions.includes("grid-cols-3") &&
+  missions.includes('tab === "harian" && <PeriodMissions') &&
+  missions.includes('tab === "pencapaian"') &&
+  missions.includes("<MissionsList controller={controller} />") &&
+  missions.includes('tab === "musim"') &&
+  missions.includes("<PrestigeCard controller={controller} />") &&
+  missions.includes("<PelayaranCard controller={controller} />") &&
+  missions.includes("<SkillTrees controller={controller} />"));
+check("panel terbuka: gameplay fixed, adegan tidak bergeser/menyusut",
+  !home.includes("MapIconButton") &&
+  home.includes('{"sec"}') && !home.includes("CoinGainCard") &&
+  home.includes("Gameplay FIXED") &&
+  !home.includes("translateY(-15%)") &&
+  !home.includes("translateY(-19%)"));
+/* Popup Bos dibenerin (1 Jan 2027): arena ikan bos besar,
+   chip hadiah singkat, tombol Tantang lebar penuh — bukan
+   kartu sempit teks bertumpuk tombol melayang. */
+check("popup Bos: arena ikan besar + chip hadiah + Tantang penuh",
+  read("src/components/WorldSections.tsx")
+    .includes("speciesId={`bos-${zone.id}`}") &&
+  read("src/components/WorldSections.tsx")
+    .includes("h-14 w-full items-center justify-center") &&
+  read("src/components/WorldSections.tsx")
+    .includes("Three fight phases") &&
+  !read("src/components/WorldSections.tsx")
+    .includes("bg-red-500/10"));
 check("minigame/reveal tetap fokus penuh saat panel terbuka",
   app.includes("<ReelOverlays") &&
   home.includes('"fixed inset-0 z-50"'));
 
 /* Kartu upgrade ringkas seperti acuan. */
 check("kartu pembantu: nama+jumlah, efek, harga, tombol Beli",
-  upgrade.includes("Beli{buyAmount > 1") &&
-  upgrade.includes("/detik tiap satu") &&
+  upgrade.includes("Buy{buyAmount > 1") &&
+  upgrade.includes("/sec") &&
   upgrade.includes("ph-price-col") || upgrade.includes("RibbonCard"));
 check("kartu upgrade: nama+level, efek, harga, Tingkatkan",
   upgrade.includes("[${level}]") &&
-  upgrade.includes("Tingkatkan") &&
-  upgrade.includes("BeforeAfter"));
+  upgrade.includes("Level Up") &&
+  upgrade.includes("upgradeShort") && upgrade.includes("shortBuff(option.mods)"));
 check("Joran/Item/Kru/Talenta panel terpisah, bukan tab dalam satu menu",
   upgrade.includes("export function JoranScreen") &&
   upgrade.includes("export function ItemScreen") &&
@@ -172,13 +314,13 @@ check("Joran/Item/Kru/Talenta panel terpisah, bukan tab dalam satu menu",
   upgrade.includes("export function TalentaScreen") &&
   !upgrade.includes('role="tablist"') &&
   !upgrade.includes("subTab") &&
-  app.includes('panelTab === "joran"') &&
-  app.includes('panelTab === "item"') &&
-  app.includes('panelTab === "kru"') &&
-  app.includes('panelTab === "talenta"') &&
-  app.includes('joran: "Joran"') &&
-  app.includes('item: "Item"') && app.includes('kru: "Kru"') &&
-  app.includes('talenta: "Talenta"'));
+  app.includes('renderedPanel === "joran"') &&
+  app.includes('renderedPanel === "item"') &&
+  app.includes('renderedPanel === "kru"') &&
+  app.includes('renderedPanel === "talenta"') &&
+  app.includes('joran: "Rod"') &&
+  app.includes('item: "Item"') && app.includes('kru: "Crew"') &&
+  app.includes('talenta: "Talent"'));
 check("panel Item hanya peralatan; Kru pembantu; Talenta upgrade level",
   upgrade.slice(upgrade.indexOf("export function ItemScreen"),
     upgrade.indexOf("export function KruScreen"))
@@ -202,54 +344,59 @@ const kruSlice = upgrade.slice(upgrade.indexOf("export function KruScreen"),
   upgrade.indexOf("export function TalentaScreen"));
 const talentaSlice = upgrade.slice(
   upgrade.indexOf("export function TalentaScreen"));
-check("urutan Kru: deskripsi, pemilih jumlah, kartu",
-  kruSlice.includes(
-    "Tanpa batas level • milestone ×1,38 • ketuk kartu buat detail") &&
-  kruSlice.indexOf("Tanpa batas level") <
-    kruSlice.indexOf("<BuyAmtSelector") &&
+check("urutan Kru: pemilih jumlah, kartu buff singkat (tanpa deskripsi header)",
+  !kruSlice.includes("Tanpa batas level") &&
   kruSlice.indexOf("<BuyAmtSelector") <
     kruSlice.indexOf("<GeneratorCard"));
-check("urutan Talenta: deskripsi, pemilih jumlah, kartu",
-  talentaSlice.includes(
-    "Tanpa batas level • efek naik tiap level • ketuk kartu buat detail") &&
-  talentaSlice.indexOf("Tanpa batas level") <
-    talentaSlice.indexOf("<BuyAmtSelector") &&
+check("urutan Talenta: pemilih jumlah, kartu buff singkat (tanpa deskripsi header)",
+  !talentaSlice.includes("Tanpa batas level") &&
   talentaSlice.indexOf("<BuyAmtSelector") <
     talentaSlice.indexOf("<UpgradeCard"));
-/* Pohon skill di menu Talenta: tombol Skill Musim dan
-   Skill Pelayaran paling atas, UI kartu ribbon sama gaya
-   menu lain, dipencet Buka pohonnya muncul popup layar
-   penuh sendiri-sendiri (tidak memenuhi panel sebelum
-   dipencet). Di menu Misi juga dua tombol pohon. */
-check("tombol Skill Musim & Pelayaran di atas Talenta, gaya kartu menu lain, popup layar penuh",
-  talentaSlice.includes('<SkillTreeMenuButton layer="musim"') &&
-  talentaSlice.includes('<SkillTreeMenuButton layer="pelayaran"') &&
-  talentaSlice.indexOf('<SkillTreeMenuButton layer="musim"') <
-    talentaSlice.indexOf("Tanpa batas level") &&
-  upgrade.includes('name="skill-tree"') &&
-  read("src/components/GameIcon.tsx").includes('"skill-tree"') &&
-  upgrade.includes("function SkillTreeMenuButton") &&
-  upgrade.includes("<RibbonCard") &&
-  talentaSlice.includes("{openSkillLayer && (") &&
-  talentaSlice.includes('openSkillLayer === "musim"') &&
-  talentaSlice.includes("fullscreen zClass=") &&
-  talentaSlice.includes("layer={openSkillLayer}") &&
-  talentaSlice.includes("embedded fullscreen") &&
-  talentaSlice.includes("onClose={() => setOpenSkillLayer(null)}") &&
-  !talentaSlice.includes("SkillTrees"));
+/* Menu Item ada menu lagi (permintaan Andrian 1 Jan
+   2027): Reel, Line, Special Bait, Hook, Boat — bar tab
+   mentok kiri-kanan-atas garis bawah saja, isi hanya slot
+   terpilih, badge ! slot terjangkau. Nama slot dari
+   GEAR_SLOTS (Reel/Line/Special Bait/Hook/Boat). */
+check("menu Item ada menu lagi Reel/Line/Special Bait/Hook/Boat",
+  upgrade.includes('aria-label="Item menu"') &&
+  upgrade.includes("grid-cols-5") &&
+  upgrade.includes("ITEM_SLOTS.map") &&
+  upgrade.includes("Open the ${x.name} item menu") &&
+  upgrade.includes("gearOptionsForSlot(slot.id)") &&
+  read("src/data/gear.ts").includes('name: "Reel"') &&
+  read("src/data/gear.ts").includes('name: "Line"') &&
+  read("src/data/gear.ts").includes('name: "Special Bait"') &&
+  read("src/data/gear.ts").includes('name: "Hook"') &&
+  read("src/data/gear.ts").includes('name: "Boat"'));
+/* Skill menu sendiri di header (permintaan Andrian 1 Jan
+   2027), bukan di dalam menu Talent lagi: ikon Skill
+   sejajar Mission/Boss/Event (compact sejajar Mission),
+   popup Skill isinya Season+Voyage, pohonnya popup layar
+   penuh sendiri-sendiri. Talent tinggal upgrade level. */
+check("Skill di header, bukan di menu Talent lagi",
+  home.includes("function SkillButton") &&
+  home.includes('{"Skill"}') &&
+  home.includes('controller.setTab("skill")') &&
+  home.includes("<SkillButton controller={controller} wide />") &&
+  read("src/components/PixelIcons.tsx").includes("IconTopSkill") &&
+  app.includes('tab === "skill"') &&
+  app.includes("<SkillTrees controller={controller} topPad={false} />") &&
+  !talentaSlice.includes("SkillTreeMenuButton") &&
+  !talentaSlice.includes("openSkillLayer") &&
+  !upgrade.includes("function SkillTreeMenuButton"));
 check("Musim & Pelayaran masing-masing popup layar penuh sendiri",
   (() => {
     const map = read("src/components/SkillTreeMap.tsx");
     const popup = read("src/components/PopupCard.tsx");
     return map.includes('<SkillTreeButton layer="musim"') &&
       map.includes('<SkillTreeButton layer="pelayaran"') &&
-      map.includes('openLayer === "musim" ? "Skill Musim" : "Skill Pelayaran"') &&
+      map.includes('openLayer === "musim" ? "Season Skills" : "Voyage Skills"') &&
       map.includes("fullscreen zClass=") &&
       map.includes("layer={openLayer}") &&
       popup.includes("fullscreen?: boolean") &&
       popup.includes("h-full w-full");
   })());
-check("versi paket 1.1.1 (release publik)",
+check("versi paket publik tetap 1.1.1 (aturan pemilik)",
   read("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
 /* Tampil berurutan: terkunci jauh tidak ditampilkan semua,
    hanya yang dimiliki/terbuka plus satu berikutnya. */
@@ -259,8 +406,8 @@ check("tampil berurutan Kru/Talenta/Item + petunjuk sisa opsi",
   read("src/engine/economy.ts").includes("visibleGearOptions") &&
   kruSlice.includes("r.owned > 0 || r.index === nextIndex") &&
   talentaSlice.includes("r.level > 0 || r.index === nextIndex") &&
-  upgrade.includes("visibleBySlot.get(slot.id)?.has(option.id)") &&
-  upgrade.includes("muncul berurutan setelah"));
+  upgrade.includes("visibleIds.has(option.id)") &&
+  upgrade.includes("more crew") && upgrade.includes("more talents"));
 /* Menu Joran pengecualian (permintaan Andrian 31 Des 2026
    malam): 16 rod tampil sekaligus, terang penuh termasuk
    yang terkunci — tanpa saringan visibleGearOptions dan
@@ -270,10 +417,11 @@ const joranSlice = upgrade.slice(
   upgrade.indexOf("export function KruScreen"));
 check("menu Joran: 16 rod sekaligus terang penuh, tidak disaring/digelapkan",
   joranSlice.includes("{rods.map((option) => (") &&
-  joranSlice.includes("bright") &&
+  joranSlice.includes("<RodCard") &&
   !joranSlice.includes("visibleGearOptions") &&
   !joranSlice.includes("Masih ada") &&
-  upgrade.includes("locked={!bright && !unlocked && !owned}"));
+  !joranSlice.includes("opacity-80") &&
+  !joranSlice.includes("saturate-50"));
 check("ikon menu Talenta satu panah ke atas, Kru armada layar",
   read("src/assets/pixel-harbor/menu-upgrade.svg")
     .match(/<path/g)?.length === 2 &&
@@ -288,23 +436,23 @@ check("nama Lost Fish di judul, muat, pengaturan",
   indexHtml.includes("<title>Lost Fish</title>") &&
   app.includes("Lost Fish") &&
   settings.includes("Lost Fish") &&
+  spaceJson.includes('"description": "Lost Fish'));
+check("nama paket tidak berubah agar save aman",
   spaceJson.includes('"name": "galatamax-abyss"'));
-check("versi paket 1.1.1 selaras sumber versi",
-  spaceJson.includes('"version": "1.1.1"'));
 check("HUD Beranda tidak dipenuhi judul besar",
   !home.includes('text-2xl font-bold">Lost Fish'));
 
-/* Profil nama+map sekarang, bukan avatar + x/100. */
-check("profil pill nama + map sekarang, koleksi di menu Koleksi",
-  home.includes("ProfileBadge") &&
-  home.includes("Lost Fish") &&
+/* Banner preview map lokasi sekarang + nama lokasi,
+   bukan profil/avatar + x/100. */
+check("banner peta kiri atas nama lokasi sekarang, koleksi di menu Koleksi",
+  home.includes("MapBanner") && !home.includes("ProfileBadge") &&
   home.includes("{zone.name}") &&
-  home.includes("map sekarang") &&
+  home.includes("current location") &&
   !home.includes("{count}/100") &&
   read("src/screens/CollectionScreen.tsx").includes("{count}/{total}"));
 check("popup tengah: bos/event/cuaca/pasar, umpan, detail i",
   read("src/components/ScenePanels.tsx").includes("<PopupCard") &&
-  home.includes('<PopupCard title="Pilihan Umpan dan Latihan"') &&
+  home.includes('"Bait Options & Practice"') &&
   read("src/components/Ui.tsx").includes("<PopupCard") &&
   !read("src/components/Ui.tsx").includes("anim-sheet-up") &&
   read("src/components/PopupCard.tsx").includes("bg-black/65") &&
@@ -315,15 +463,15 @@ const reel = read("src/components/ReelMinigame.tsx");
 check("minigame: tombol utama ukuran tetap satu baris",
   reel.includes("h-[72px]") && reel.includes("whitespace-nowrap") &&
   reel.includes('const holdLabel') &&
-  reel.includes('"TAHAN"') && reel.includes('"LEPAS!"') &&
+  reel.includes('"HOLD"') && reel.includes('"RELEASE!"') &&
   !reel.includes("MENARIK\u2026 lepas sebelum putus") &&
   !reel.includes("translate-y-1 brightness-110"));
 check("minigame: info ramai pindah ke ringkasan + popup i",
   reel.includes("pattern.desc") &&
-  reel.includes("Info minigame") &&
-  reel.includes("SEMPURNA") &&
+  reel.includes("Minigame info") &&
+  reel.includes("PERFECT") &&
   reel.includes("h-11 w-full") &&
-  reel.includes("Lewati (+"));
+  reel.includes("Skip (+"));
 
 check("minigame: avatar+sampan+joran sama persis beranda, tidak gepeng",
   reel.includes(
@@ -338,18 +486,24 @@ check("minigame: avatar+sampan+joran sama persis beranda, tidak gepeng",
   read("src/components/PixelSceneParts.tsx")
     .includes("<FisherBoat castStage={castStage}") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("<FisherRod start={{ x: 336, y: 856 }}"));
-check("tanpa dermaga semua zona, box biru di kapal, kapal besar orang kecil",
+    .includes("<FisherRod start={grip}"));
+check("tanpa dermaga semua zona, cooler pixel di boat, sprite kiriman Andrian",
   !read("src/components/ZoneScenes.tsx").includes("<Dock") &&
   !read("src/components/ZoneScenes.tsx").includes("function Dock") &&
   read("src/components/PixelHarborHome.tsx")
     .includes("Tanpa dermaga (dihapus semua zona)") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("box biru pendingin di kapal") &&
+    .includes("cooler biru di buritan kiri") &&
   read("src/components/PixelSceneParts.tsx")
     .includes("scale(0.52)") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("scale(0.74)"));
+    .includes("assets/pixel-fisher/character-pixel.png") &&
+  read("src/components/PixelSceneParts.tsx")
+    .includes("assets/pixel-fisher/boat-pixel.png") &&
+  read("src/components/PixelSceneParts.tsx")
+    .includes("assets/pixel-fisher/cooler-pixel.png") &&
+  !read("src/components/PixelSceneParts.tsx")
+    .includes("assets/pixel-fisher/rod.png"));
 
 check("koin terbang: sampai bar koin langsung hilang, tidak freeze",
   read("src/theme.css").includes(
@@ -366,8 +520,8 @@ check("cek update: versi satu sumber + API release publik",
   version.includes("releases/latest") &&
   version.includes("compareVersions") &&
   read("src/screens/SettingsScreen.tsx").includes('from "../data/version"') &&
-  read("src/screens/SettingsScreen.tsx").includes("Cek Update") &&
-  app.includes("Update Tersedia") &&
+  read("src/screens/SettingsScreen.tsx").includes("Check Update") &&
+  app.includes("Update Available") &&
   app.includes("Download APK") &&
   read("src/hooks/useUpdateCheck.ts").includes("checkedRef"));
 check("loading ringan: splash statis, font async, progres mulus, tanpa black screen",
@@ -397,12 +551,12 @@ check("bar loading putih satu garis lurus mulus, tanpa ruas/angka, penuh baru ma
 const controller = read("src/hooks/useGameController.ts");
 check("muat save retry otomatis terus, bukan gagal memuat jalan buntu",
   controller.includes("load-timeout") &&
-  controller.includes("loadTimerRef") &&
-  controller.includes("Math.min(6000") &&
+  controller.includes("retry: true") &&
+  controller.includes("retryDelay") &&
   controller.includes("loadSlow: loadFailures >= 2") &&
   controller.includes('window.addEventListener("online", retryNow)') &&
   app.includes("btn-krem-loading") &&
-  app.includes("Koneksi lagi lambat, game nyoba sendiri") &&
+  app.includes("Connection is slow, the game is retrying on its own") &&
   theme.includes(".btn-krem-loading") &&
   !app.includes("bg-[var(--accent)] px-5 py-2"));
 
@@ -418,6 +572,51 @@ check("satu desain loading: logo tertanam sejak frame pertama, tanpa kedip",
   app.includes("BOOT_LOGO_SRC") &&
   app.includes('querySelector<HTMLImageElement>(".boot-logo")') &&
   app.includes("src={BOOT_LOGO_SRC}"));
+
+check("tanda dropdown expandable + tutorial tidak brojol + ikon misi clipboard",
+  theme.includes("details > summary::after") &&
+  theme.includes("details[open] > summary::after") &&
+  upgrade.includes("Filter &amp; sort crew") &&
+  upgrade.includes("Filter &amp; sort talents") &&
+  read("src/screens/CollectionScreen.tsx")
+    .includes("Filter &amp; sort collection") &&
+  home.includes("<ChevronDown") &&
+  read("src/screens/MapScreen.tsx").includes("<BookOpen") &&
+  read("src/components/ReelMinigame.tsx").includes("<ChevronDown") &&
+  read("src/components/Modals.tsx").includes("Details") &&
+  read("src/components/Modals.tsx").includes("<ChevronRight") &&
+  read("src/components/Tutorial.tsx")
+    .includes("max-w-[min(28rem,calc(100dvw-1.5rem))]") &&
+  read("src/components/Tutorial.tsx").includes("anim-fade-in") &&
+  read("src/components/Tutorial.tsx")
+    .includes("Mission icon = gems") &&
+  !read("src/components/Tutorial.tsx").includes("trophy icon"));
+
+check("popup skill tanpa saldo kurung/baris Status, tombol aktif-nonaktif",
+  !read("src/components/SkillTreeMap.tsx").includes("(saldo ") &&
+  !read("src/components/SkillTreeMap.tsx").includes(">Status</span>") &&
+  read("src/components/SkillTreeMap.tsx").includes("hover:brightness-110") &&
+  read("src/components/SkillTreeMap.tsx").includes("cursor-not-allowed"));
+
+check("UI Dermaga: bar tab bukan card, mentok kiri-kanan-atas garis bawah saja, label tank putih, slot maks tanpa panah naik",
+  !read("src/screens/DermagaScreen.tsx")
+    .includes("bg-[var(--bg)]/95") &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes('className="sticky top-0 z-10 mt-3 grid grid-cols-3 gap-1.5 border-b-2 border-[#8fa3e8] bg-[#fff6e3] px-3 py-2"') &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes('width: "calc(100% + 24px)", marginLeft: -12, maxWidth: "none"') &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes("onClick={() => pickSection(def.id)}") &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes('<div className="mt-3">') &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes("ph-on-dark relative h-52") &&
+  read("src/screens/DermagaScreen.tsx")
+    .includes("systems.aquarium.level >= G8.aquarium.maxLevel") &&
+  theme.includes(".ph-on-dark .text-white") &&
+  theme.includes('.ph-on-dark [class~="bg-black/30"]') &&
+  !read("src/components/Ui.tsx")
+    .includes('className="ph-panel rounded-3xl p-4 text-center"'));
 
 console.log(`panel-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

@@ -78,11 +78,14 @@ const PATTERN_KINDS: readonly FishPatternKind[] = [
 
 export function patternForSpecies(speciesId: string): FishPattern {
   const h = hashSeed(speciesId);
+  /* Geser unsigned (>>>): >> mengubah hash jadi signed, jadi
+     count/phase/strength bisa negatif dan pola ikan tertentu
+     (mis. Forgotten zona 12/14/15/16) kosong/kembar. */
   return {
     kind: PATTERN_KINDS[h % PATTERN_KINDS.length]!,
-    count: 3 + ((h >> 3) % 5),
-    phase: ((h >> 6) % 100) / 100,
-    strength: 0.35 + ((h >> 12) % 50) / 100,
+    count: 3 + ((h >>> 3) % 5),
+    phase: ((h >>> 6) % 100) / 100,
+    strength: 0.35 + ((h >>> 12) % 50) / 100,
   };
 }
 
@@ -123,6 +126,7 @@ export const RARITY_FRAME_CLASS: Record<string, string> = {
   mitos: "rarity-frame rarity-frame-mitos",
   ilahi: "rarity-frame rarity-frame-ilahi",
   kosmik: "rarity-frame rarity-frame-kosmik",
+  iconic: "rarity-frame rarity-frame-iconic",
 };
 
 export const rarityFrameClass = (rarityId: string): string =>

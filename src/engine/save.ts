@@ -66,9 +66,11 @@ export function freshState(nowMs: number = Date.now()): GameState {
     zoneId: ZONES[0]!.id,
     unlockedZoneIds: [ZONES[0]!.id],
     prestigeCount: 0,
-    generators: {}, upgrades: {}, collection: {}, claimed: [], redeemedCodes: [],
+    generators: {}, upgrades: {}, collection: {}, indexTesterBackup: null,
+    claimed: [], redeemedCodes: [],
     sound: true,
     fxQuality: "sedang",
+    language: "en",
     fxReducedMotion: false,
     fxVibrate: true,
     sfxVolume: 0.8,
@@ -100,6 +102,7 @@ export function freshState(nowMs: number = Date.now()): GameState {
        pengumuman hanya untuk save lama hasil migrasi. */
     notationNoticeSeen: true,
     whatsNewSeenVersion: "",
+    offlineBox: null,
     tutorialStep: 0,
     baitId: "dasar",
     perfectStreak: 0,
@@ -117,19 +120,19 @@ const isRecord = (v: unknown): v is Record<string, unknown> =>
 
 export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValidation {
   if (!isRecord(raw)) {
-    return { ok: false, error: "Isi save bukan data game yang dikenali." };
+    return { ok: false, error: "The save contents are not recognized game data." };
   }
   const o = raw;
   const corePresent = ["coins", "catches", "lifetimeEarned"].some((k) => k in o);
-  if (!corePresent) return { ok: false, error: "Ini bukan save Game Incremental Memancing." };
+  if (!corePresent) return { ok: false, error: "This is not a Lost Fish save." };
 
   let sourceVersion = 1;
   if ("version" in o) {
     if (typeof o.version !== "number" || !Number.isInteger(o.version) || o.version < 1) {
-      return { ok: false, error: 'Kolom "version" di save tidak valid.' };
+      return { ok: false, error: 'The "version" field in the save is invalid.' };
     }
     if (o.version > SAVE_VERSION) {
-      return { ok: false, error: "Save ini dari versi game yang lebih baru." };
+      return { ok: false, error: "This save is from a newer game version." };
     }
     sourceVersion = o.version;
   }
@@ -150,7 +153,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if (!(field in o)) continue;
     const v = o[field];
     if (typeof v !== "number" || !Number.isFinite(v) || v < 0) {
-      return { ok: false, error: `Kolom "${field}" di save tidak valid.` };
+      return { ok: false, error: `The "${field}" field in the save is invalid.` };
     }
     s[field] = v;
   }
@@ -161,14 +164,14 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       const v = o.unlockedZoneIds;
       if (!Array.isArray(v) || v.length === 0 ||
           v.some((x) => typeof x !== "string" || !ZONES.some((z) => z.id === x))) {
-        return { ok: false, error: 'Kolom "unlockedZoneIds" di save tidak valid.' };
+        return { ok: false, error: 'The "unlockedZoneIds" field in the save is invalid.' };
       }
       s.unlockedZoneIds = [...new Set(v as string[])];
     }
     if ("zoneId" in o) {
       const v = o.zoneId;
       if (typeof v !== "string" || !ZONES.some((z) => z.id === v)) {
-        return { ok: false, error: 'Kolom "zoneId" di save tidak valid.' };
+        return { ok: false, error: 'The "zoneId" field in the save is invalid.' };
       }
       s.zoneId = v;
     }
@@ -184,14 +187,14 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if ("zone" in o) {
       const v = o.zone;
       if (typeof v !== "number" || !Number.isInteger(v) || v < 0 || v >= LEGACY_ZONE_COUNT) {
-        return { ok: false, error: 'Kolom "zone" di save tidak valid.' };
+        return { ok: false, error: 'The "zone" field in the save is invalid.' };
       }
       zoneIndex = v;
     }
     if ("unlocked" in o) {
       const v = o.unlocked;
       if (typeof v !== "number" || !Number.isInteger(v) || v < 1 || v > LEGACY_ZONE_COUNT) {
-        return { ok: false, error: 'Kolom "unlocked" di save tidak valid.' };
+        return { ok: false, error: 'The "unlocked" field in the save is invalid.' };
       }
       unlocked = v;
     }
@@ -206,11 +209,11 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   ): string | null => {
     if (!(field in o)) return null;
     const v = o[field];
-    if (!isRecord(v)) return `Kolom "${field}" di save tidak valid.`;
+    if (!isRecord(v)) return `The "${field}" field in the save is invalid.`;
     const out: Record<string, number> = {};
     for (const [key, value] of Object.entries(v)) {
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        return `Kolom "${field}" di save tidak valid.`;
+        return `The "${field}" field in the save is invalid.`;
       }
       if (keep(key)) out[key] = Math.floor(value);
     }
@@ -230,11 +233,11 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
      jadi tidak ada koleksi yang hilang. */
   if ("collection" in o) {
     const v = o.collection;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "collection" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "collection" field in the save is invalid.' };
     const out: Record<string, number> = {};
     for (const [key, value] of Object.entries(v)) {
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        return { ok: false, error: 'Kolom "collection" di save tidak valid.' };
+        return { ok: false, error: 'The "collection" field in the save is invalid.' };
       }
       let fishId: string | null = null;
       if (FISH_IDS.has(key)) {
@@ -250,9 +253,35 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     s.collection = out;
   }
 
+  /* Cadangan index tester: save lama tidak punya (default
+     null dari freshState). Null berarti tidak ada cadangan;
+     record berarti jumlah tangkapan sebelum index
+     dikosongkan code tester. ID ikan tak dikenal dan nilai
+     nol dibuang; nilai rusak menolak save seperti koleksi,
+     supaya cadangan progres tidak diam-diam berubah. */
+  if ("indexTesterBackup" in o) {
+    const v = o.indexTesterBackup;
+    if (v === null) {
+      s.indexTesterBackup = null;
+    } else {
+      if (!isRecord(v)) {
+        return { ok: false, error: 'The "indexTesterBackup" field in the save is invalid.' };
+      }
+      const out: Record<string, number> = {};
+      for (const [key, value] of Object.entries(v)) {
+        if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
+          return { ok: false, error: 'The "indexTesterBackup" field in the save is invalid.' };
+        }
+        const count = Math.floor(value);
+        if (FISH_IDS.has(key) && count > 0) out[key] = count;
+      }
+      s.indexTesterBackup = out;
+    }
+  }
+
   if ("claimed" in o) {
     if (!Array.isArray(o.claimed)) {
-      return { ok: false, error: 'Kolom "claimed" di save tidak valid.' };
+      return { ok: false, error: 'The "claimed" field in the save is invalid.' };
     }
     s.claimed = [...new Set(o.claimed.filter((x): x is string => typeof x === "string"))];
   }
@@ -263,6 +292,8 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   if (o.fxQuality === "rendah" || o.fxQuality === "sedang" || o.fxQuality === "tinggi") {
     s.fxQuality = o.fxQuality;
   }
+  /* The game is English-only now: old Indonesian saves migrate to English. */
+  s.language = "en";
   if (typeof o.fxReducedMotion === "boolean") s.fxReducedMotion = o.fxReducedMotion;
   if (typeof o.fxVibrate === "boolean") s.fxVibrate = o.fxVibrate;
   const clamp01 = (v: unknown, fallback: number): number =>
@@ -272,7 +303,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   s.musicVolume = clamp01(o.musicVolume, s.musicVolume);
   if ("notation" in o) {
     if (o.notation !== "suffix" && o.notation !== "scientific") {
-      return { ok: false, error: 'Kolom "notation" di save tidak valid.' };
+      return { ok: false, error: 'The "notation" field in the save is invalid.' };
     }
     /* Format angka dihapus dari Pengaturan: selalu
        singkatan, save ilmiah lama kembali ke singkatan. */
@@ -295,6 +326,24 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
      pernah melihat, jadi banner tampil sekali. */
   if (typeof o.whatsNewSeenVersion === "string") {
     s.whatsNewSeenVersion = o.whatsNewSeenVersion.slice(0, 32);
+  }
+  /* Box freezer offline: hanya isi berangka wajar yang
+     diterima; rusak/kosong = tidak ada box, bukan menolak
+     save. Koin di dalamnya belum masuk dompet. */
+  if (isRecord(o.offlineBox)) {
+    const b = o.offlineBox;
+    const num = (v: unknown): number =>
+      typeof v === "number" && Number.isFinite(v) && v > 0 ? v : 0;
+    const coins = num(b.coins);
+    if (coins > 0) {
+      s.offlineBox = {
+        coins,
+        petGain: Math.min(coins, num(b.petGain)),
+        elapsedSec: num(b.elapsedSec),
+        capSec: num(b.capSec),
+        ratePct: Math.min(100, num(b.ratePct)),
+      };
+    }
   }
   /* Tutorial Giliran 10: nilai tersimpan yang valid dipakai apa
      adanya; save lama tanpa field ini dianggap sudah selesai
@@ -342,7 +391,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if (!(field in o)) return null;
     const v = o[field];
     if (!Array.isArray(v) || v.some((x) => typeof x !== "string")) {
-      return `Kolom "${field}" di save tidak valid.`;
+      return `The "${field}" field in the save is invalid.`;
     }
     s[field] = [...new Set((v as string[]).filter((x) => known.has(x)))];
     return null;
@@ -356,46 +405,46 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   if ("seasonStyle" in o) {
     const v = o.seasonStyle;
     if (v !== "seimbang" && v !== "pemburu" && v !== "nelayan" && v !== "kolektor") {
-      return { ok: false, error: 'Kolom "seasonStyle" di save tidak valid.' };
+      return { ok: false, error: 'The "seasonStyle" field in the save is invalid.' };
     }
     s.seasonStyle = v as SeasonStyleId;
   }
   if ("automation" in o) {
     const v = o.automation;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "automation" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "automation" field in the save is invalid.' };
     const auto = defaultAutomation();
     if ("autoCast" in v) {
-      if (typeof v.autoCast !== "boolean") return { ok: false, error: 'Kolom "automation.autoCast" di save tidak valid.' };
+      if (typeof v.autoCast !== "boolean") return { ok: false, error: 'The "automation.autoCast" field in the save is invalid.' };
       auto.autoCast = v.autoCast;
     }
     if ("autoBuyMode" in v) {
       if (v.autoBuyMode !== "off" && v.autoBuyMode !== "termurah" && v.autoBuyMode !== "payback") {
-        return { ok: false, error: 'Kolom "automation.autoBuyMode" di save tidak valid.' };
+        return { ok: false, error: 'The "automation.autoBuyMode" field in the save is invalid.' };
       }
       auto.autoBuyMode = v.autoBuyMode as AutoBuyMode;
     }
     if ("autoBuyReservePct" in v) {
       if (typeof v.autoBuyReservePct !== "number" ||
         ![0, 10, 25, 50].includes(v.autoBuyReservePct)) {
-        return { ok: false, error: 'Kolom "automation.autoBuyReservePct" di save tidak valid.' };
+        return { ok: false, error: 'The "automation.autoBuyReservePct" field in the save is invalid.' };
       }
       auto.autoBuyReservePct = v.autoBuyReservePct;
     }
     if ("autoPrestige" in v) {
-      if (typeof v.autoPrestige !== "boolean") return { ok: false, error: 'Kolom "automation.autoPrestige" di save tidak valid.' };
+      if (typeof v.autoPrestige !== "boolean") return { ok: false, error: 'The "automation.autoPrestige" field in the save is invalid.' };
       auto.autoPrestige = v.autoPrestige;
     }
     if ("autoPrestigeMinGems" in v) {
       if (typeof v.autoPrestigeMinGems !== "number" ||
         !Number.isFinite(v.autoPrestigeMinGems) || v.autoPrestigeMinGems < 1) {
-        return { ok: false, error: 'Kolom "automation.autoPrestigeMinGems" di save tidak valid.' };
+        return { ok: false, error: 'The "automation.autoPrestigeMinGems" field in the save is invalid.' };
       }
       auto.autoPrestigeMinGems = Math.floor(v.autoPrestigeMinGems);
     }
     if ("lastAutoPrestigeAt" in v) {
       if (typeof v.lastAutoPrestigeAt !== "number" ||
         !Number.isFinite(v.lastAutoPrestigeAt) || v.lastAutoPrestigeAt < 0) {
-        return { ok: false, error: 'Kolom "automation.lastAutoPrestigeAt" di save tidak valid.' };
+        return { ok: false, error: 'The "automation.lastAutoPrestigeAt" field in the save is invalid.' };
       }
       auto.lastAutoPrestigeAt = v.lastAutoPrestigeAt;
     }
@@ -403,7 +452,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("lastAutoBuy" in o) {
     if (typeof o.lastAutoBuy !== "string") {
-      return { ok: false, error: 'Kolom "lastAutoBuy" di save tidak valid.' };
+      return { ok: false, error: 'The "lastAutoBuy" field in the save is invalid.' };
     }
     s.lastAutoBuy = o.lastAutoBuy.slice(0, 200);
   }
@@ -413,12 +462,12 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
      mutasi tak dikenal dibuang; nilai salah tipe menolak save. */
   if ("records" in o) {
     const v = o.records;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "records" field in the save is invalid.' };
     const mutationIds = new Set<string>(MUTATIONS.map((m) => m.id));
     const out: Record<string, FishRecord> = {};
     for (const [fishId, raw] of Object.entries(v)) {
       if (!isRecord(raw)) {
-        return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+        return { ok: false, error: 'The "records" field in the save is invalid.' };
       }
       const num = (field: string): number | null => {
         const value = raw[field];
@@ -430,24 +479,24 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       const bestWeightKg = num("bestWeightKg");
       const bestLengthCm = num("bestLengthCm");
       if (bestWeightKg === null || bestLengthCm === null) {
-        return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+        return { ok: false, error: 'The "records" field in the save is invalid.' };
       }
       let bestMutationId: MutationId | null = null;
       if (raw.bestMutationId !== undefined && raw.bestMutationId !== null) {
         if (typeof raw.bestMutationId !== "string" ||
             !mutationIds.has(raw.bestMutationId)) {
-          return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+          return { ok: false, error: 'The "records" field in the save is invalid.' };
         }
         bestMutationId = raw.bestMutationId as MutationId;
       }
       const mutations: Partial<Record<MutationId, number>> = {};
       if (raw.mutations !== undefined) {
         if (!isRecord(raw.mutations)) {
-          return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+          return { ok: false, error: 'The "records" field in the save is invalid.' };
         }
         for (const [mutationId, count] of Object.entries(raw.mutations)) {
           if (typeof count !== "number" || !Number.isFinite(count) || count < 0) {
-            return { ok: false, error: 'Kolom "records" di save tidak valid.' };
+            return { ok: false, error: 'The "records" field in the save is invalid.' };
           }
           if (mutationIds.has(mutationId)) {
             mutations[mutationId as MutationId] = Math.floor(count);
@@ -462,13 +511,13 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("mechanic" in o) {
     const v = o.mechanic;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "mechanic" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "mechanic" field in the save is invalid.' };
     const mechanic = defaultMechanic();
     for (const field of ["gema", "pantulan", "awan", "jejak", "surya", "gerbang", "inti"] as const) {
       if (!(field in v)) continue;
       const value = v[field];
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-        return { ok: false, error: `Kolom "mechanic.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "mechanic.${field}" field in the save is invalid.` };
       }
       mechanic[field] = Math.floor(value);
     }
@@ -483,7 +532,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     mechanic.inti = Math.min(5, mechanic.inti);
     if ("cermin" in v) {
       if (typeof v.cermin !== "string") {
-        return { ok: false, error: 'Kolom "mechanic.cermin" di save tidak valid.' };
+        return { ok: false, error: 'The "mechanic.cermin" field in the save is invalid.' };
       }
       mechanic.cermin = MUTATIONS.some((m) => m.id === v.cermin) ? v.cermin : "";
     }
@@ -497,13 +546,13 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   if ("gear" in o) {
     const v = o.gear;
     if (!isRecord(v) || !isRecord(v.equipped) || !Array.isArray(v.owned)) {
-      return { ok: false, error: 'Kolom "gear" di save tidak valid.' };
+      return { ok: false, error: 'The "gear" field in the save is invalid.' };
     }
     const gear = defaultGear();
     const owned = new Set(gear.owned);
     for (const id of v.owned) {
       if (typeof id !== "string") {
-        return { ok: false, error: 'Kolom "gear.owned" di save tidak valid.' };
+        return { ok: false, error: 'The "gear.owned" field in the save is invalid.' };
       }
       if (gearById(id)) owned.add(id);
     }
@@ -512,7 +561,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       const equippedId = v.equipped[slot.id];
       if (equippedId === undefined) continue;
       if (typeof equippedId !== "string") {
-        return { ok: false, error: 'Kolom "gear.equipped" di save tidak valid.' };
+        return { ok: false, error: 'The "gear.equipped" field in the save is invalid.' };
       }
       const option = gearById(equippedId);
       if (option && option.slot === slot.id && owned.has(option.id)) {
@@ -523,20 +572,20 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("event" in o) {
     const v = o.event;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "event" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "event" field in the save is invalid.' };
     const event = defaultEvent();
     const eventIds = new Set(EVENT_DEFS.map((e) => e.id));
     for (const field of ["offerId", "activeId", "activeChoiceId"] as const) {
       if (!(field in v)) continue;
       if (typeof v[field] !== "string") {
-        return { ok: false, error: `Kolom "event.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "event.${field}" field in the save is invalid.` };
       }
       event[field] = v[field] as string;
     }
     for (const field of ["offerExpiresAt", "activeUntil", "cooldownUntil", "lastOfferSlot"] as const) {
       if (!(field in v)) continue;
       if (typeof v[field] !== "number" || !Number.isFinite(v[field])) {
-        return { ok: false, error: `Kolom "event.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "event.${field}" field in the save is invalid.` };
       }
       event[field] = v[field] as number;
     }
@@ -548,16 +597,16 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("boss" in o) {
     const v = o.boss;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "boss" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "boss" field in the save is invalid.' };
     const boss = defaultBoss();
     const zoneIds = new Set(ZONES.map((z) => z.id));
     const numRecord = (field: "wins" | "cooldownUntil"): string | null => {
       if (!(field in v)) return null;
       const raw = v[field];
-      if (!isRecord(raw)) return `Kolom "boss.${field}" di save tidak valid.`;
+      if (!isRecord(raw)) return `The "boss.${field}" field in the save is invalid.`;
       for (const [zoneId, value] of Object.entries(raw)) {
         if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
-          return `Kolom "boss.${field}" di save tidak valid.`;
+          return `The "boss.${field}" field in the save is invalid.`;
         }
         if (zoneIds.has(zoneId)) boss[field][zoneId] = Math.floor(value);
       }
@@ -567,11 +616,11 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if (bossError) return { ok: false, error: bossError };
     if ("lastWinDay" in v) {
       if (!isRecord(v.lastWinDay)) {
-        return { ok: false, error: 'Kolom "boss.lastWinDay" di save tidak valid.' };
+        return { ok: false, error: 'The "boss.lastWinDay" field in the save is invalid.' };
       }
       for (const [zoneId, value] of Object.entries(v.lastWinDay)) {
         if (typeof value !== "string") {
-          return { ok: false, error: 'Kolom "boss.lastWinDay" di save tidak valid.' };
+          return { ok: false, error: 'The "boss.lastWinDay" field in the save is invalid.' };
         }
         if (zoneIds.has(zoneId)) boss.lastWinDay[zoneId] = value.slice(0, 10);
       }
@@ -579,7 +628,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     for (const field of ["attempts", "perfectWins"] as const) {
       if (!(field in v)) continue;
       if (typeof v[field] !== "number" || !Number.isFinite(v[field]) || (v[field] as number) < 0) {
-        return { ok: false, error: `Kolom "boss.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "boss.${field}" field in the save is invalid.` };
       }
       boss[field] = Math.floor(v[field] as number);
     }
@@ -587,12 +636,12 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("missions" in o) {
     const v = o.missions;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "missions" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "missions" field in the save is invalid.' };
     const missions = defaultMissions();
     for (const field of ["dailyKey", "weeklyKey"] as const) {
       if (!(field in v)) continue;
       if (typeof v[field] !== "string") {
-        return { ok: false, error: `Kolom "missions.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "missions.${field}" field in the save is invalid.` };
       }
       missions[field] = (v[field] as string).slice(0, 10);
     }
@@ -601,7 +650,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       if (!(field in v)) continue;
       const raw = v[field];
       if (!Array.isArray(raw)) {
-        return { ok: false, error: `Kolom "missions.${field}" di save tidak valid.` };
+        return { ok: false, error: `The "missions.${field}" field in the save is invalid.` };
       }
       for (const entry of raw) {
         if (!isRecord(entry) || typeof entry.templateId !== "string" ||
@@ -609,7 +658,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
             typeof entry.baseline !== "number" || !Number.isFinite(entry.baseline) ||
             typeof entry.rewardCoins !== "number" || !Number.isFinite(entry.rewardCoins) ||
             typeof entry.claimed !== "boolean") {
-          return { ok: false, error: `Kolom "missions.${field}" di save tidak valid.` };
+          return { ok: false, error: `The "missions.${field}" field in the save is invalid.` };
         }
         if (templateIds.has(entry.templateId)) {
           missions[field].push({
@@ -625,7 +674,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
     if ("carryover" in v) {
       const raw = v.carryover;
       if (!Array.isArray(raw)) {
-        return { ok: false, error: 'Kolom "missions.carryover" di save tidak valid.' };
+        return { ok: false, error: 'The "missions.carryover" field in the save is invalid.' };
       }
       for (const entry of raw) {
         if (!isRecord(entry) || typeof entry.templateId !== "string" ||
@@ -635,7 +684,7 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
             typeof entry.claimed !== "boolean" ||
             (entry.period !== "daily" && entry.period !== "weekly") ||
             typeof entry.periodKey !== "string") {
-          return { ok: false, error: 'Kolom "missions.carryover" di save tidak valid.' };
+          return { ok: false, error: 'The "missions.carryover" field in the save is invalid.' };
         }
         if (templateIds.has(entry.templateId) && !entry.claimed) {
           missions.carryover.push({
@@ -660,12 +709,12 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   if ("expedition" in o) {
     const v = o.expedition;
     if (!isRecord(v)) {
-      return { ok: false, error: 'Kolom "expedition" di save tidak valid.' };
+      return { ok: false, error: 'The "expedition" field in the save is invalid.' };
     }
     const expedition = defaultExpedition();
     const badExp = (field: string) => ({
       ok: false as const,
-      error: `Kolom "expedition.${field}" di save tidak valid.`,
+      error: `The "expedition.${field}" field in the save is invalid.`,
     });
     const nonNegExp = (value: unknown): number | null =>
       typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -757,26 +806,52 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   }
   if ("secret" in o) {
     const v = o.secret;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "secret" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "secret" field in the save is invalid.' };
     const secret = defaultSecret();
     if ("auroraEpic" in v) {
       if (typeof v.auroraEpic !== "number" || !Number.isFinite(v.auroraEpic) || v.auroraEpic < 0) {
-        return { ok: false, error: 'Kolom "secret.auroraEpic" di save tidak valid.' };
+        return { ok: false, error: 'The "secret.auroraEpic" field in the save is invalid.' };
       }
       secret.auroraEpic = Math.floor(v.auroraEpic);
     }
     if ("ready" in v) {
       if (!Array.isArray(v.ready) || v.ready.some((x) => typeof x !== "string")) {
-        return { ok: false, error: 'Kolom "secret.ready" di save tidak valid.' };
+        return { ok: false, error: 'The "secret.ready" field in the save is invalid.' };
       }
       secret.ready = [...new Set((v.ready as string[]).filter((id) => FISH_IDS.has(id)))];
+    }
+    /* Misi Forgotten: save lama tidak punya field ini
+       (default kosong); nilai rusak dibuang per field,
+       bukan menggagalkan seluruh save. */
+    if ("forgotten" in v && isRecord(v.forgotten)) {
+      const f = v.forgotten;
+      const questIds = new Set([
+        "forgotten-1", "forgotten-2", "forgotten-3", "forgotten-4",
+      ]);
+      if (Array.isArray(f.completed)) {
+        secret.forgotten.completed = [...new Set(
+          f.completed.filter(
+            (x): x is string => typeof x === "string" && questIds.has(x)))];
+      }
+      secret.forgotten.baitQuestId =
+        typeof f.baitQuestId === "string" && questIds.has(f.baitQuestId)
+          ? f.baitQuestId : null;
+      if (isRecord(f.counters)) {
+        for (const [key, value] of Object.entries(f.counters)) {
+          if (/^forgotten-[1-4]:[a-zA-Z]+$/.test(key) &&
+              typeof value === "number" && Number.isFinite(value) &&
+              value >= 0) {
+            secret.forgotten.counters[key] = Math.floor(value);
+          }
+        }
+      }
     }
     s.secret = secret;
   }
   if ("storyRead" in o) {
     if (!Array.isArray(o.storyRead) ||
         o.storyRead.some((x) => typeof x !== "string")) {
-      return { ok: false, error: 'Kolom "storyRead" di save tidak valid.' };
+      return { ok: false, error: 'The "storyRead" field in the save is invalid.' };
     }
     const zoneIds = new Set(ZONES.map((z) => z.id));
     s.storyRead = [...new Set((o.storyRead as string[]).filter((id) => zoneIds.has(id)))];
@@ -784,13 +859,16 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   /* Jejak code redeem terklaim: save lama tidak punya
      (default kosong dari freshState); ID tak dikenal dibuang
      supaya code yang dihapus dari daftar tidak mengunci apa
-     pun, duplikat disatukan. */
+     pun, duplikat disatukan. Code tester berulang tidak
+     pernah dicatat di sini, jadi hash-nya ikut dibuang bila
+     somehow ada di save. */
   if ("redeemedCodes" in o) {
     if (!Array.isArray(o.redeemedCodes) ||
         o.redeemedCodes.some((x) => typeof x !== "string")) {
-      return { ok: false, error: 'Kolom "redeemedCodes" di save tidak valid.' };
+      return { ok: false, error: 'The "redeemedCodes" field in the save is invalid.' };
     }
-    const known = new Set(REDEEM_CODES.map((c) => c.hash));
+    const known = new Set(
+      REDEEM_CODES.filter((c) => !c.repeatable).map((c) => c.hash));
     s.redeemedCodes = [...new Set(
       (o.redeemedCodes as string[]).filter((hash) => known.has(hash)))];
   }
@@ -802,11 +880,11 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
      terbatas. */
   if ("systems" in o) {
     const v = o.systems;
-    if (!isRecord(v)) return { ok: false, error: 'Kolom "systems" di save tidak valid.' };
+    if (!isRecord(v)) return { ok: false, error: 'The "systems" field in the save is invalid.' };
     const systems = defaultSystems();
     const bad = (field: string) => ({
       ok: false as const,
-      error: `Kolom "systems.${field}" di save tidak valid.`,
+      error: `The "systems.${field}" field in the save is invalid.`,
     });
     const nonNeg = (value: unknown): number | null =>
       typeof value === "number" && Number.isFinite(value) && value >= 0
@@ -1129,6 +1207,21 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   if (typeof o.startedAt === "number" && Number.isFinite(o.startedAt) && o.startedAt > 0) {
     s.startedAt = o.startedAt;
   }
+  /* Transient log lines written by older Indonesian builds are
+     cleared so no Indonesian text survives the migration. */
+  const looksIndonesian = (text: string): boolean =>
+    /\b(ikan|koin|bekal|keranjang|dermaga|zona|hasil|pulang|berangkat|ekspedisi|tangkapan|membawa|menangkap|bergabung|diadopsi|terakhir|pembelian|langkah|perjalanan|mundur|selesai|habis|kamu|yang|dan|dari|untuk|dengan|tidak|sudah|belum)\b/i.test(text);
+  if (looksIndonesian(s.expedition.lastResult)) s.expedition.lastResult = "";
+  if (s.expedition.active) {
+    s.expedition.active = {
+      ...s.expedition.active,
+      log: s.expedition.active.log.filter((line) => !looksIndonesian(line)),
+    };
+  }
+  if (looksIndonesian(s.systems.pet.lastCatchText)) {
+    s.systems.pet.lastCatchText = "";
+  }
+  if (looksIndonesian(s.lastAutoBuy)) s.lastAutoBuy = "";
   return { ok: true, state: s, migrated: !isCurrent, sourceVersion };
 }
 
@@ -1139,14 +1232,14 @@ export function parseSaveText(text: string, nowMs: number = Date.now()): SaveVal
   try {
     parsed = JSON.parse(text);
   } catch {
-    return { ok: false, error: "Kode save tidak bisa dibaca (bukan JSON yang utuh). Periksa lagi salinannya." };
+    return { ok: false, error: "The save code cannot be read (not complete JSON). Check your copy again." };
   }
   if (isRecord(parsed) && ("app" in parsed || "state" in parsed)) {
     if (parsed.app !== "game-incremental-memancing") {
-      return { ok: false, error: "Kode ini bukan ekspor Game Incremental Memancing." };
+      return { ok: false, error: "This code is not a Lost Fish export." };
     }
     if (typeof parsed.version === "number" && parsed.version > SAVE_VERSION) {
-      return { ok: false, error: "Kode ekspor ini dari versi game yang lebih baru." };
+      return { ok: false, error: "This export code is from a newer game version." };
     }
     return migrateSave(parsed.state, nowMs);
   }

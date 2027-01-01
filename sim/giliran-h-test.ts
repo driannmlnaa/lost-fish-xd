@@ -227,7 +227,7 @@ function stateAt(zones: number, patch: Partial<GameState> = {}): GameState {
     !controller.includes("clockOffsetRef"));
   check("UI menyebut fallback jam perangkat dengan jujur",
     read("src/screens/MissionsScreen.tsx")
-      .includes("Jam server belum terjangkau"));
+      .includes("Server clock unreachable"));
 }
 
 /* ---------- 3: ekspedisi ---------- */
@@ -454,19 +454,19 @@ function stateAt(zones: number, patch: Partial<GameState> = {}): GameState {
     sim.includes('["Dc", 1e33, 37 * 86400]'));
   const panel = read("src/components/ExpeditionPanel.tsx");
   check("panel ekspedisi: rute/umpan/perlengkapan/jurnal/mundur",
-    panel.includes("Pilih rute") && panel.includes("Pilih umpan") &&
-    panel.includes("perlengkapan") &&
-    panel.includes("Jurnal Ikan Ekspedisi") &&
-    panel.includes("Mundur & pulang"));
+    panel.includes("Choose a route") && panel.includes("Choose bait") &&
+    panel.includes("supplies") &&
+    panel.includes("Expedition Fish Journal") &&
+    panel.includes("Retreat"));
   check("jurnal ekspedisi: deskripsi ikan hanya di detail klik",
     (panel.match(/fish\.desc/g) ?? []).length === 1 &&
     panel.includes("JournalFishCard") &&
     panel.includes("BottomSheet"));
   const missions = read("src/screens/MissionsScreen.tsx");
-  check("layar misi: kontrak tertunda + aturan cap tertulis",
-    missions.includes("Tertunda dari periode lalu") &&
-    missions.includes("tidak pernah dibuang") &&
-    missions.includes("Kontrak mingguan"));
+  check("layar misi: kontrak tertunda + cap singkat tertulis",
+    missions.includes("Carried over •") &&
+    missions.includes("carryover max") &&
+    missions.includes("Weekly •"));
 }
 
 console.log(`\nGiliran H: ${passed} lolos, ${failed} gagal`);

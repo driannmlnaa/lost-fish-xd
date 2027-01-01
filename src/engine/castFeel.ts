@@ -56,15 +56,15 @@ export type CastStageId =
   | "menyambar" | "menarik" | "naik" | "pamer";
 
 export const CAST_STAGE_LABEL: Record<CastStageId, string> = {
-  ayun: "Mengayun joran…",
-  lempar: "Melempar umpan…",
-  mendarat: "Umpan mendarat…",
-  menunggu: "Menunggu ikan menyambar…",
-  mendekat: "Ada yang mendekat ke umpan…",
-  menyambar: "Menyambar!",
-  menarik: "Menarik ikan…",
-  naik: "Ikan naik!",
-  pamer: "Tangkapanmu!",
+  ayun: "Swinging the rod…",
+  lempar: "Casting the bait…",
+  mendarat: "Bait landed…",
+  menunggu: "Waiting for a fish to bite…",
+  mendekat: "Something is approaching the bait…",
+  menyambar: "It strikes!",
+  menarik: "Reeling in the fish…",
+  naik: "Fish on!",
+  pamer: "Your catch!",
 };
 
 export type CastStage = { id: CastStageId; atMs: number };

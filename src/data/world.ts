@@ -12,18 +12,18 @@ export type WeatherId = "cerah" | "hujan" | "badai" | "kabut" | "aurora";
 export type DayPhaseId = "pagi" | "siang" | "senja" | "malam";
 
 export const WEATHER_INFO: Record<WeatherId, { name: string; icon: string; desc: string }> = {
-  cerah: { name: "Cerah", icon: "sun", desc: "Kondisi normal, tanpa bonus dan tanpa hukuman." },
-  hujan: { name: "Hujan", icon: "cloud-rain", desc: "Bobot Epik ke atas ×1,25 dan mutasi +10%, tetapi tegangan naik 5% lebih cepat dan Ikan Emas sedikit lebih jarang." },
-  badai: { name: "Badai", icon: "cloud-lightning", desc: "Peluang mutasi ×1,6 dan nilai tangkapan +5%, tetapi tegangan naik 18% lebih cepat dan Ikan Emas jauh lebih jarang. Senar baja/joran lentur menjawabnya." },
-  kabut: { name: "Kabut Tebal", icon: "cloud-fog", desc: "Bobot Epik ke atas ×1,35 dan tegangan 5% lebih lambat, tetapi Ikan Emas sulit terlihat dan mutasi sedikit turun." },
-  aurora: { name: "Aurora", icon: "sparkles", desc: "Hanya berpengaruh di zona 13 ke atas: bobot Epik ke atas ×1,8 (termasuk Ilahi/Kosmik) dan mutasi +30%. Di zona bawah aurora hanya pemandangan." },
+  cerah: { name: "Clear", icon: "sun", desc: "Normal conditions, no bonus and no penalty." },
+  hujan: { name: "Rain", icon: "cloud-rain", desc: "Epic-and-above weight ×1.25 and mutation +10%, but tension rises 5% faster and Golden Fish are a little rarer." },
+  badai: { name: "Storm", icon: "cloud-lightning", desc: "Mutation chance ×1.6 and catch value +5%, but tension rises 18% faster and Golden Fish are far rarer. A steel line or flexible rod answers it." },
+  kabut: { name: "Thick Fog", icon: "cloud-fog", desc: "Epic-and-above weight ×1.35 and tension 5% slower, but Golden Fish are hard to spot and mutation dips a little." },
+  aurora: { name: "Aurora", icon: "sparkles", desc: "Only matters in Zone 13 and deeper: Epic-and-above weight ×1.8 (including Secret/Divine) and mutation +30%. In lower zones the aurora is only scenery." },
 };
 
 export const PHASE_INFO: Record<DayPhaseId, { name: string; desc: string }> = {
-  pagi: { name: "Pagi", desc: "Ikan Emas 30% lebih sering, rarity atas sedikit turun." },
-  siang: { name: "Siang", desc: "Nilai tangkapan +3%." },
-  senja: { name: "Senja", desc: "Bobot Epik ke atas ×1,1 dan mutasi +25%." },
-  malam: { name: "Malam", desc: "Bobot Epik ke atas ×1,3 dan mutasi +10%, Ikan Emas lebih jarang." },
+  pagi: { name: "Morning", desc: "Golden Fish 30% more often, higher rarities dip a little." },
+  siang: { name: "Midday", desc: "Catch value +3%." },
+  senja: { name: "Dusk", desc: "Epic-and-above weight ×1.1 and mutation +25%." },
+  malam: { name: "Night", desc: "Epic-and-above weight ×1.3 and mutation +10%, Golden Fish rarer." },
 };
 
 /* Hash integer stabil untuk slot waktu (bukan Math.random). */
@@ -98,50 +98,50 @@ export type EventDef = {
    sendiri (tawaran menunggu keputusanmu, lalu kedaluwarsa). */
 export const EVENT_DEFS: readonly EventDef[] = [
   {
-    id: "migrasi", name: "Migrasi Ikan", icon: "fish",
-    desc: "Kawanan ikan langka terlihat bergerak ke perairan lain yang sudah kamu buka.",
+    id: "migrasi", name: "Fish Migration", icon: "fish",
+    desc: "A school of rare fish is moving to other waters you have already unlocked.",
     choices: [
-      { id: "ikuti", label: "Ikuti migrasi", travelRandom: true,
-        desc: "Pindah ke zona acak yang sudah terbuka. Selama 15 menit bobot Epik ke atas ×1,5 di sana, tetapi hasil manual −10% karena perahu terus bergerak.",
+      { id: "ikuti", label: "Follow the migration", travelRandom: true,
+        desc: "Travel to a random unlocked zone. For 15 minutes Epic-and-above weight ×1.5 there, but manual yield −10% because the boat keeps moving.",
         mods: { rareWeight: 1.5, manual: 0.9 } },
-      { id: "tetap", label: "Tetap di sini, jual info", coinHoursCps: 0.25,
-        desc: "Jual info migrasi ke nelayan lain: koin langsung senilai 0,25 jam penghasilan otomatis (dibatasi), tanpa buff.",
+      { id: "tetap", label: "Stay here, sell the info", coinHoursCps: 0.25,
+        desc: "Sell the migration info to other fishers: instant coins worth 0.25 hours of idle income (capped), no buff.",
         mods: {} },
     ],
   },
   {
-    id: "pasang-emas", name: "Pasang Emas", icon: "coins",
-    desc: "Arus membawa sisik emas ke permukaan. Ikan Emas akan sering lewat, tetapi airnya bergejolak.",
+    id: "pasang-emas", name: "Golden Tide", icon: "coins",
+    desc: "The current brings golden scales to the surface. Golden Fish will pass often, but the water is rough.",
     choices: [
-      { id: "kejar", label: "Kejar pasang emas", coinHoursCps: 0,
-        desc: "Selama 15 menit Ikan Emas 2× lebih sering dan bonusnya +50%, tetapi tegangan minigame naik 15% lebih cepat.",
+      { id: "kejar", label: "Chase the golden tide", coinHoursCps: 0,
+        desc: "For 15 minutes Golden Fish appear 2× as often with +50% bonus, but minigame tension rises 15% faster.",
         mods: { goldenFreq: 2, goldenBonus: 1.5, tensionGain: 1.15 } },
-      { id: "aman", label: "Main aman", coinHoursCps: 0.2,
-        desc: "Pungut sisik yang hanyut saja: koin langsung 0,2 jam penghasilan otomatis (dibatasi), tanpa risiko.",
+      { id: "aman", label: "Play it safe", coinHoursCps: 0.2,
+        desc: "Just gather the drifting scales: instant coins worth 0.2 hours of idle income (capped), no risk.",
         mods: {} },
     ],
   },
   {
-    id: "arus-berani", name: "Arus Berani", icon: "waves",
-    desc: "Arus kuat membawa ikan besar ke dekat dermaga — dan membawa pergi yang ceroboh.",
+    id: "arus-berani", name: "Bold Current", icon: "waves",
+    desc: "A strong current brings big fish near the dock — and carries away the careless.",
     choices: [
-      { id: "berani", label: "Terjang arus", coinHoursCps: 0,
-        desc: "Selama 15 menit nilai tangkapan manual +40% dan ikan besar +25% lagi, tetapi tegangan naik 20% lebih cepat dan sisik ikan lepas hanya separuh.",
+      { id: "berani", label: "Charge into the current", coinHoursCps: 0,
+        desc: "For 15 minutes manual catch value +40% and big fish +25% more, but tension rises 20% faster and loose scales are only half.",
         mods: { manual: 1.4, bigValue: 1.25, tensionGain: 1.2, fail: 0.5 } },
-      { id: "sabar", label: "Sabar di dermaga", coinHoursCps: 0,
-        desc: "Selama 15 menit penghasilan otomatis +20%, tetapi hasil manual −15% karena dermaga ramai.",
+      { id: "sabar", label: "Wait patiently at the dock", coinHoursCps: 0,
+        desc: "For 15 minutes idle income +20%, but manual yield −15% because the dock is crowded.",
         mods: { idle: 1.2, manual: 0.85 } },
     ],
   },
   {
-    id: "kabut-mutasi", name: "Kabut Mutasi", icon: "sparkles",
-    desc: "Kabut berwarna aneh menyelimuti perairan. Ikan di dalamnya berubah-ubah.",
+    id: "kabut-mutasi", name: "Mutation Fog", icon: "sparkles",
+    desc: "Strangely colored fog blankets the waters. The fish inside keep changing.",
     choices: [
-      { id: "masuk", label: "Masuk kabut", coinHoursCps: 0,
-        desc: "Selama 15 menit peluang mutasi ×3, tetapi bobot Epik ke atas ×0,75 — yang aneh mendekat, yang besar menjauh.",
+      { id: "masuk", label: "Enter the fog", coinHoursCps: 0,
+        desc: "For 15 minutes mutation chance ×3, but Epic-and-above weight ×0.75 — the strange come closer, the big keep away.",
         mods: { mutation: 3, rareWeight: 0.75 } },
-      { id: "tepi", label: "Mancing di tepi kabut", coinHoursCps: 0,
-        desc: "Selama 15 menit bobot Epik ke atas ×1,4, tetapi peluang mutasi separuh.",
+      { id: "tepi", label: "Fish at the fog's edge", coinHoursCps: 0,
+        desc: "For 15 minutes Epic-and-above weight ×1.4, but mutation chance is halved.",
         mods: { rareWeight: 1.4, mutation: 0.5 } },
     ],
   },
@@ -183,22 +183,22 @@ export type MissionTemplate = {
 };
 
 export const MISSION_TEMPLATES: readonly MissionTemplate[] = [
-  { id: "tangkap", metric: "catches", name: "Tangkap {n} ikan", dailyTarget: 30, weeklyTarget: 200, minZone: 1 },
-  { id: "kritis", metric: "crits", name: "Dapatkan {n} tangkapan kritis", dailyTarget: 4, weeklyTarget: 25, minZone: 1 },
-  { id: "mutasi", metric: "mutations", name: "Tangkap {n} ikan bermutasi", dailyTarget: 1, weeklyTarget: 6, minZone: 2 },
-  { id: "emas", metric: "golden", name: "Tangkap {n} Ikan Emas", dailyTarget: 1, weeklyTarget: 5, minZone: 2 },
-  { id: "tarik", metric: "reelWins", name: "Menangkan {n} minigame tarik ikan", dailyTarget: 3, weeklyTarget: 20, minZone: 1 },
-  { id: "sempurna", metric: "perfect", name: "Raih {n} tangkapan sempurna", dailyTarget: 1, weeklyTarget: 5, minZone: 3 },
-  { id: "bos", metric: "bossWins", name: "Kalahkan {n} bos zona", dailyTarget: 1, weeklyTarget: 4, minZone: 3 },
-  { id: "pembantu", metric: "generatorsBought", name: "Beli {n} pembantu otomatis", dailyTarget: 10, weeklyTarget: 60, minZone: 1 },
-  { id: "peralatan", metric: "gearOwned", name: "Miliki {n} pilihan peralatan", dailyTarget: 4, weeklyTarget: 9, minZone: 2 },
-  { id: "spesies", metric: "species", name: "Miliki {n} spesies di koleksi", dailyTarget: 8, weeklyTarget: 30, minZone: 1 },
-  { id: "ilahi-kosmik", metric: "ilahiKosmik", name: "Tangkap {n} ikan Ilahi/Kosmik", dailyTarget: 1, weeklyTarget: 5, minZone: 13 },
-  { id: "musim", metric: "prestige", name: "Pindah Musim {n} kali", dailyTarget: 1, weeklyTarget: 2, minZone: 5 },
-  { id: "pet-buru", metric: "petCatches", name: "Biarkan pet menangkap {n} kali", dailyTarget: 5, weeklyTarget: 30, minZone: 4 },
-  { id: "pajang", metric: "displayed", name: "Pajang {n} spesimen di akuarium", dailyTarget: 1, weeklyTarget: 4, minZone: 3 },
-  { id: "masak", metric: "cooked", name: "Masak {n} hidangan", dailyTarget: 1, weeklyTarget: 4, minZone: 6 },
-  { id: "pasar", metric: "marketTrades", name: "Lakukan {n} transaksi pasar", dailyTarget: 1, weeklyTarget: 4, minZone: 7 },
+  { id: "tangkap", metric: "catches", name: "Catch {n} fish", dailyTarget: 30, weeklyTarget: 200, minZone: 1 },
+  { id: "kritis", metric: "crits", name: "Land {n} critical catches", dailyTarget: 4, weeklyTarget: 25, minZone: 1 },
+  { id: "mutasi", metric: "mutations", name: "Catch {n} mutated fish", dailyTarget: 1, weeklyTarget: 6, minZone: 2 },
+  { id: "emas", metric: "golden", name: "Catch {n} Golden Fish", dailyTarget: 1, weeklyTarget: 5, minZone: 2 },
+  { id: "tarik", metric: "reelWins", name: "Win {n} reel minigames", dailyTarget: 3, weeklyTarget: 20, minZone: 1 },
+  { id: "sempurna", metric: "perfect", name: "Land {n} perfect catches", dailyTarget: 1, weeklyTarget: 5, minZone: 3 },
+  { id: "bos", metric: "bossWins", name: "Defeat {n} zone bosses", dailyTarget: 1, weeklyTarget: 4, minZone: 3 },
+  { id: "pembantu", metric: "generatorsBought", name: "Buy {n} crew members", dailyTarget: 10, weeklyTarget: 60, minZone: 1 },
+  { id: "peralatan", metric: "gearOwned", name: "Own {n} gear options", dailyTarget: 4, weeklyTarget: 9, minZone: 2 },
+  { id: "spesies", metric: "species", name: "Own {n} species in the collection", dailyTarget: 8, weeklyTarget: 30, minZone: 1 },
+  { id: "ilahi-kosmik", metric: "ilahiKosmik", name: "Catch {n} Secret/Divine fish", dailyTarget: 1, weeklyTarget: 5, minZone: 10 },
+  { id: "musim", metric: "prestige", name: "Season Shift {n} times", dailyTarget: 1, weeklyTarget: 2, minZone: 5 },
+  { id: "pet-buru", metric: "petCatches", name: "Let your pet catch {n} times", dailyTarget: 5, weeklyTarget: 30, minZone: 4 },
+  { id: "pajang", metric: "displayed", name: "Display {n} specimens in the aquarium", dailyTarget: 1, weeklyTarget: 4, minZone: 3 },
+  { id: "masak", metric: "cooked", name: "Cook {n} dishes", dailyTarget: 1, weeklyTarget: 4, minZone: 6 },
+  { id: "pasar", metric: "marketTrades", name: "Make {n} market trades", dailyTarget: 1, weeklyTarget: 4, minZone: 7 },
 ];
 
 export const missionTemplateById = (id: string): MissionTemplate | undefined =>

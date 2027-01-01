@@ -19,13 +19,13 @@ export function useUpdateCheck(enabled: boolean) {
       const info = await fetchUpdate();
       if (info) {
         setUpdate(info);
-        if (manual) setMessage(`Versi ${info.version} tersedia.`);
+        if (manual) setMessage(`Version ${info.version} is available.`);
       } else if (manual) {
-        setMessage(`Sudah versi terbaru (${GAME_VERSION}).`);
+        setMessage(`Already on the latest version (${GAME_VERSION}).`);
       }
     } catch {
       if (manual) {
-        setMessage("Gagal cek update. Periksa koneksi, lalu coba lagi.");
+        setMessage("Update check failed. Check your connection, then try again.");
       }
     } finally {
       setChecking(false);

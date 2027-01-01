@@ -23,6 +23,9 @@ export type Notation = "suffix" | "scientific";
 /* Kualitas efek visual (Giliran 9): hanya tampilan, tidak pernah
    mengubah ekonomi/peluang/waktu tangkapan. */
 export type FxQuality = "rendah" | "sedang" | "tinggi";
+/* The game is English-only; the saved field stays for
+   save compatibility and is always "en". */
+export type GameLanguage = "en";
 export type { AimGrade, BaitId, BiteGrade, SeasonStyleId };
 
 /* Statistik keahlian mancing (Giliran F): bidik tahan-lepas dan
@@ -216,14 +219,29 @@ export const defaultExpedition = (): ExpeditionState => ({
 
 export type { ExpeditionNodeId, ExpeditionRouteId, ExpeditionSupplyId };
 
-/* Progres ikan rahasia: penghitung syarat + yang sudah siap
-   ditangkap pada lemparan penjamin berikutnya. */
+/* Progres ikan Forgotten. auroraEpic/ready = sisa sistem
+   lama (dipertahankan demi save lama, tidak dipakai lagi).
+   forgotten = 4 Misi Forgotten: misi yang sudah pernah
+   selesai (rantai), umpan khusus yang sedang terpasang
+   (baitQuestId, satu saja), dan penghitung syarat percobaan
+   berjalan per misi (kunci "<questId>:<counter>").
+   Field baru tanpa bump SAVE_VERSION: save lama default
+   kosong; ikan Forgotten yang sudah tertangkap di koleksi
+   tetap dihitung misi selesai. */
 export type SecretState = {
   auroraEpic: number;
   ready: string[];
+  forgotten: {
+    completed: string[];
+    baitQuestId: string | null;
+    counters: Record<string, number>;
+  };
 };
 
-export const defaultSecret = (): SecretState => ({ auroraEpic: 0, ready: [] });
+export const defaultSecret = (): SecretState => ({
+  auroraEpic: 0, ready: [],
+  forgotten: { completed: [], baitQuestId: null, counters: {} },
+});
 
 /* ---------- Giliran 8: pet, akuarium, masak, pasar ---------- */
 
@@ -390,6 +408,14 @@ export type GameState = {
   upgrades: Record<string, number>;
   /* Kunci koleksi = ID ikan tetap (mis. "naga-kolam"). */
   collection: Record<string, number>;
+  /* Cadangan jumlah tangkapan saat code tester mengosongkan
+     index. Null = tidak sedang dalam keadaan index kosong
+     hasil tester. Code tester full menggabungkan cadangan
+     ini (nilai terbesar menang) lalu mengosongkannya lagi,
+     jadi memeriksa preview kosong/full tidak menghapus
+     jumlah tangkapan lama. Field baru tanpa bump
+     SAVE_VERSION: save lama default null. */
+  indexTesterBackup: Record<string, number> | null;
   claimed: string[];
   /* Hash code redeem yang sudah diklaim (data/redeem.ts);
      bertahan melewati prestige/pelayaran. Field baru tanpa
@@ -400,6 +426,7 @@ export type GameState = {
      Field baru tanpa bump SAVE_VERSION: save lama tidak punya,
      migrasi mengisi default aman; progres tidak tersentuh. */
   fxQuality: FxQuality;
+  language: GameLanguage;
   /* Pilihan kurangi gerak di dalam game; efektif = ini ATAU
      pengaturan reduced-motion sistem. */
   fxReducedMotion: boolean;
@@ -481,6 +508,16 @@ export type GameState = {
   eventChoices: number;
   dailyMissionsClaimed: number;
   weeklyMissionsClaimed: number;
+  /* Penghasilan offline yang menunggu di box freezer
+     belakang character: belum masuk dompet, baru nambah
+     saat box dipencet (claimOfflineBox). Tersimpan di save
+     supaya tidak hilang/dobel antar login; login berikutnya
+     menumpuk ke box yang sama bila belum dibuka. Field baru
+     tanpa bump SAVE_VERSION: save lama default null. */
+  offlineBox: {
+    coins: number; petGain: number; elapsedSec: number;
+    capSec: number; ratePct: number;
+  } | null;
   lastSeen: number;
   startedAt: number;
 };
@@ -508,9 +545,12 @@ export type PendingCatch = {
   /* Pengali mekanik zona yang sudah masuk value (1 = tidak ada). */
   mechanicMult: number;
   mechanicLabel: string | null;
-  /* Ikan rahasia dari lemparan penjamin (lepas tidak
-     menghabiskan kesempatannya). */
+  /* Ikan Forgotten dari lemparan penentu umpan khusus:
+     secretId = ID ikannya, forgottenQuestId = misi yang
+     umpannya dipakai. Menang menyelesaikan misi; gagal/
+     lepas/mundur menghancurkan umpan + mereset misi. */
   secretId: string | null;
+  forgottenQuestId?: string | null;
   /* Keahlian lemparan ini (Giliran F, manual saja): tingkat
      bidik/sambaran dan pengali gabungannya yang sudah masuk
      value/fishValue/manualBonus. Auto-cast tidak mengisinya. */

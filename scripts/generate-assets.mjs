@@ -3,6 +3,8 @@
 // - logo + 16 gambar joran WebP didekode dari base64 teks di
 //   scripts/webp-sources/ (manifest.json memuat SHA-256 tiap berkas;
 //   hasil decode diverifikasi hash-nya, jadi byte-nya persis sama).
+// - PNG Forgotten + sprite pixel-fisher didekode dari base64
+//   teks di scripts/png-sources/ (hash SHA-256 diverifikasi).
 // - ikon PWA + ikon launcher Android dibuat dari logo Lost Fish
 //   pilihan pemilik (background putih, stroke biru pastel);
 //   splash digambar dari SVG.
@@ -129,9 +131,33 @@ async function writeLogoIcon(rel, size, pad, transparent = false) {
   }]).png().toFile(out);
 }
 
+// PNG game (4 Forgotten + sprite pixel-fisher) dari base64 teks.
+async function writePngAssets() {
+  const srcDir = join(root, "scripts/png-sources");
+  const manifest = JSON.parse(
+    await readFile(join(srcDir, "manifest.json"), "utf8"));
+  const entries = Object.entries(manifest);
+  for (const [rel, sha256] of entries) {
+    const b64 = await readFile(join(srcDir, `${rel}.b64`), "utf8");
+    const bytes = Buffer.from(b64.replace(/\s+/g, ""), "base64");
+    if (bytes.subarray(0, 8).toString("hex") !== "89504e470d0a1a0a") {
+      throw new Error(`${rel}: hasil decode bukan PNG (header tidak ada)`);
+    }
+    const actual = createHash("sha256").update(bytes).digest("hex");
+    if (actual !== sha256) {
+      throw new Error(`${rel}: SHA-256 hasil decode ${actual} != manifest ${sha256}`);
+    }
+    const out = join(root, "src/assets", rel);
+    await mkdir(dirname(out), { recursive: true });
+    await writeFile(out, bytes);
+  }
+  return entries.length;
+}
+
 // Logo harus ter-decode dulu sebelum ikon dibuat darinya.
 const webpCount = await writeWebpAssets();
 const audioCount = await writeAudioAssets();
+const pngCount = await writePngAssets();
 
 const jobs = [];
 // Ikon PWA / web
@@ -172,6 +198,6 @@ for (const [rel, w, h] of splashes) {
 
 await Promise.all(jobs);
 console.log(
-  `generate-assets: ${webpCount} WebP + ${audioCount} MP3 didekode dari ` +
+  `generate-assets: ${webpCount} WebP + ${audioCount} MP3 + ${pngCount} PNG didekode dari ` +
   `base64 teks (SHA-256 cocok), ${jobs.length} PNG ikon/splash dibuat ` +
   `(ikon dari logo Lost Fish)`);

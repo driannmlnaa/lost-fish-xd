@@ -1,11 +1,11 @@
 /* Tes Giliran G — ikan jadi trofi, peta jadi dunia.
    Jalankan: bun sim/giliran-g-test.ts
    Membuktikan:
-   1. cerita tepat 100/100 ikan, unik, bukan deskripsi kartu;
+   1. cerita tepat 121/121 ikan, unik, bukan deskripsi kartu;
    2. data kemunculan cocok mesin (zona, rarity, umpan, cuaca,
-      fase, mekanik, ikan khas 35%, rahasia penjamin);
+      fase, mekanik, base chance per ikan, rahasia penjamin);
    3. petunjuk siluet bertingkat 0-3 tanpa membocorkan nama/
-      cerita, ikan rahasia tetap rahasia;
+      cerita, ikan Forgotten tetap tersembunyi;
    4. tata akuarium (urutan/lajur/ukuran/arah/tema/dekorasi)
       tersimpan, bonus set tidak berubah, favorit/rekor utuh,
       tidak menggandakan spesimen;
@@ -40,15 +40,15 @@ function check(label: string, ok: boolean, detail = "") {
 }
 const read = (path: string) => readFileSync(path, "utf8");
 
-/* 1: cerita 100/100 unik */
+/* 1: cerita 121/121 unik */
 const storyIds = Object.keys(FISH_STORIES);
-check("cerita tepat 100 entri", storyIds.length === 100, String(storyIds.length));
-check("semua 100 ikan punya cerita",
+check("cerita tepat 130 entri", storyIds.length === 130, String(storyIds.length));
+check("semua 130 ikan punya cerita",
   ALL_FISH.every((f) => typeof FISH_STORIES[f.id] === "string"));
 check("tidak ada cerita untuk ID asing",
   storyIds.every((id) => ALL_FISH.some((f) => f.id === id)));
-check("100 cerita semuanya unik",
-  new Set(Object.values(FISH_STORIES)).size === 100);
+check("130 cerita semuanya unik",
+  new Set(Object.values(FISH_STORIES)).size === 130);
 check("cerita bukan deskripsi kartu dan cukup panjang",
   ALL_FISH.every((f) => {
     const story = FISH_STORIES[f.id] ?? "";
@@ -59,37 +59,42 @@ check("cerita menyebut konteks zonanya (sampel 4 wilayah)",
   (FISH_STORIES["lele-kampung"] ?? "").includes("Pak Darma") &&
   (FISH_STORIES["putri-karang"] ?? "").includes("Bimo") &&
   (FISH_STORIES["ratu-sungai-gelap"] ?? "").includes("Nara") &&
-  (FISH_STORIES["jantung-samudra-semesta"] ?? "").includes("kakek"));
+  (FISH_STORIES["jantung-samudra-semesta"] ?? "").includes("Grandpa"));
 
 /* 2: kemunculan cocok mesin */
 const linesOf = (id: string) => appearanceLines(fishById(id)!).join(" ");
 check("zona 1: cuaca/fase belum berpengaruh, tidak dikarang",
-  linesOf("gurame-sultan").includes("belum berpengaruh di zona 1") &&
-  linesOf("lele-kampung").includes("belum berpengaruh di zona 1"));
-check("Epik ke atas: Umpan Aroma terbaik + Kilat menurunkan",
-  linesOf("gurame-sultan").includes("Umpan Aroma") &&
-  linesOf("gurame-sultan").includes("Kilat justru menurunkannya"));
-check("Biasa: Aroma menggeser peluang, Dasar/Kilat efisien",
-  linesOf("lele-kampung").includes("menggeser peluang ke Epik ke atas"));
-check("ikan khas mengambil 35% roll rarity-nya",
-  linesOf("sepat-pelangi-kolam").includes("35%"));
-check("ikan berbagi rarity dengan khas mendapat 65%",
-  linesOf("nila-ceria").includes("65%"));
+  linesOf("kosmik-kolam-desa").includes("have no effect in Zone 1") &&
+  linesOf("lele-kampung").includes("have no effect in Zone 1"));
+check("Epic ke atas: Aroma Bait terbaik + Flash menurunkan",
+  linesOf("kosmik-kolam-desa").includes("Aroma Bait") &&
+  linesOf("kosmik-kolam-desa").includes("Flash Bait lowers it"));
+check("Common: Aroma menggeser peluang, Basic/Flash efisien",
+  linesOf("lele-kampung").includes("shifts chances toward Epic and above"));
+check("ikan khas: base chance sendiri 1 in 250 disebut",
+  linesOf("kosmik-kolam-desa").includes("1 in 250") &&
+  linesOf("kosmik-kolam-desa").includes("zone's signature fish"));
+check("ikan slot: base chance sendiri 1 in 3 + rentang rarity",
+  linesOf("nila-ceria").includes("base chance is 1 in 3") &&
+  linesOf("nila-ceria").includes("1 in 26"));
+check("Forgotten zona 10: 1 in 5.000.000, zona 16 maks 1 in 20.000.000",
+  linesOf("forgotten-danau-obsidian").includes("1 in 5,000,000") &&
+  linesOf("forgotten-inti-samudra-semesta").includes("1 in 20,000,000"));
 check("aurora hanya berpengaruh zona 13 ke atas",
-  linesOf("koi-galaksi").includes("Aurora tidak berpengaruh di zona ini") &&
-  linesOf("serafim-palung").includes("Aurora (bobot Epik ke atas"));
+  linesOf("pari-nebula-bintang").includes("Aurora has no effect in this zone") &&
+  linesOf("serafim-palung").includes("Aurora (Epic-and-above weight"));
 check("mekanik Angin Awan + Gerbang disebut dari balance",
-  linesOf("koi-langit").includes("Angin Naik") &&
-  linesOf("koi-ambang-fajar").includes("Rarity Naik"));
+  linesOf("koi-langit").includes("Rising Wind") &&
+  linesOf("koi-ambang-fajar").includes("Rising Rarity"));
 check("habitat satu-satunya + peluang zona lain nol",
-  linesOf("naga-kolam").includes("zona 1 Kolam Desa") &&
-  linesOf("naga-kolam").includes("peluangnya nol"));
+  linesOf("naga-kolam").includes("Zone 1 Village Pond") &&
+  linesOf("naga-kolam").includes("chance is zero"));
 check("tidak ada gerbang jam/cuaca/umpan karangan",
   ALL_FISH.filter((f) => !f.secret).every((f) =>
-    linesOf(f.id).includes("hanya menggeser peluang, bukan gerbang")));
-check("ikan rahasia: syarat penjamin, bukan bobot biasa",
+    linesOf(f.id).includes("only shifts the odds, never gates them")));
+check("ikan Forgotten: syarat penjamin, bukan bobot biasa",
   SECRET_FISH.every((f) =>
-    linesOf(f.id).includes("Tidak masuk peluang tangkapan biasa") &&
+    linesOf(f.id).includes("It never enters the ordinary catch pool") &&
     linesOf(f.id).includes(f.secret!.clue)));
 
 /* 3: petunjuk siluet bertingkat */
@@ -110,9 +115,9 @@ check("tingkat petunjuk naik 0→1→2→3",
   hint0.level === 0 && hint1.level === 1 &&
   hint2.level === 2 && hint3.level === 3);
 check("petunjuk makin jelas: bentuk baru dibuka tingkat 2",
-  !hint1.lines.join(" ").includes("bulat gemuk") &&
-  hint2.lines.join(" ").includes("bulat gemuk") &&
-  hint3.lines.join(" ").includes("Tinggal dia"));
+  !hint1.lines.join(" ").includes("eel-like body") &&
+  hint2.lines.join(" ").includes("eel-like body") &&
+  hint3.lines.join(" ").includes("last one missing"));
 check("petunjuk tidak membocorkan nama/cerita/warna",
   [hint0, hint1, hint2, hint3].every((h) => {
     const text = h.lines.join(" ");
@@ -120,13 +125,13 @@ check("petunjuk tidak membocorkan nama/cerita/warna",
       !text.includes(FISH_STORIES[gurame.id]!.slice(0, 40));
   }));
 check("petunjuk berguna: habitat + rarity + umpan/cuaca",
-  hint1.lines.join(" ").includes("Kolam Desa") &&
-  hint1.lines.join(" ").includes("Epik") &&
-  hint1.lines.join(" ").includes("Umpan Aroma"));
+  hint1.lines.join(" ").includes("Village Pond") &&
+  hint1.lines.join(" ").includes("Common") &&
+  hint1.lines.join(" ").includes("Basic/Flash Bait"));
 const secretHint = silhouetteHint(SECRET_FISH[0]!, {
   zoneUnlocked: true, zoneSpeciesCaught: 6, zoneSpeciesTotal: 6,
 });
-check("ikan rahasia tetap rahasia walau zona lengkap",
+check("ikan Forgotten tetap tersembunyi walau zona lengkap",
   secretHint.lines.join(" ").includes(SECRET_FISH[0]!.secret!.clue) &&
   !secretHint.lines.join(" ").includes(SECRET_FISH[0]!.name));
 
@@ -167,7 +172,7 @@ check("geser urutan pajangan bekerja",
     .map((d) => d.uid).join(",") === "u1,u3,u2");
 check("geser di tepi ditolak dengan alasan",
   !moveDisplay(state, "u1", -1).ok &&
-  moveDisplay(state, "u1", -1).reason.includes("paling kiri"));
+  moveDisplay(state, "u1", -1).reason.includes("far left"));
 const laid = setDisplayLayout(moved.state, "u1", {
   lane: "bawah", size: 3, flip: true,
 });
@@ -182,7 +187,7 @@ check("tema terbuka bisa dipakai", themed.ok &&
 const lockedTheme = setAquariumTheme(
   { ...state, highestZoneEver: 3 }, "palung-kristal");
 check("tema terkunci ditolak menyebut zona syarat",
-  !lockedTheme.ok && lockedTheme.reason.includes("zona 7"));
+  !lockedTheme.ok && lockedTheme.reason.includes("Zone 7"));
 let decorated = themed.state;
 for (const id of ["teratai", "akar-bakau", "karang-merah", "bintang-laut"]) {
   decorated = toggleAquariumDecor(decorated, id).state;
@@ -190,7 +195,7 @@ for (const id of ["teratai", "akar-bakau", "karang-merah", "bintang-laut"]) {
 check("4 dekorasi terpasang", decorated.systems.aquarium.decor.length === 4);
 const fifth = toggleAquariumDecor(decorated, "kristal-palung");
 check("dekorasi ke-5 ditolak dengan alasan cap",
-  !fifth.ok && fifth.reason.includes("muat 4 dekorasi"));
+  !fifth.ok && fifth.reason.includes("fits 4 decorations"));
 check("lepas dekorasi bekerja",
   toggleAquariumDecor(decorated, "teratai").state
     .systems.aquarium.decor.length === 3);
@@ -273,7 +278,7 @@ check("16 simpul unik sesuai urutan zona",
   WORLD_NODES.every((n, i) => n.zoneId === ZONES[i]!.id));
 check("4 wilayah berlabel rentang zona",
   WORLD_REGIONS.length === 4 &&
-  WORLD_REGIONS.every((r) => r.name.length > 0 && r.zoneRange.includes("Zona")));
+  WORLD_REGIONS.every((r) => r.name.length > 0 && r.zoneRange.includes("Zones")));
 check("semua simpul di dalam dunia",
   WORLD_NODES.every((n) =>
     n.x > 60 && n.x < WORLD_MAP.width - 60 &&
@@ -295,34 +300,41 @@ const dermaga = read("src/screens/DermagaScreen.tsx");
 const map = read("src/screens/MapScreen.tsx");
 check("detail trofi: cerita + kemunculan + mutasi lengkap",
   collection.includes("FISH_STORIES") &&
-  collection.includes("Di mana &amp; kapan muncul") &&
-  collection.includes("Mutasi spesies ini") &&
-  collection.includes("belum pernah didapat"));
+  collection.includes("Where &amp; when it appears") &&
+  collection.includes("Mutations of this species") &&
+  collection.includes("not caught yet"));
+check("preview index hanya gambar + nama, warna card = rarity",
+  collection.includes("Preview index hanya gambar dan nama ikan saja") &&
+  collection.includes("RARITY_CARD") &&
+  collection.includes("RARITY_CARD[fish.rarityId].accent") &&
+  !collection.includes("♛ ICONIC") &&
+  !collection.includes("tertangkap` : \"belum dapat\"") &&
+  !collection.includes("Rekor {bestWeight"));
 check("deskripsi/petunjuk hanya di detail klik, kartu luar bersih",
-  collection.includes("Petunjuk tingkat") &&
+  collection.includes("Hint level") &&
   collection.includes("silhouetteHint") &&
   (collection.match(/fish\.desc/g) ?? []).length === 1 &&
   !collection.includes("ketuk buat lengkapnya") &&
   !collection.includes("Petunjuk: {fish.secret.clue}"));
 check("tata tank UI: tema/dekorasi/geser/lajur/ukuran/hadap",
-  dermaga.includes("Tata Tank") &&
-  dermaga.includes("Tema air") &&
-  dermaga.includes("Dekorasi terpasang") &&
-  dermaga.includes("Geser") && dermaga.includes("Lajur:") &&
-  dermaga.includes("Ukuran:") && dermaga.includes("Hadap:"));
+  dermaga.includes("Tank Layout") &&
+  dermaga.includes("Water theme") &&
+  dermaga.includes("Decor installed") &&
+  dermaga.includes("Move") && dermaga.includes("Lane:") &&
+  dermaga.includes("Size:") && dermaga.includes("Facing:"));
 check("peta card zona geser kanan-kiri snap, tanpa peta dunia ramai",
   map.includes("snap-x") && map.includes("snap-mandatory") &&
   map.includes("snap-center") && map.includes("overflow-x-auto") &&
-  map.includes("h-[508px]") &&
+  map.includes("h-[392px]") &&
   !map.includes("Peta Dunia") && !map.includes("Daftar Zona") &&
   !map.includes("Posisiku") && !map.includes("Lihat semua") &&
   !map.includes("worldMap"));
 check("status zona teks + ikon, bukan warna saja",
-  map.includes("DI SINI") && map.includes("TERKUNCI") &&
-  map.includes("BERIKUTNYA") && map.includes("ZONE_ICONS"));
+  map.includes("YOU ARE HERE") && map.includes("LOCKED") &&
+  map.includes("NEXT") && map.includes("ZONE_ICONS"));
 check("pindah/buka zona ketuk 2x tanpa konfirmasi berlapis",
   map.includes("useDoubleTapZone") &&
-  map.includes("Ketuk 2x") && !map.includes("ConfirmDialog"));
+  map.includes("Double-tap") && !map.includes("ConfirmDialog"));
 check("target sentuh peta/tata >= 44px (min-h-11)",
   (map.match(/min-h-11/g) ?? []).length >= 6 &&
   (dermaga.match(/min-h-11/g) ?? []).length >= 10);

@@ -149,8 +149,8 @@ const end = (): GameState => ({
 {
   const s = end();
   check("akhir: 16 zona terbuka", s.unlockedZoneIds.length === 16);
-  check("akhir: 100 ikan di data", FISH.length === 100);
-  check("akhir: achievement tepat 60", ACHIEVEMENTS.length === 60);
+  check("akhir: 130 ikan di data", FISH.length === 130);
+  check("akhir: achievement tepat 61", ACHIEVEMENTS.length === 61);
   for (const zone of ZONES) {
     const status = bossStatus(s, zone.id, "2023-11-14");
     check(`bos ${zone.id}: bisa ditantang + hadiah positif`,
@@ -258,9 +258,9 @@ check("peran pet: cap Ikan Emas camar tertinggi",
     src.includes("goldenScheduleRef.current?.()") &&
     src.includes("!goldenRef.current) return"));
   check("reset dibatalkan bila cadangan gagal",
-    src.includes("reset dibatalkan supaya progresmu tidak hilang"));
+    src.includes("reset canceled so your progress is not lost"));
   check("impor dibatalkan bila cadangan gagal",
-    src.includes("impor dibatalkan supaya progresmu tidak hilang"));
+    src.includes("import canceled so your progress is not lost"));
   check("prestige hitung ulang sesudah cadangan + penjaga sibuk",
     src.includes("resetBusyRef") &&
     src.includes("Hitung ulang dari state terkini"));

@@ -17,44 +17,44 @@ export type PetDef = {
   desc: string;
   role: string;
   color: string;
-  milestones: { level: number; text: string }[];
+  milestones: { level: number; text: string; short: string }[];
 };
 
 export const PETS: readonly PetDef[] = [
   {
-    id: "kucing", name: "Milo", species: "Kucing Dermaga",
-    desc: "Pemburu ikan kecil yang tidak pernah pulang dengan tangan kosong. Tangkapan pet-nya paling berharga dan paling sering, tetapi bonus otomatisnya paling kecil.",
-    role: "Manual & bahan masak",
+    id: "kucing", name: "Milo", species: "Dock Cat",
+    desc: "A small-fish hunter who never comes home empty-handed. Its pet catches are the most valuable and most frequent, but its idle bonus is the smallest.",
+    role: "Manual & cooking ingredients",
     color: "#f2a65a",
     milestones: [
-      { level: 5, text: "Hidung Mutasi: peluang mutasi tangkapanmu ×1,25 saat Milo aktif." },
-      { level: 10, text: "Cakar Penolong: melewati minigame memberi +0,05 pengali (ikan besar yang dilewati tidak terlalu rugi)." },
-      { level: 20, text: "Pemburu Epik: tangkapan pet bisa berupa ikan Epik dan masuk keranjang sebagai bahan." },
-      { level: 30, text: "Raja Dermaga: hasil tangkapan manual +10% dan tangkapan pet ×1,5 nilai." },
+      { level: 5, text: "Mutation Nose: your catch mutation chance ×1.25 while Milo is active.", short: "+25% mutation" },
+      { level: 10, text: "Helper Claws: skipping the minigame gives +0.05 multiplier (skipped big fish hurt less).", short: "+0.05 skip" },
+      { level: 20, text: "Epic Hunter: pet catches can be Epic fish and go into the backpack as ingredients.", short: "Epic catches" },
+      { level: 30, text: "King of the Dock: manual catch yield +10% and pet catches ×1.5 value.", short: "+10% manual • +50% pet catches" },
     ],
   },
   {
-    id: "camar", name: "Sinta", species: "Burung Camar",
-    desc: "Penjaga langit dermaga. Paling jago melihat Ikan Emas dan membaca cuaca, tetapi tangkapan pet-nya sendiri paling ringan.",
-    role: "Ikan Emas & cuaca",
+    id: "camar", name: "Sinta", species: "Seagull",
+    desc: "Guardian of the dock sky. Best at spotting Golden Fish and reading the weather, but its own pet catches are the lightest.",
+    role: "Golden Fish & weather",
     color: "#e0fbfc",
     milestones: [
-      { level: 5, text: "Mata Cuaca: saat Hujan/Kabut, bobot Epik ke atas ×1,15 tambahan." },
-      { level: 10, text: "Paruh Emas: bonus Ikan Emas +25% dan Ikan Emas 15% lebih sering." },
-      { level: 20, text: "Penari Badai: saat Badai/Aurora, peluang mutasi ×1,25 tambahan." },
-      { level: 30, text: "Legenda Langit: peluang mengambilkan Ikan Emas naik sampai 75%." },
+      { level: 5, text: "Weather Eye: during Rain/Fog, Epic-and-above weight ×1.15 extra.", short: "Rain/Fog +15% luck" },
+      { level: 10, text: "Golden Beak: Golden Fish bonus +25% and Golden Fish 15% more often.", short: "+25% golden bonus • +15% golden" },
+      { level: 20, text: "Storm Dancer: during Storm/Aurora, mutation chance ×1.25 extra.", short: "Storm/Aurora +25% mutation" },
+      { level: 30, text: "Sky Legend: the chance to fetch a Golden Fish rises to 75%.", short: "fetch golden 75%" },
     ],
   },
   {
-    id: "anjing", name: "Bimo", species: "Anjing Laut Kecil",
-    desc: "Penjaga armada yang setia. Bonus penghasilan otomatisnya paling besar dan ia berburu paling rajin saat kamu offline (45% laju), tetapi tangkapannya lambat.",
-    role: "Idle, offline & bos",
+    id: "anjing", name: "Bimo", species: "Little Seal",
+    desc: "A loyal fleet guardian. Its idle income bonus is the biggest and it hunts hardest while you're offline (45% rate), but its catches are slow.",
+    role: "Idle, offline & bosses",
     color: "#90e0ef",
     milestones: [
-      { level: 5, text: "Penjaga Malam: tangkapan pet offline 45% laju (pet lain 20%)." },
-      { level: 10, text: "Badan Tameng: tegangan minigame naik 8% lebih lambat, enak buat bos." },
-      { level: 20, text: "Teman Akuarium: bonus set akuarium +25% relatif." },
-      { level: 30, text: "Koki Kehormatan: buff masakan bertahan 25% lebih lama dan hadiah bos +10%." },
+      { level: 5, text: "Night Guard: offline pet catches at 45% rate (other pets 20%).", short: "offline pet 45%" },
+      { level: 10, text: "Shield Body: minigame tension rises 8% slower, great for bosses.", short: "−8% tension" },
+      { level: 20, text: "Aquarium Friend: aquarium set bonuses +25% relative.", short: "+25% set bonus" },
+      { level: 30, text: "Honorary Chef: cooking buffs last 25% longer and boss rewards +10%.", short: "+25% buff duration • +10% boss" },
     ],
   },
 ];
@@ -67,10 +67,10 @@ export const petRoleParams = (id: PetRoleId) => G8.pet.roles[id];
 /* Nama evolusi per tonggak level. */
 export function petEvolutionName(id: PetRoleId, level: number): string {
   const base = petById(id).species;
-  if (level >= 30) return `${base} Legendaris`;
-  if (level >= 20) return `${base} Senior`;
-  if (level >= 10) return `${base} Terlatih`;
-  if (level >= 5) return `${base} Muda`;
+  if (level >= 30) return `Legendary ${base}`;
+  if (level >= 20) return `Senior ${base}`;
+  if (level >= 10) return `Trained ${base}`;
+  if (level >= 5) return `Young ${base}`;
   return base;
 }
 
@@ -88,34 +88,34 @@ export type AquariumSetDef = {
 
 export const AQUARIUM_SETS: readonly AquariumSetDef[] = [
   {
-    id: "empat-perairan", name: "Empat Perairan", bonus: G8.aquarium.setBonuses["empat-perairan"],
+    id: "empat-perairan", name: "Four Waters", bonus: G8.aquarium.setBonuses["empat-perairan"],
     kind: "zoneGroups", target: 4,
-    desc: "Pajang ikan dari 4 kelompok zona berbeda (desa 1-4, liar 5-8, dalam 9-12, akhir 13-16).",
+    desc: "4 zone groups",
   },
   {
-    id: "spektrum-rarity", name: "Spektrum Rarity", bonus: G8.aquarium.setBonuses["spektrum-rarity"],
+    id: "spektrum-rarity", name: "Rarity Spectrum", bonus: G8.aquarium.setBonuses["spektrum-rarity"],
     kind: "rarities", target: 5,
-    desc: "Pajang 5 rarity berbeda sekaligus.",
+    desc: "5 rarities",
   },
   {
-    id: "empat-mutasi", name: "Empat Mutasi", bonus: G8.aquarium.setBonuses["empat-mutasi"],
+    id: "empat-mutasi", name: "Four Mutations", bonus: G8.aquarium.setBonuses["empat-mutasi"],
     kind: "mutations", target: 4,
-    desc: "Pajang Albino, Emas, Kristal, dan Raksasa sekaligus.",
+    desc: "4 mutations",
   },
   {
-    id: "keluarga-zona", name: "Keluarga Satu Zona", bonus: G8.aquarium.setBonuses["keluarga-zona"],
+    id: "keluarga-zona", name: "One-Zone Family", bonus: G8.aquarium.setBonuses["keluarga-zona"],
     kind: "sameZone", target: 4,
-    desc: "Pajang 4 ikan dari zona yang sama. Bertabrakan dengan Empat Perairan: slotmu terbatas.",
+    desc: "4 fish from 1 zone",
   },
   {
-    id: "koleksi-khas", name: "Koleksi Ikan Khas", bonus: G8.aquarium.setBonuses["koleksi-khas"],
+    id: "koleksi-khas", name: "Signature Fish Collection", bonus: G8.aquarium.setBonuses["koleksi-khas"],
     kind: "sixth", target: 3,
-    desc: "Pajang 3 ikan khas zona (label KHAS di Koleksi).",
+    desc: "3 signature fish",
   },
   {
-    id: "ruang-rekor", name: "Ruang Rekor", bonus: G8.aquarium.setBonuses["ruang-rekor"],
+    id: "ruang-rekor", name: "Record Room", bonus: G8.aquarium.setBonuses["ruang-rekor"],
     kind: "records", target: 3,
-    desc: "Pajang 3 spesimen rekor pribadi.",
+    desc: "3 records",
   },
 ];
 
@@ -137,17 +137,17 @@ export type AquariumThemeDef = {
 };
 
 export const AQUARIUM_THEMES: readonly AquariumThemeDef[] = [
-  { id: "bambu-pagi", name: "Dermaga Bambu Pagi", unlockZone: 3,
-    desc: "Air toska jernih dan dasar anyaman bambu, seperti kolam desa di pagi hari.",
+  { id: "bambu-pagi", name: "Morning Bamboo Dock", unlockZone: 3,
+    desc: "Clear teal water and a woven bamboo floor, like the village pond in the morning.",
     water: ["#0b6e7e", "#07304a"], floor: "#b08968" },
-  { id: "karang-warna", name: "Karang Warna", unlockZone: 5,
-    desc: "Air dangkal pantai karang dengan dasar pasir terang.",
+  { id: "karang-warna", name: "Colorful Coral", unlockZone: 5,
+    desc: "Shallow coral-coast water with a bright sand floor.",
     water: ["#0e7fa8", "#083a5e"], floor: "#e8c39e" },
-  { id: "palung-kristal", name: "Palung Kristal", unlockZone: 7,
-    desc: "Ungu gelap palung dengan faset kristal di dasar tank.",
+  { id: "palung-kristal", name: "Crystal Trench", unlockZone: 7,
+    desc: "Dark trench purple with crystal facets on the tank floor.",
     water: ["#4a1d7a", "#17082e"], floor: "#7b4bb5" },
-  { id: "samudra-bintang", name: "Samudra Bintang", unlockZone: 8,
-    desc: "Hitam kebiruan bertabur bintang, seperti berenang di galaksi.",
+  { id: "samudra-bintang", name: "Starlight Ocean", unlockZone: 8,
+    desc: "Star-sprinkled blue-black, like swimming in a galaxy.",
     water: ["#16265e", "#020617"], floor: "#2c3a6e" },
 ];
 
@@ -164,22 +164,22 @@ export type AquariumDecorDef = {
 export const AQUARIUM_DECOR_MAX = 4;
 
 export const AQUARIUM_DECOR: readonly AquariumDecorDef[] = [
-  { id: "teratai", name: "Teratai Kolam", unlockZone: 3,
-    desc: "Daun teratai mengapung seperti di Kolam Desa." },
-  { id: "akar-bakau", name: "Akar Bakau", unlockZone: 4,
-    desc: "Akar bakau mencengkeram dasar tank seperti di Rawa Bakau." },
-  { id: "karang-merah", name: "Karang Merah Muda", unlockZone: 5,
-    desc: "Rumpun karang Pantai Karang di sudut tank." },
-  { id: "bintang-laut", name: "Bintang Laut", unlockZone: 5,
-    desc: "Bintang laut oranye menempel di kaca tank." },
-  { id: "kristal-palung", name: "Kristal Palung", unlockZone: 7,
-    desc: "Kristal berfaset ungu-cyan dari Palung Kristal." },
-  { id: "mercusuar-mini", name: "Mercusuar Mini", unlockZone: 12,
-    desc: "Mercusuar merah-putih Kepulauan Kabut Abadi, versi mini." },
-  { id: "gerbang-mini", name: "Gerbang Langit Mini", unlockZone: 15,
-    desc: "Lengkungan gerbang batu dari Gerbang Akhir Langit." },
-  { id: "cincin-orbit", name: "Cincin Orbit", unlockZone: 16,
-    desc: "Cincin orbit galaksi yang berputar sangat pelan." },
+  { id: "teratai", name: "Pond Lotus", unlockZone: 3,
+    desc: "Lotus leaves floating like in the Village Pond." },
+  { id: "akar-bakau", name: "Mangrove Roots", unlockZone: 4,
+    desc: "Mangrove roots gripping the tank floor like in the Mangrove Swamp." },
+  { id: "karang-merah", name: "Pink Coral", unlockZone: 5,
+    desc: "A Coral Coast coral cluster in the tank corner." },
+  { id: "bintang-laut", name: "Starfish", unlockZone: 5,
+    desc: "An orange starfish stuck to the tank glass." },
+  { id: "kristal-palung", name: "Trench Crystal", unlockZone: 7,
+    desc: "Faceted purple-cyan crystal from the Crystal Trench." },
+  { id: "mercusuar-mini", name: "Mini Lighthouse", unlockZone: 12,
+    desc: "The red-and-white Eternal Mist Archipelago lighthouse, mini version." },
+  { id: "gerbang-mini", name: "Mini Sky Gate", unlockZone: 15,
+    desc: "The stone gate arch from Sky's End Gate." },
+  { id: "cincin-orbit", name: "Orbit Ring", unlockZone: 16,
+    desc: "A galaxy orbit ring turning very slowly." },
 ];
 
 export const aquariumDecorById = (id: string): AquariumDecorDef | undefined =>
@@ -212,66 +212,66 @@ export type RecipeDef = {
 
 export const RECIPES: readonly RecipeDef[] = [
   {
-    id: "sup-desa", name: "Sup Ikan Desa",
-    desc: "Hangat dan sederhana. Buff semua penghasilan kecil, bahannya paling murah.",
+    id: "sup-desa", name: "Village Fish Soup",
+    desc: "Warm and simple. A small buff to all income, with the cheapest ingredients.",
     unlockKitchenLevel: 1, cookSec: 120,
-    ingredients: [{ count: 3, exactRarity: "biasa", label: "3 ikan Biasa" }],
+    ingredients: [{ count: 3, exactRarity: "biasa", label: "3 Common fish" }],
     category: "semua", factor: 0.35, durationFactor: 1,
   },
   {
-    id: "makanan-pet", name: "Makanan Pet Spesial",
-    desc: "Diberikan ke pet aktif: +25 XP ikatan (diskon naik level). Tidak memberi buff penghasilan.",
+    id: "makanan-pet", name: "Special Pet Food",
+    desc: "Given to your active pet: +25 bond XP (level-up discount). Gives no income buff.",
     unlockKitchenLevel: 1, cookSec: 90,
-    ingredients: [{ count: 2, minRarity: 0, label: "2 ikan apa pun (Biasa/Langka dipilih dulu)" }],
+    ingredients: [{ count: 2, minRarity: 0, label: "2 fish of any kind" }],
     category: "pet", factor: 0, durationFactor: 0,
   },
   {
-    id: "sate-langka", name: "Sate Ikan Langka",
-    desc: "Buat tangan yang memancing sendiri: buff hasil manual dan minigame.",
+    id: "sate-langka", name: "Rare Fish Skewers",
+    desc: "For hands that fish themselves: a manual yield and minigame buff.",
     unlockKitchenLevel: 2, cookSec: 180,
     ingredients: [
-      { count: 2, exactRarity: "langka", label: "2 ikan Langka" },
-      { count: 1, exactRarity: "biasa", label: "1 ikan Biasa" },
+      { count: 2, exactRarity: "langka", label: "2 Rare fish" },
+      { count: 1, exactRarity: "biasa", label: "1 Common fish" },
     ],
     category: "manual", factor: 0.8, durationFactor: 1,
   },
   {
-    id: "kari-epik", name: "Kari Epik Dermaga",
-    desc: "Hidangan utama dapur: buff semua penghasilan penuh sesuai level dapur.",
+    id: "kari-epik", name: "Epic Dock Curry",
+    desc: "The kitchen's main dish: a full all-income buff scaled by kitchen level.",
     unlockKitchenLevel: 3, cookSec: 300,
     ingredients: [
-      { count: 1, minRarity: 2, label: "1 ikan Epik ke atas" },
-      { count: 2, exactRarity: "langka", label: "2 ikan Langka" },
+      { count: 1, minRarity: 2, label: "1 Epic-or-above fish" },
+      { count: 2, exactRarity: "langka", label: "2 Rare fish" },
     ],
     category: "semua", factor: 1, durationFactor: 1,
   },
   {
-    id: "puding-mutasi", name: "Puding Mutasi",
-    desc: "Rasanya berubah-ubah. Peluang mutasi naik besar selama buff aktif; bahannya ikan bermutasi yang bisa saja dijual mahal.",
+    id: "puding-mutasi", name: "Mutation Pudding",
+    desc: "Its flavor keeps changing. Mutation chance rises a lot while the buff is active; its ingredient is a mutated fish that could sell for a lot.",
     unlockKitchenLevel: 5, cookSec: 240,
     ingredients: [
-      { count: 1, mutation: true, label: "1 ikan bermutasi apa pun" },
-      { count: 1, exactRarity: "langka", label: "1 ikan Langka" },
+      { count: 1, mutation: true, label: "1 mutated fish of any kind" },
+      { count: 1, exactRarity: "langka", label: "1 Rare fish" },
     ],
     category: "mutasi", factor: 1, durationFactor: 0.75,
   },
   {
-    id: "kaldu-bos", name: "Kaldu Penantang Bos",
-    desc: "Diminum sebelum menantang bos: tegangan lebih jinak dan hadiah bos naik.",
+    id: "kaldu-bos", name: "Boss Challenger Broth",
+    desc: "Drink it before challenging a boss: gentler tension and higher boss rewards.",
     unlockKitchenLevel: 7, cookSec: 360,
     ingredients: [
-      { count: 1, minRarity: 3, label: "1 ikan Legendaris ke atas" },
-      { count: 2, minRarity: 2, label: "2 ikan Epik ke atas" },
+      { count: 1, minRarity: 3, label: "1 Legendary-or-above fish" },
+      { count: 2, minRarity: 2, label: "2 Epic-or-above fish" },
     ],
     category: "bos", factor: 1, durationFactor: 1.5,
   },
   {
-    id: "hidangan-semesta", name: "Hidangan Inti Semesta",
-    desc: "Sekali seumur musim terasa: buff semua penghasilan 1,6x lipat Kari Epik, bahannya ikan Mitos ke atas.",
+    id: "hidangan-semesta", name: "Universe Core Feast",
+    desc: "Once a season it truly hits: an all-income buff 1.6× the Epic Curry, made from Mythic-or-above fish.",
     unlockKitchenLevel: 10, cookSec: 600,
     ingredients: [
-      { count: 1, minRarity: 4, label: "1 ikan Mitos ke atas" },
-      { count: 1, mutation: true, label: "1 ikan bermutasi apa pun" },
+      { count: 1, minRarity: 4, label: "1 Mythic-or-above fish" },
+      { count: 1, mutation: true, label: "1 mutated fish of any kind" },
     ],
     category: "semua", factor: 1.6, durationFactor: 1,
   },
@@ -282,10 +282,10 @@ export const recipeById = (id: string): RecipeDef | undefined =>
 
 /* Urutan buka bertahap empat sistem (zona terbuka saat ini). */
 export const SYSTEM_UNLOCKS = [
-  { id: "akuarium", name: "Akuarium", zone: G8.aquarium.unlockZone },
+  { id: "akuarium", name: "Aquarium", zone: G8.aquarium.unlockZone },
   { id: "pet", name: "Pet", zone: G8.pet.unlockZone },
-  { id: "masak", name: "Dapur Masak", zone: G8.cooking.unlockZone },
-  { id: "pasar", name: "Pasar Ikan", zone: G8.market.unlockZone },
+  { id: "masak", name: "Kitchen", zone: G8.cooking.unlockZone },
+  { id: "pasar", name: "Fish Market", zone: G8.market.unlockZone },
 ] as const;
 
 export type SystemId = (typeof SYSTEM_UNLOCKS)[number]["id"];

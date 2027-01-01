@@ -6,8 +6,7 @@
       disembunyikan hanya di sana (zona 12-16 utuh sampai V5),
    3. penyesuaian prompt: koleksi x/100 tanpa level, tanpa
       tombol +, misi harian asli/terkunci beralasan, Bos,
-      Hadiah badge merah, Musim/Pelayaran sembunyi sampai
-      relevan, Event redup bila kosong, zona berikutnya
+      badge merah, Event redup bila kosong, zona berikutnya
       nama+mini+gembok+harga, joran+efek asli, Lempar!,
       Auto terkunci beralasan, nav Upgrade-Peta-Beranda-
       Koleksi-Dermaga, Misi lewat kartu, Pengaturan gerigi,
@@ -47,16 +46,19 @@ const sceneAll = home + parts + scenes;
 /* 1: ikon pemilik */
 const assetDir = "src/assets/pixel-harbor";
 const assetFiles = existsSync(assetDir) ? readdirSync(assetDir) : [];
-check("19 SVG ikon (17 pemilik + menu-item + menu-crew)", assetFiles.length === 19,
+check("20 SVG ikon (17 pemilik + menu-item + menu-crew + top-skill)", assetFiles.length === 20,
   assetFiles.join(","));
-for (const name of ["avatar", "cast-anchor", "character", "coin", "gem",
+for (const name of ["avatar", "cast-rod", "character", "coin", "gem",
   "menu-collection", "menu-crew", "menu-dock", "menu-home", "menu-item", "menu-map", "menu-upgrade",
-  "quest", "rod", "settings", "top-event", "top-prestige", "top-rewards",
-  "top-tournament"]) {
+  "quest", "rod", "settings", "top-boss", "top-event", "top-prestige", "top-rewards", "top-skill"]) {
   check(`ikon ${name} ada + komponennya`, assetFiles.includes(`${name}.svg`));
 }
 check("markup ikon disematkan dari file asli (bukan gambar ulang)",
-  icons.includes("digenerate verbatim") && icons.includes("IconTopTournament"));
+  icons.includes("digenerate verbatim") && icons.includes("IconTopBoss") &&
+  icons.includes("IconCastRod") && !icons.includes("IconTopTournament") &&
+  !icons.includes("IconCastAnchor") &&
+  home.includes('label={"Boss"} Icon={IconTopBoss}') &&
+  home.includes("<IconCastRod"));
 
 /* 2: cakupan V3 Beranda zona 1-6 */
 check("Beranda Pixel Harbor zona 1-16 (V1 + V3 + V4 + V5)",
@@ -70,19 +72,23 @@ check("Beranda Pixel Harbor zona 1-16 (V1 + V3 + V4 + V5)",
    "inti-samudra-semesta"].every((id) =>
      zoneArt.split("PIXEL_HARBOR_ZONE_IDS")[1]!.includes(`"${id}"`)) &&
   zoneArt.includes("PIXEL_HARBOR_ZONE_IDS"));
-check("panel bawah persisten: adegan selalu terpasang, menu di tengah",
+check("menu seperti semula: adegan -> menu naik di atas isi panel, ikon menu tanpa shadow",
   app.includes("<FishingScreen controller={controller} compact={panelOpen}") &&
-  app.includes('gridTemplateRows') &&
+  app.includes("Menu seperti semula") &&
+  !app.includes("onHandleDown") &&
   app.indexOf("<FishingScreen") < app.indexOf("<TabBar") &&
   app.indexOf("<TabBar") < app.indexOf('aria-label={panelOpen') &&
+  read("src/theme.css").includes(".ph-menu-icon {\n  /* Tanpa shadow") &&
+  !app.includes("gridTemplateRows") &&
   !app.includes("<Hud"));
 check("V6: layar mancing lama dihapus, Beranda voxel satu-satunya",
   fishing.includes("<PixelHarborHome") &&
   !fishing.includes("btn-sambal") && !fishing.includes("SceneOverlays"));
 
 /* 3: penyesuaian prompt */
-check("profil nama + map sekarang, tanpa x/100 dan sistem level",
-  home.includes("ProfileBadge") && home.includes("Lost Fish") &&
+check("banner preview map lokasi sekarang + nama lokasi, tanpa profil/x/100/level",
+  home.includes("MapBanner") && !home.includes("ProfileBadge") &&
+  home.includes("lokasi sekarang") &&
   home.includes("{zone.name}") && !home.includes("{count}/100") &&
   !home.includes("Lv.") && !home.includes("level koleksi"));
 check("tidak ada tombol + koin/permata",
@@ -91,28 +97,31 @@ check("kartu misi harian asli + terkunci beralasan dari balance",
   home.includes("missions.daily") && home.includes("missionProgress") &&
   home.includes("G7.missions.unlockZone") &&
   home.includes('controller.setTab("misi")'));
-check("Bos zona + Hadiah badge merah + Event redup bila kosong",
-  home.includes('label="Bos"') && home.includes('label="Hadiah"') &&
-  home.includes("claimableAchievements") && home.includes("ph-badge") &&
+check("Bos zona + Event redup, Hadiah dobel Misi dihapus badge gabung Misi",
+  home.includes('label={"Boss"}') &&
+  !home.includes('label={"Rewards"}') &&
+  home.includes("claimableAchievements(s).length") &&
+  home.includes("ph-badge") &&
   home.includes("dim={!hasEvent}"));
-check("Musim/Pelayaran sembunyi sampai relevan",
-  home.includes("prestige.visible") && home.includes("prestigeGain") &&
-  home.includes("pelayaranGain"));
-check("zona berikutnya nama + mini + gembok + harga asli",
-  home.includes("nextZone(s)") && home.includes("MapIconButton") &&
-  home.includes("<Lock") && home.includes("next.cost"));
-check("joran + efek asli dari peralatan terpasang",
-  home.includes("gear.equipped.joran") && home.includes("rodEffectText"));
+check("tombol Pelayaran/Musim header dihapus, dobel Misi",
+  !home.includes("prestige.visible") && !home.includes("prestigeGain") &&
+  !home.includes("pelayaranGain") &&
+  !home.includes('en ? "Voyage" : "Pelayaran"'));
+check("Peta dari banner preview map kiri atas, tanpa kartu Peta kanan",
+  !home.includes("MapIconButton") && home.includes("MapBanner") &&
+  home.includes('controller.setTab("peta")'));
+check("kartu joran kiri bawah dihapus dari scene (permintaan Andrian)",
+  !home.includes("RodCard") && !home.includes("rodEffectText"));
 check("tombol Lempar! + Auto terkunci beralasan skill",
-  home.includes('"Lempar!"') && home.includes("autoCastUnlocked") &&
-  home.includes("Lempar Otomatis"));
+  home.includes('"CAST"') && home.includes("autoCastUnlocked") &&
+  home.includes("Auto Cast"));
 const navOrder = ["item", "kru", "talenta", "dermaga"]
   .map((id) => tabbar.indexOf(`id: "${id}"`));
 check("nav Item, Kru, Talenta, Dermaga tanpa Beranda/Koleksi",
   navOrder.every((v, i) => v >= 0 && (i === 0 || v > navOrder[i - 1]!)) &&
   !tabbar.includes('id: "koleksi"') &&
   home.includes('data-tutorial="tab-koleksi"') &&
-  !tabbar.includes('label: "Beranda"') && tabbar.includes("ph-nav-active") &&
+  !tabbar.includes('label: "Beranda"') && tabbar.includes("ph-menu-tile-active") &&
   !home.includes('aria-label="Menu game"'));
 check("Pengaturan lewat gerigi, Misi lewat kartu misi",
   home.includes("IconSettings") && home.includes('data-tutorial="hud-misi"'));
@@ -122,26 +131,30 @@ check("umpan + rentetan + latihan di Beranda",
   home.includes("BAITS.map") && home.includes("perfectStreak") &&
   home.includes("setPracticeOpen"));
 check("bawah air lega: satu chip Umpan + lembar, cuaca/pasar ikon kecil",
-  home.includes("Umpan: {baitById(baitId).short}") &&
+  home.includes('{"Bait"}: {baitById(baitId).short}') &&
   home.includes("BaitSheet") && home.includes("SidePanelIcons") &&
   !home.includes("BaitRow"));
-check("pemancing chibi konsep logo, sama di semua zona + avatar HUD + minigame",
-  home.includes("FisherFace") && home.includes("rambut") &&
-  read("src/components/ReelMinigame.tsx").includes("layar segitiga krem/abu") &&
-  parts.includes("Character KECIL di sampan") && parts.includes("scale(0.52)") &&
-  parts.includes("VBox") && parts.includes("layar segitiga krem/abu") && parts.includes("hoodie biru") &&
-  parts.includes("lambung sampan kayu cokelat") && parts.includes("waist-up di lambung") &&
-  parts.includes("anim-ph-happy") && parts.includes("anim-ph-cast-swing") &&
+check("character/boat/cooler/rod buatan builder, tangan 50 bentuk, sama di semua zona + minigame",
+  !home.includes("FisherFace") &&
+  read("src/components/ReelMinigame.tsx").includes("sprite") &&
+  parts.includes("assets/pixel-fisher/character-pixel.png") &&
+  parts.includes("assets/pixel-fisher/boat-pixel.png") &&
+  parts.includes("assets/pixel-fisher/cooler-pixel.png") &&
+  !parts.includes("assets/pixel-fisher/rod.png") &&
+  parts.includes("scale(0.52)") &&
+  !parts.includes("anim-ph-happy") && parts.includes("duduk tanpa kaki") && parts.includes("HAND_FORMS") &&
+  parts.includes("length: 50") && parts.includes("requestAnimationFrame") &&
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("bidik bayangan ikan tetap jalan",
   home.includes("aimTargetXPct") && home.includes("aimMarkerXPct") &&
   home.includes("aimStart") && home.includes("aimRelease"));
-check("popup cuaca/event/bos/pasar terjangkau",
-  home.includes('onOpenPanel("cuaca")') && home.includes('onOpenPanel("pasar")') &&
+check("popup cuaca/event/bos terjangkau, ikon Market di atas Index diganti Pet",
+  home.includes('onOpenPanel("cuaca")') && !home.includes('onOpenPanel("pasar")') &&
+  home.includes('controller.setTab("pet")') &&
   home.includes('onOpenPanel("bos")') && home.includes('onOpenPanel("event")') &&
   panels.includes("hideIcons") && panels.includes("<PopupCard"));
 check("ketuk air, ikan emas, reveal, floaters tetap",
-  home.includes("Ketuk air untuk melempar") && home.includes("catchGolden") &&
+  home.includes("Tap the water to cast bait") && home.includes("catchGolden") &&
   home.includes("dismissReveal") && home.includes("floaters.map"));
 
 /* 5: adegan berlapis + posisi + bayangan */
@@ -190,11 +203,18 @@ for (const cls of ["anim-ph-cloud", "anim-ph-cloud-slow",
   "anim-ph-bird", "anim-ph-bird-slow", "anim-ph-ship",
   "anim-ph-lighthouse", "anim-ph-beam", "anim-ph-lantern",
   "anim-ph-fish", "anim-ph-fish-rev", "anim-ph-tail",
-  "anim-ph-bubble", "anim-ph-breathe", "anim-ph-blink",
+  "anim-ph-bubble",
   "anim-ph-rod-tension", "anim-ph-bobber"]) {
   check(`animasi V2 ${cls} ada + dipakai adegan`,
     theme.includes(`.${cls}`) && sceneAll.includes(cls));
 }
+check("sampan + character + pet diam, tidak goyang idle",
+  !parts.includes("anim-ph-sampan") &&
+  !parts.includes("anim-ph-breathe") &&
+  !theme.includes(".anim-ph-sampan") &&
+  !theme.includes(".anim-ph-breathe") &&
+  !read("src/screens/DermagaScreen.tsx")
+    .includes('className="anim-bob grid shrink-0'));
 check("ikan berbalik arah scaleX di tempat + ekor mengibas",
   theme.includes("scaleX(-1)") && theme.includes("transform-box: fill-box") &&
   parts.includes("anim-ph-tail"));
@@ -226,7 +246,7 @@ for (const [name, path] of [
      bukan panel navy; layar lain tetap panel Pixel Harbor. */
   check(`layar ${name} latar + panel Pixel Harbor`,
     name === "Pengaturan"
-      ? src.includes("ph-settings-card") && src.includes("PENGATURAN")
+      ? src.includes("ph-settings-card") && src.includes("SETTINGS")
       : (src.includes("ph-panel-scroll") || src.includes("ph-screen")) && src.includes("ph-panel"));
 }
 check("dialog/lembar detail ph-sheet + tombol turun",
@@ -241,7 +261,7 @@ check("HUD + tab bar ikon pemilik, nav sama Beranda",
   hud.includes("IconCoin") && hud.includes("IconQuest") &&
   tabBar.includes("IconMenuItem") && tabBar.includes("IconMenuCrew") &&
   tabBar.includes("IconMenuUpgrade") &&
-  tabBar.includes("ph-nav-active") &&
+  tabBar.includes("ph-menu-tile-active") &&
   tabBar.indexOf('"item"') < tabBar.indexOf('"kru"') &&
   tabBar.indexOf('"kru"') < tabBar.indexOf('"talenta"'));
 check("panel #222964 + highlight atas + tepi bawah tebal",
@@ -334,12 +354,11 @@ check("V3 kabut/cuaca tipis sebelum pemancing (tidak menutupi)",
 check("V3 mini dipakai kartu peta geser (satu per kartu zona)",
   (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
   map.includes("hasZoneMini(zone.id)"));
-check("V3 mini dipakai kartu zona berikutnya + transisi pindah zona",
-  home.includes("hasZoneMini(next.id)") &&
+check("V3 mini dipakai transisi pindah zona",
   home.includes("function ZoneTransition") &&
   home.includes("anim-zone-wipe") && home.includes("lastHomeZoneId"));
 check("V3 Beranda lega tetap: satu chip Umpan + ikon kecil",
-  home.includes("Umpan: {baitById(baitId).short}") &&
+  home.includes('{"Bait"}: {baitById(baitId).short}') &&
   home.includes("SidePanelIcons") && !scenes.includes("BaitStrip"));
 check("V3 adegan bukan PNG acuan, tanpa pembelian/iklan/login",
   !scenes.includes(".png") && !mini.includes(".png") &&
@@ -405,15 +424,14 @@ check("V4 partikel dikurangi di kualitas rendah",
   scenes.includes('quality === "rendah" ? 22 : 52') &&
   scenes.includes('quality === "rendah" ? 1 : 3') &&
   scenes.includes('quality === "rendah" ? 3 : 8'));
-check("V4 mini zona 7-12 + kartu zona berikutnya",
+check("V4 mini zona 7-12 ada",
   mini.includes('case "kepulauan-kabut-abadi"') &&
-  mini.includes('"kepulauan-kabut-abadi"') &&
-  home.includes("hasZoneMini(next.id)"));
+  mini.includes('"kepulauan-kabut-abadi"'));
 check("V4 mini dipakai kartu peta/transisi (jalur yang sama)",
   (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
   home.includes("function ZoneTransition"));
 check("V4 Beranda lega tetap: satu chip Umpan + ikon kecil, pemancing sama",
-  home.includes("Umpan: {baitById(baitId).short}") &&
+  home.includes('{"Bait"}: {baitById(baitId).short}') &&
   home.includes("SidePanelIcons") &&
   (scenes.match(/<FisherRig/g) ?? []).length >= 10 &&
   scenes.includes("tengah bawah air"));
@@ -482,17 +500,15 @@ check("V5 denyut inti tidak mengganggu reduced motion (statis tetap)",
 check("V5 partikel dikurangi di kualitas rendah",
   scenes.includes('quality === "rendah" ? 4 : 10') &&
   scenes.includes('quality === "rendah" ? 16 : 40'));
-check("V5 mini zona 12-16 dipakai kartu peta/transisi/kartu",
+check("V5 mini zona 12-16 dipakai kartu peta/transisi",
   (map.match(/<ZoneMiniScene/g) ?? []).length >= 1 &&
-  home.includes("hasZoneMini(next.id)") &&
   home.includes("function ZoneTransition"));
-check("V5 zona 16 tanpa zona berikutnya: kartu tamat + ekspedisi lama",
-  home.includes("Peta • Tamat") || home.includes("Tamat") &&
-  home.includes("Semua zona terbuka") &&
-  home.includes("Ekspedisi Akhir Langit di Peta") &&
-  home.includes('zoneId="inti-samudra-semesta"'));
+check("V5 zona 16 tanpa kartu Peta Tamat kanan bertumpuk",
+  !home.includes("Peta • Tamat") &&
+  !home.includes("Ekspedisi Akhir Langit di Peta") &&
+  !home.includes("MapIconButton"));
 check("V5 Beranda lega tetap: satu chip Umpan + ikon kecil, pemancing sama",
-  home.includes("Umpan: {baitById(baitId).short}") &&
+  home.includes('{"Bait"}: {baitById(baitId).short}') &&
   home.includes("SidePanelIcons") &&
   (scenes.match(/<FisherRig/g) ?? []).length >= 15 &&
   scenes.includes("tengah bawah air"));
@@ -504,15 +520,14 @@ check("V5 adegan bukan PNG acuan, tanpa pembelian/iklan/login",
   !scenes.includes("210567") && !scenes.includes("210570"));
 
 
-check("koreksi pemilik: menu setara semua, aktif kuning saja",
+check("menu contoh pemilik: tile biru ikon ngangkat alas pasir",
   !tabbar.includes("-mt-4") && !tabbar.includes("h-[84px]") &&
   !tabbar.includes('const center = id === "mancing"') &&
-  tabbar.includes('h-[48px] flex-col') &&
-  tabbar.includes('<Icon className="h-6 w-6" />') &&
+  tabbar.includes('h-[54px] min-w-0 flex-col') &&
+  tabbar.includes('<Icon className="h-12 w-12" />') &&
   tabbar.includes("grid-cols-5") &&
-  theme.includes(".ph-nav-active") &&
-  theme.includes("border: 2px solid #8a4d00") &&
-  theme.includes("color: #5c3d00") &&
-  !theme.includes("0 0 22px rgba(254, 197, 43"));
+  theme.includes(".ph-menu-sand-strip") &&
+  theme.includes(".ph-menu-tile-active") &&
+  tabbar.includes("-top-6"));
 console.log(`pixel-harbor-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);
