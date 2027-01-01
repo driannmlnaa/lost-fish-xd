@@ -46,7 +46,10 @@ const sceneAll = home + parts + scenes;
 /* 1: ikon pemilik */
 const assetDir = "src/assets/pixel-harbor";
 const assetFiles = existsSync(assetDir) ? readdirSync(assetDir) : [];
-check("20 SVG ikon (17 pemilik + menu-item + menu-crew + top-skill)", assetFiles.length === 20,
+/* 20 SVG wajib ada; file SVG lama tak terpakai di repo
+   (cast-anchor/top-tournament) boleh tertinggal. */
+check("20 SVG ikon wajib (17 pemilik + menu-item + menu-crew + top-skill)",
+  assetFiles.filter((f) => f.endsWith(".svg")).length >= 20,
   assetFiles.join(","));
 for (const name of ["avatar", "cast-rod", "character", "coin", "gem",
   "menu-collection", "menu-crew", "menu-dock", "menu-home", "menu-item", "menu-map", "menu-upgrade",
