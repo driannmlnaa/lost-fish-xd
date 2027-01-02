@@ -7,7 +7,7 @@ android {
         applicationId "io.github.driannmlnaa.galatamaxabyss"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8
+        versionCode 9
         versionName "1.1.1"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
@@ -19,13 +19,13 @@ android {
     signingConfigs {
         release {
             // Penandatangan release HANYA dari environment
-            // (GitHub Secrets di workflow android.yml).
-            // Tanpa env ini, assembleRelease menghasilkan APK
-            // tidak bertanda tangan dan workflow memakai
-            // assembleDebug. Kunci tidak pernah ada di repo.
+            // lokal pemilik (signing tetap). Tanpa env ini,
+            // assembleRelease menghasilkan APK tidak
+            // bertanda tangan. Kunci tidak pernah ada di repo.
             def keystorePath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (keystorePath) {
                 storeFile file(keystorePath)
+                storeType "PKCS12"
                 storePassword System.getenv("ANDROID_KEYSTORE_PASSWORD")
                 keyAlias System.getenv("ANDROID_KEY_ALIAS")
                 keyPassword System.getenv("ANDROID_KEY_PASSWORD")
