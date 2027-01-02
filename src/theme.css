@@ -66,6 +66,21 @@
      adegan setinggi ini, kontrol adegan (CAST, chip umpan,
      ikon samping) digeser naik sejauh ini. */
   --ph-menu-h: calc(92px + env(safe-area-inset-bottom, 0px));
+  /* Tinggi tetap isi panel menu bawah. Sheet menu+panel
+     meluncur dengan transform sejauh ini; adegan gameplay
+     di belakangnya tidak pernah resize (anti-lag Android). */
+  --ph-panel-h: 52vh;
+  --ph-panel-h: 52dvh;
+  /* Margin aman semua popup (permintaan Andrian 2 Jan 2027,
+     screenshot Settings/Missions): card popup tidak nempel
+     tepi atas (status bar/pill panggilan) dan tidak nempel
+     tepi bawah (nav bar/menu) di Android — selalu ada ruang
+     napas 44px + safe-area perangkat di atas dan di bawah.
+     Semua shell popup memakai .ph-popup-shell +
+     .ph-popup-max-h di bawah; jangan pakai py-4 /
+     max-h-[calc(100dvh-2rem)] lagi buat popup. */
+  --ph-popup-margin-top: calc(env(safe-area-inset-top, 0px) + 44px);
+  --ph-popup-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 44px);
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
   --space-muted: var(--dim);
@@ -105,6 +120,19 @@
   --ok: #1d7a16;
   --danger: #c22e2e;
   --info: #1d6fd1;
+}
+
+/* Shell popup: padding luar = margin aman atas/bawah. */
+.ph-popup-shell {
+  padding: var(--ph-popup-margin-top) 12px var(--ph-popup-margin-bottom);
+}
+/* Card popup: tinggi maks viewport dikurangi margin aman
+   atas + bawah, jadi card tinggi (Settings/Missions/dll)
+   berhenti 44px+safe-area dari tepi atas dan bawah. */
+.ph-popup-max-h {
+  max-height: calc(
+    100dvh - var(--ph-popup-margin-top) - var(--ph-popup-margin-bottom)
+  );
 }
 
 @media (prefers-color-scheme: dark) {
@@ -1770,13 +1798,18 @@ section .text-white, nav .text-white {
 .ph-menu-bar {
   position: relative;
   background: transparent;
-  /* Melayang di atas adegan: adegan (flex-1 di App)
-     memanjang setinggi bar ini sampai belakang menu,
-     panel tetap mulai persis di bawah menu. */
-  margin-top: -92px;
+  /* Melayang di atas adegan sebagai bagian sheet overlay
+     (App): adegan full-screen memanjang sampai belakang
+     menu, panel mulai persis di bawah menu. Tanpa margin
+     negatif/animasi height — sheet bergerak transform
+     saja supaya gameplay tidak resize/lompat. */
 }
-.ph-menu-bar-bottom {
-  margin-top: calc(-1 * var(--ph-menu-h));
+.ph-bottom-sheet {
+  /* Satu layer compositor untuk seluruh gerakan sheet:
+     menu + panel meluncur tanpa layout/paint ulang
+     adegan di belakangnya. */
+  will-change: transform;
+  backface-visibility: hidden;
 }
 .ph-menu-sand {
   /* Pasir menyambung ke isi menu di bawahnya: band 24px,
@@ -2056,16 +2089,17 @@ body, button, input, textarea, select, summary {
   color: #3d4a7d;
 }
 
-/* Sheet panel meluncur dengan transform (App.tsx);
-   ganti isi panel saat pindah menu cukup memudar +
-   naik sedikit, tidak mengulang animasi sheet-nya. */
-@keyframes panel-swap {
-  from { opacity: 0; transform: translateY(10px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-.anim-panel-swap { animation: panel-swap 0.22s ease-out; }
-@media (prefers-reduced-motion: reduce) {
-  .anim-panel-swap { animation: none; }
+/* Sheet panel meluncur dengan transform saja (App.tsx);
+   isi panel tampil langsung tanpa animasi fade/naik
+   tambahan yang terasa seperti lag. Kartu panel yang
+   jauh di bawah area scroll dilewati layout/paint-nya
+   (content-visibility) supaya membuka/pindah menu dan
+   scroll panel ringan di Android; tinggi cadangan
+   menjaga posisi scroll tetap stabil. */
+.ph-panel-scroll .ph-ribbon-card,
+.ph-panel-scroll .ph-lazy-card {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 96px;
 }
 
 /* Panel terbuka: animasi bawah air yang tertutup sheet

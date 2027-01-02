@@ -159,15 +159,14 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
    ikon besar tetap tampil dan ruang ikon pt-7 tetap —
    tinggi menu tidak berubah saat panel membuka/menutup,
    jadi tidak ada lompatan layout. */
-export function TabBar({ tab, buyAmt, onSelect, onLocked, atBottom = true }: {
+export function TabBar({ tab, buyAmt, onSelect, onLocked }: {
   tab: ScreenId;
   buyAmt: BuyAmt;
   onSelect: (tab: MainTab) => void;
   onLocked: (reason: string) => void;
-  atBottom?: boolean;
 }) {
   return (
-    <nav className={`ph-menu-bar ${atBottom ? "ph-menu-bar-bottom pb-safe" : ""} relative z-20 w-full px-2 pt-7`}
+    <nav className="ph-menu-bar pb-safe relative z-20 w-full shrink-0 px-2 pt-7"
       aria-label="Game menu">
       <div className="relative z-10 grid w-full min-w-0 grid-cols-5 items-stretch gap-1.5">
         {TABS.map(({ id, label, Icon }) => (

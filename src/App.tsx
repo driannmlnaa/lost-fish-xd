@@ -406,11 +406,11 @@ export function App() {
    vertikal adegan -> menu lima tab (Joran, Item, Kru,
    Talenta, Dermaga) -> isi panel di bawah menu. Panel
    tertutup: menu menempel di dasar layar, adegan penuh.
-   Ketuk tab: isi panel membuka di BAWAH menu sehingga
-   menu naik ke atas isi panel, adegan menyusut di atas
-   menu (pemancing tetap terlihat), isi panel scroll
-   sendiri sampai item terakhir. Ketuk tab aktif lagi
-   menutup panel, menu turun kembali ke dasar. Menu di
+   Ketuk tab: menu + isi panel meluncur naik sebagai satu
+   sheet overlay di atas adegan (pemancing tetap terlihat
+   di atasnya), isi panel scroll sendiri sampai item
+   terakhir. Ketuk tab aktif lagi menutup panel, sheet
+   turun kembali ke dasar. Menu di
    luar menu bawah — Koleksi, Misi, Pengaturan, Peta,
    Bos/Event — tetap popup card di tengah layar. */
 const PANEL_TITLES: Record<string, string> = {
@@ -423,7 +423,11 @@ const PANEL_TITLES: Record<string, string> = {
 const BOTTOM_PANELS: readonly string[] = [
   "joran", "item", "kru", "talenta", "dermaga",
 ];
-const SHEET_MS = 440;
+/* Sheet menu bawah meluncur 300ms transform-only (GPU):
+   tinggi sheet tetap, adegan di belakangnya tidak pernah
+   resize/layout ulang, jadi tidak ada lag/lompatan layout
+   di Android (video lag 2 Jan 2027). */
+const SHEET_MS = 300;
 const SHEET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
 function FxShell({ controller }: { controller: GameController }) {
@@ -514,65 +518,78 @@ function FxShell({ controller }: { controller: GameController }) {
   };
   const sheetTransition = reduced
     ? undefined
-    : `height ${SHEET_MS}ms ${SHEET_EASE}`;
+    : `transform ${SHEET_MS}ms ${SHEET_EASE}`;
   return (
     <div className={`ph-screen fixed inset-0 flex justify-center overflow-hidden overscroll-none text-[var(--text)] fx-${quality} ${reduced ? "fx-reduced" : ""} ${tabHidden ? "ph-tab-hidden" : ""} ${panelOpen ? "ph-panel-open" : ""}`}>
       <SafeAreaTopScrim backgroundColor="var(--bg)" />
-      {/* Susunan seperti semula: adegan (flex-1) -> menu
-          -> isi panel di bawah menu. Panel membuka
-          tingginya 0 -> 52% layar, menu naik di atas isi
-          panel, adegan menyusut di atas menu tanpa
-          gepeng (SVG slice), pemancing tetap terlihat. */}
-      <div className="relative flex h-full w-full min-w-0 max-w-[min(560px,100vw)] flex-col">
-        <main className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden">
+      {/* Adegan gameplay FIXED sepenuh layar: tidak pernah
+          resize/menyusut/lompat saat menu bawah dipencet.
+          Menu + isi panel adalah satu sheet overlay tinggi
+          tetap di dasar layar yang meluncur naik/turun
+          dengan transform saja (compositor GPU, 60fps di
+          Android) — bukan animasi height yang memaksa
+          layout ulang adegan SVG + panel tiap frame.
+          Tertutup: sheet turun sejauh tinggi panel, menu
+          persis di dasar layar, panel di luar layar bawah.
+          Terbuka: menu naik di atas isi panel, pemancing
+          tetap terlihat di atas sheet. */}
+      <div className="relative h-full w-full min-w-0 max-w-[min(560px,100vw)]">
+        <main className="absolute inset-0 min-h-0 w-full min-w-0 overflow-hidden">
           <FishingScreen controller={controller} compact={panelOpen} mapOpen={mapOpen} onCloseMap={() => controller.setTab(prevTab)} onOpenGuides={openGuides} />
         </main>
-        {/* Button menu solid biru glossy, card background di
-            belakangnya dihapus: menu melayang di atas adegan
-            (adegan memanjang sampai belakang menu, tanpa
-            background ungu/biru/krem apa pun di belakang
-            tombol; pasir tepi atasnya sedikit lebih tinggi
-            dari dasar button dan menyambung tanpa celah ke
-            panel isi menu di bawahnya). Ikon menu
-            tanpa shadow, tab aktif outline kuning, ketuk
-            tab aktif lagi menutup panel. Safe-area bawah
-            hanya saat panel tertutup (menu di dasar layar);
-            panel terbuka safe-area pindah ke dasar panel. */}
-        <div className="relative z-40 shrink-0">
+        <div className="ph-bottom-sheet absolute inset-x-0 bottom-0 z-40 flex flex-col"
+          style={{
+            transform: panelOpen
+              ? "translate3d(0, 0, 0)"
+              : "translate3d(0, var(--ph-panel-h), 0)",
+            transition: sheetTransition,
+          }}>
+          {/* Button menu solid biru glossy, card background di
+              belakangnya dihapus: menu melayang di atas adegan
+              (adegan memanjang sampai belakang menu, tanpa
+              background ungu/biru/krem apa pun di belakang
+              tombol; pasir tepi atasnya sedikit lebih tinggi
+              dari dasar button dan menyambung tanpa celah ke
+              panel isi menu di bawahnya). Ikon menu
+              tanpa shadow, tab aktif outline kuning, ketuk
+              tab aktif lagi menutup panel. Tinggi menu tetap
+              (termasuk safe-area) terbuka/tertutup, jadi
+              sheet tidak pernah berubah tinggi. */}
           <TabBar tab={panelTab}
             buyAmt={controller.buyAmt}
-            atBottom={!panelOpen && !renderedPanel}
             onSelect={(id) => controller.setTab(
               id === panelTab && !popupTab ? "mancing" : id)}
             onLocked={controller.showNotice} />
+          {/* Isi panel (tab card) di bawah menu, tinggi tetap
+              --ph-panel-h, scroll sendiri sampai item
+              terakhir. Isi langsung tampil tanpa animasi
+              fade/naik tambahan: yang bergerak hanya sheet. */}
+          <section aria-label={panelOpen ? `${PANEL_TITLES[panelTab] ?? ""} panel` : undefined}
+            aria-hidden={!panelOpen}
+            inert={!panelOpen}
+            className="relative z-10 flex w-full min-w-0 max-w-full shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]"
+            style={{
+              height: "var(--ph-panel-h)",
+              pointerEvents: panelOpen ? undefined : "none",
+              visibility: panelOpen || renderedPanel ? undefined : "hidden",
+            }}>
+            {renderedPanel && (
+              <div key={renderedPanel}
+                className="flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col pb-safe">
+                <div className="shrink-0 px-3 empty:hidden">
+                  <SaveAlert controller={controller} />
+                </div>
+                <div className="min-h-0 w-full min-w-0 max-w-full flex-1">
+                  {renderedPanel === "joran" && <JoranScreen controller={controller} />}
+                  {renderedPanel === "item" && <ItemScreen controller={controller} />}
+                  {renderedPanel === "kru" && <KruScreen controller={controller} />}
+                  {renderedPanel === "talenta" && <TalentaScreen controller={controller} />}
+                  {renderedPanel === "dermaga" && <DermagaScreen controller={controller} />}
+                </div>
+              </div>
+            )}
+          </section>
         </div>
-        {/* Isi panel (tab card) di bawah menu, scroll
-            sendiri sampai item terakhir. */}
-        <section aria-label={panelOpen ? `${PANEL_TITLES[panelTab] ?? ""} panel` : undefined}
-          aria-hidden={!panelOpen}
-          className="relative z-10 flex w-full min-w-0 max-w-full shrink-0 flex-col overflow-hidden bg-gradient-to-b from-[#fff6e3] to-[#ffefcf]"
-          style={{
-            height: panelOpen ? "52%" : "0px",
-            transition: sheetTransition,
-            pointerEvents: panelOpen ? undefined : "none",
-            visibility: panelOpen || renderedPanel ? undefined : "hidden",
-          }}>
-          {renderedPanel && (
-            <div key={renderedPanel}
-              className={`flex min-h-0 w-full min-w-0 max-w-full flex-1 flex-col pb-safe ${reduced ? "" : "anim-panel-swap"}`}>
-              <div className="shrink-0 px-3 empty:hidden">
-                <SaveAlert controller={controller} />
-              </div>
-              <div className="min-h-0 w-full min-w-0 max-w-full flex-1">
-                {renderedPanel === "joran" && <JoranScreen controller={controller} />}
-                {renderedPanel === "item" && <ItemScreen controller={controller} />}
-                {renderedPanel === "kru" && <KruScreen controller={controller} />}
-                {renderedPanel === "talenta" && <TalentaScreen controller={controller} />}
-                {renderedPanel === "dermaga" && <DermagaScreen controller={controller} />}
-              </div>
-            </div>
-          )}
-        </section>
       </div>
       {popupTab && (
         <PopupCard

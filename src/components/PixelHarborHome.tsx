@@ -704,7 +704,11 @@ function PixelAim({ controller, compact = false }: { controller: GameController;
   const reduced = useGameSelector((s) => s.fxReducedMotion, false);
   const [now, setNow] = useState(() => performance.now());
   useEffect(() => {
-    if (controller.waiting) return;
+    /* Panel menu terbuka: bayangan bidik tertutup sheet,
+       hentikan loop rAF-nya supaya GPU/CPU fokus ke
+       gerakan sheet + scroll panel. Posisi bidik tidak
+       pernah berubah (gameplay fixed, tidak lompat). */
+    if (controller.waiting || compact) return;
     /* V6: penanda bidik digambar ulang maks ~30x/detik
        (bukan 60x) dan berhenti saat tab tersembunyi;
        penilaian bidik tetap memakai cap waktu asli di
@@ -720,10 +724,11 @@ function PixelAim({ controller, compact = false }: { controller: GameController;
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [controller.waiting]);
+  }, [controller.waiting, compact]);
+  if (compact) return null;
   if (controller.waiting) {
     return controller.bitePrompt ? (
-      <div className={`pointer-events-none absolute left-[55%] z-[12] -translate-x-1/2 -translate-y-1/2 ${compact ? "top-[50%]" : "top-[54%]"}`}
+      <div className="pointer-events-none absolute left-[55%] top-[54%] z-[12] -translate-x-1/2 -translate-y-1/2"
         aria-hidden="true">
         <span className={`block h-16 w-16 rounded-full border-4 border-[#ffe082] ${reduced ? "" : "anim-bite-ring"}`} />
       </div>
@@ -735,7 +740,7 @@ function PixelAim({ controller, compact = false }: { controller: GameController;
     : null;
   return (
     <div className="pointer-events-none absolute inset-0 z-[12]" aria-hidden="true">
-      <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${targetX}%`, top: compact ? "52%" : "66%" }}>
+      <div className="absolute -translate-x-1/2 -translate-y-1/2" style={{ left: `${targetX}%`, top: "66%" }}>
         <span className="absolute left-1/2 top-1/2 h-9 w-14 -translate-x-1/2 -translate-y-1/2 rounded-[50%] border-2 border-dashed border-white/70" />
         <div className="opacity-60" style={{ transform: "scaleX(-1)" }}>
           <FishShape color="#10222e" size={44} />
@@ -1129,12 +1134,14 @@ function ZoneTransition({ zone, reduced }: {
 }
 
 /* ---------- Beranda utuh ----------
-   compact = panel menu terbuka (sheet naik dari bawah):
-   adegan tetap utuh sepenuh layar, hanya bergeser naik
-   sedikit; HUD tetap penuh, character/boat/pelampung
-   tetap terlihat di atas sheet, kontrol CAST/Auto dan
-   ikon samping memudar keluar di belakang sheet. Tidak
-   ada lagi strip sempit yang memencet layout. */
+   compact = panel menu terbuka (sheet overlay naik dari
+   bawah): adegan tetap utuh sepenuh layar, tidak pernah
+   menyusut/resize — lapisan adegan hanya bergeser naik
+   mulus seirama sheet; HUD tetap penuh,
+   character/boat/pelampung tetap terlihat di atas sheet,
+   kontrol CAST/Auto dan ikon samping memudar di tempat
+   di belakang sheet. Tidak ada strip sempit yang
+   memencet layout dan tidak ada lompatan posisi. */
 
 export function PixelHarborHome({ controller, zone, compact = false, mapOpen = false, onCloseMap, onOpenGuides }: {
   controller: GameController;
@@ -1174,12 +1181,23 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
   const reveal = controller.reveal;
   return (
     <div className="relative h-full overflow-hidden bg-gradient-to-b from-[#1b2a7a] via-[#024c96] to-[#012a5e]">
-      {/* Gameplay FIXED (1 Jan 2027): adegan tidak pernah
-          bergeser/menyusut saat panel menu membuka —
-          panel meluncur di atasnya, gameplay diam persis
-          di tempatnya. Box offline + bidik di lapisan ini
-          tetap menempel cooler/air. */}
-      <div className="pointer-events-none absolute inset-0">
+      {/* Gameplay tidak pernah resize/menyusut saat panel
+          menu membuka. Lapisan adegan saja yang bergeser
+          naik 17dvh dengan transform seirama sheet (300ms,
+          GPU) supaya character/perahu tetap terlihat di
+          atas menu — geser mulus, bukan lompat, dan HUD/
+          kontrol tidak ikut bergerak. Box offline + bidik
+          di lapisan ini tetap menempel cooler/air. */}
+      <div className="pointer-events-none absolute inset-0"
+        style={{
+          transform: compact
+            ? "translate3d(0, -17dvh, 0)"
+            : "translate3d(0, 0, 0)",
+          transition: reduced
+            ? undefined
+            : "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)",
+          willChange: "transform",
+        }}>
         {zone.id === "kolam-desa" ? (
           <PixelScene waiting={controller.waiting}
             castStage={controller.castFx?.stage ?? null}
@@ -1211,10 +1229,8 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
       {/* ketuk air = lempar biasa (di bawah semua UI) */}
       <button type="button" aria-label={"Tap the water to cast bait"}
         onClick={() => controller.cast()}
-        className={compact
-          ? "scene-tap absolute inset-x-0 top-[30%] z-[5] cursor-pointer"
-          : "scene-tap absolute inset-x-0 top-[42%] z-[5] cursor-pointer"}
-        style={{ bottom: compact ? "6px" : "calc(var(--ph-menu-h) + 128px)" }} />
+        className="scene-tap absolute inset-x-0 top-[42%] z-[5] cursor-pointer"
+        style={{ bottom: "calc(var(--ph-menu-h) + 128px)" }} />
       {/* Penghasilan offline: box freezer di buritan sampan,
           di belakang character, tanpa tanda — bukan
           popup/kartu. Dirender DI LUAR div adegan
@@ -1362,21 +1378,20 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
       {/* kontrol bawah menempel. Penuh: Lempar!, Auto.
           Compact: Umpan, Lempar!, Auto sebaris ringkas di
           dasar strip, tidak menimpa kepala/joran/pelampung. */}
-      {/* CAST+Auto ukuran penuh selalu; saat sheet naik
-          keduanya memudar + turun sedikit di belakang
-          sheet, bukan menyusut jadi baris ringkas sempit. */}
+      {/* CAST+Auto ukuran + posisi penuh selalu; saat sheet
+          naik keduanya hanya memudar di tempat di belakang
+          sheet — tidak bergeser, tidak menyusut, gameplay
+          tidak lompat. */}
       <div aria-hidden={compact}
         className={`absolute inset-x-[2%] z-20 flex h-[50px] items-stretch gap-1.5 ${
           compact
-            ? "pointer-events-none translate-y-4 opacity-0"
-            : "translate-y-0 opacity-100"}`}
+            ? "pointer-events-none opacity-0"
+            : "opacity-100"}`}
         style={{
           /* Adegan memanjang sampai belakang menu transparan,
              jadi CAST duduk tepat di atas menu seperti semula. */
           bottom: "calc(var(--ph-menu-h) + 8px)",
-          transition: reduced
-            ? undefined
-            : "opacity 300ms ease, transform 440ms cubic-bezier(0.22, 1, 0.36, 1)",
+          transition: reduced ? undefined : "opacity 200ms ease",
         }}>
         <CastButton controller={controller} />
         <AutoCard controller={controller} />
@@ -1389,10 +1404,10 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
           Header X terkunci di atas, isi peta digulir di
           dalam card, card maks setinggi viewport HP. */}
       {mapOpen && createPortal(
-        <div className="anim-fade-in fixed inset-0 z-[55] grid grid-cols-[minmax(0,1fr)] place-items-center bg-[#0b0620]/70 px-3 py-4"
+        <div className="anim-fade-in fixed inset-0 z-[55] grid grid-cols-[minmax(0,1fr)] place-items-center bg-[#0b0620]/70 ph-popup-shell"
           role="dialog" aria-modal="true" aria-label={"Waters map"}
           onClick={onCloseMap}>
-          <div className="ph-sheet anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[420px] flex-col overflow-hidden"
+          <div className="ph-sheet anim-pop-in relative flex ph-popup-max-h w-full min-w-0 max-w-[420px] flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}>
             {/* Header popup lega: tanpa tulisan Map,
                 cuma tombol X di pojok kanan atas. */}

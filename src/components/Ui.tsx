@@ -53,9 +53,9 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel, 
      style Season Shift) digulir di tengah — tombol
      tidak pernah terdorong keluar layar HP. */
   return createPortal(
-    <div className="anim-fade-in fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/65 px-3 py-4"
+    <div className="anim-fade-in fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/65 ph-popup-shell"
       role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
+      <div className="anim-pop-in ph-sheet flex ph-popup-max-h w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
         <h3 className="ph-text-sm font-game min-w-0 shrink-0 break-words text-xl font-bold leading-tight">{title}</h3>
         <div className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain break-words pt-2 text-sm leading-relaxed text-[var(--dim)]">{body}</div>
         <div className="flex shrink-0 flex-wrap gap-2 pt-4">

@@ -33,9 +33,12 @@ import { X } from "lucide-react";
    disesuaikan ke biru menu (theme.css .ph-index-*).
 
    Aturan Android/HP semua popup (2 Jan 2027, audit semua
-   popup): card tidak pernah lebih tinggi/lebar dari
-   viewport (max-h 100dvh dikurangi padding luar, lebar
-   dibatasi padding px-3), header judul + X terkunci di
+   popup + margin aman screenshot Settings/Missions):
+   card tidak pernah nempel tepi atas/bawah — shell
+   .ph-popup-shell memberi margin 44px+safe-area di atas
+   dan di bawah, card .ph-popup-max-h maks setinggi
+   viewport dikurangi kedua margin itu, lebar dibatasi
+   padding samping 12px, header judul + X terkunci di
    atas di luar area gulir (X z-30), hanya isi di bawah
    header yang digulir di dalam card (min-h-0 flex-1,
    overflow-x-hidden, overscroll-contain supaya guliran
@@ -70,18 +73,17 @@ export function PopupCard({ title, onClose, children, headerExtra,
   }, [onClose]);
   if (fullscreen) {
     return createPortal(
-      <div className={`anim-fade-in fixed inset-0 ${zClass}`}
+      <div className={`anim-fade-in ph-popup-shell fixed inset-0 ${zClass} bg-black/65`}
         role="dialog" aria-modal="true" aria-label={title}>
-        <div className="ph-settings-card relative flex h-full w-full min-w-0 flex-col overflow-hidden"
-          style={{ border: "none", borderRadius: 0, boxShadow: "none" }}>
+        <div className="ph-settings-card relative flex h-full w-full min-w-0 flex-col overflow-hidden">
           <button type="button" onClick={onClose}
             aria-label={`Close ${title}`}
             className="ph-settings-close absolute right-3 z-30 grid h-12 w-12 place-items-center rounded-full"
-            style={{ top: "calc(env(safe-area-inset-top, 0px) + 10px)" }}>
+            style={{ top: "10px" }}>
             <X size={26} strokeWidth={3.5} />
           </button>
           <h2 className="font-game mx-auto w-full min-w-0 max-w-[760px] shrink-0 break-words px-16 pb-1 text-center text-[22px] font-bold leading-tight"
-            style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 16px)" }}>
+            style={{ paddingTop: "16px" }}>
             {title}
           </h2>
           {headerExtra && (
@@ -90,9 +92,9 @@ export function PopupCard({ title, onClose, children, headerExtra,
             </div>
           )}
           {/* Isi mengisi sisa tinggi di bawah header terkunci;
-              mb-3 + pb-safe: padding bawah cukup di atas nav
-              bar Android, isi tidak nempel tepi bawah. */}
-          <div className="pb-safe mx-auto mb-3 flex min-h-0 w-full min-w-0 max-w-[760px] flex-1 flex-col overflow-hidden px-3 pt-1 [&>*]:min-h-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:flex-1">
+              margin bawah shell popup menjaga card+isi tidak
+              nempel nav bar Android. */}
+          <div className="mx-auto mb-3 flex min-h-0 w-full min-w-0 max-w-[760px] flex-1 flex-col overflow-hidden px-3 pt-1 [&>*]:min-h-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:flex-1">
             {children}
           </div>
         </div>
@@ -108,7 +110,7 @@ export function PopupCard({ title, onClose, children, headerExtra,
      popup (bug Fishing Cat 2 Jan 2027). Di body, zClass
      popup (55/60) selalu di atas menu. */
   return createPortal(
-    <div className={`anim-fade-in fixed inset-0 ${zClass} grid grid-cols-[minmax(0,1fr)] place-items-center px-3 py-4`}
+    <div className={`anim-fade-in fixed inset-0 ${zClass} grid grid-cols-[minmax(0,1fr)] place-items-center ph-popup-shell`}
       role="dialog" aria-modal="true" aria-label={title}>
       {/* Ketuk luar card menutup popup. */}
       <button type="button" aria-label={`Tap outside to close ${title}`}
@@ -117,7 +119,7 @@ export function PopupCard({ title, onClose, children, headerExtra,
       {/* overflow-hidden: isi yang digulir terpotong rapi
           mengikuti sudut card, tidak ada sudut kotak isi
           yang menjorok keluar card di HP. */}
-      <div className={`${blueGlass ? "ph-index-card" : "ph-settings-card"} anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[460px] flex-col overflow-hidden`}>
+      <div className={`${blueGlass ? "ph-index-card" : "ph-settings-card"} anim-pop-in relative flex ph-popup-max-h w-full min-w-0 max-w-[460px] flex-col overflow-hidden`}>
         {/* X di dalam pojok kanan atas card, tidak menjorok
             keluar supaya tidak kepotong tepi layar di HP.
             z-30: selalu di atas menu/isi yang digulir, jadi

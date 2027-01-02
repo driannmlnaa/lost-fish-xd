@@ -89,8 +89,8 @@ export function NotationNoticeModal({ controller }: { controller: GameController
      card maks setinggi viewport, judul/tombol terkunci,
      isi digulir di dalam. */
   return createPortal(
-    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/60 px-3 py-4">
-      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Number abbreviation meanings changed">
+    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/60 ph-popup-shell">
+      <div className="anim-pop-in ph-sheet flex ph-popup-max-h w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Number abbreviation meanings changed">
         <h2 className="font-game min-w-0 shrink-0 break-words text-2xl font-bold leading-tight">Abbreviations changed</h2>
         <p className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain break-words pt-2 text-sm font-semibold text-[var(--dim)]">
           K thousand • M million • B billion • T trillion • Qa, Qi, Sx…
@@ -209,10 +209,10 @@ export function SaveConflictModal({ controller }: { controller: GameController }
      card maks setinggi viewport, isi digulir di dalam,
      tombol Reload terkunci di bawah tidak kepotong. */
   return createPortal(
-    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 px-3 py-4"
+    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 ph-popup-shell"
       role="alertdialog" aria-modal="true"
       aria-label="Newer progress exists in another session">
-      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
+      <div className="anim-pop-in ph-sheet flex ph-popup-max-h w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
         <h2 className="font-game min-w-0 shrink-0 break-words text-2xl font-bold leading-tight">
           Newer progress in another session
         </h2>

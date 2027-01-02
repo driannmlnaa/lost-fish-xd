@@ -328,7 +328,7 @@ export function ReelMinigame({
        (z-[55]): minigame tidak pernah jalan tertutup popup
        Bos/Peta. Popup Bos/Peta sendiri sudah ditutup di klik
        Challenge yang sama; ini pengaman lapis kedua. */
-    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 px-3 py-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Reel-in minigame">
+    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 ph-popup-shell backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Reel-in minigame">
       <div className="anim-pop-in ph-sheet relative flex max-h-full w-full min-w-0 max-w-md flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl p-3 pb-4">
         {/* kepala ringkas: nama+rarity, pola satu baris, waktu.
             Detail lain (ukuran, mutasi, hadiah, SEMPURNA,

@@ -743,7 +743,7 @@ function RodCard({ option, controller }: {
     </button>
   );
   return (
-    <div className="min-w-0 max-w-full">
+    <div className="ph-lazy-card min-w-0 max-w-full">
       <div className={`flex items-stretch gap-2.5 rounded-2xl border-2 p-2.5 ${
           equipped
             ? "border-[#f2b63c] bg-gradient-to-b from-[#fff8e1] to-[#ffefc4] shadow-[0_3px_0_rgba(176,125,0,0.45)]"

@@ -415,7 +415,7 @@ export function GuideRunner({ controller, topic, step, hidden,
       <div className="pointer-events-none fixed inset-x-0 z-[84] box-border flex w-full max-w-[100dvw] justify-center overflow-x-clip px-3"
         style={{
           top: "calc(env(safe-area-inset-top, 0px) + 176px)",
-          maxHeight: "calc(100dvh - env(safe-area-inset-top, 0px) - 188px)",
+          maxHeight: "calc(100dvh - env(safe-area-inset-top, 0px) - 176px - var(--ph-popup-margin-bottom))",
         }}
         role="dialog"
         aria-label={done

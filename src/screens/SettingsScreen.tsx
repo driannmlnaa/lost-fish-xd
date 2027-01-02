@@ -387,7 +387,7 @@ export function SettingsScreen({ controller, onClose,
   }, [close, copyrightOpen]);
 
   return (
-    <div className="anim-fade-in fixed inset-0 z-[55] grid place-items-center px-3 py-4"
+    <div className="anim-fade-in fixed inset-0 z-[55] grid place-items-center ph-popup-shell"
       role="dialog" aria-modal="true" aria-label={"Settings & Save"}>
       {/* Ketuk luar card menutup popup. Nama beda dari
           tombol X supaya X-nya sendiri yang terjangkau
@@ -424,7 +424,7 @@ export function SettingsScreen({ controller, onClose,
           resetToTop();
           requestAnimationFrame(resetToTop);
         }}
-        className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[430px] flex-col">
+        className="ph-settings-card anim-pop-in relative flex ph-popup-max-h w-full min-w-0 max-w-[430px] flex-col">
         {/* Cincin spiral buku catatan di tepi atas card. */}
         <div className="pointer-events-none absolute inset-x-0 -top-3 flex justify-between px-9"
           aria-hidden="true">

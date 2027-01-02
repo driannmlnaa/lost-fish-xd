@@ -81,7 +81,8 @@ check("tutorial pemain baru = Getting Started, selesai 99",
 /* Button menu solid, card background dihapus, pasir menyambung panel tanpa celah. */
 check("button menu solid biru, card background belakang dihapus",
   theme.includes(".ph-menu-bar {") &&
-  theme.includes("margin-top: -92px") &&
+  theme.includes(".ph-bottom-sheet {") &&
+  !theme.includes("margin-top: -92px") &&
   theme.includes("button menu jangan") &&
   theme.includes("linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%)") &&
   theme.includes("border: 2.5px solid #102a52") &&

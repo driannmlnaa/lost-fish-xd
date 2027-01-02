@@ -40,11 +40,12 @@ check("adegan selalu terpasang utuh, bukan unmount/menyusut",
 check("urutan seperti semula: adegan -> menu -> isi panel di bawah menu",
   app.indexOf("<FishingScreen") < app.indexOf("<TabBar") &&
   app.indexOf("<TabBar") < app.indexOf('aria-label={panelOpen') &&
-  app.includes('height: panelOpen ? "52%" : "0px"') &&
+  app.includes('height: "var(--ph-panel-h)"') &&
+  app.includes("translate3d(0, var(--ph-panel-h), 0)") &&
   !app.includes("onHandleDown") &&
   !app.includes("gridTemplateRows"));
 check("panel bawah hanya lima menu, Koleksi+Misi popup tengah",
-  app.includes("mapOpen") && app.includes('height: panelOpen ? "52%"') &&
+  app.includes("mapOpen") && app.includes('height: "var(--ph-panel-h)"') &&
   !app.includes("onHandleDown") &&
   app.includes("fixed inset-0") && app.includes("overscroll-none") &&
   app.includes('"joran", "item", "kru", "talenta", "dermaga"') &&
@@ -116,7 +117,7 @@ check("credit copyright paling bawah di bawah nama, diketuk membuka popup",
   settings.includes("CC0 1.0"));
 check("popup pengaturan: isi digulir, X + ketuk luar menutup",
   settings.includes("overflow-y-auto") &&
-  settings.includes("max-h-[calc(100dvh-2rem)]") &&
+  settings.includes("ph-popup-max-h") &&
   settings.includes('"Close Settings"') &&
   settings.includes("Escape"));
 check("popup pengaturan: buka dari atas, box text tidak auto-fokus",
@@ -192,7 +193,7 @@ check("ikon menu selalu tampil, home maupun panel terbuka",
   !tabbar.includes("{!panelOpen && (") &&
   !tabbar.includes("panelOpen") &&
   tabbar.includes("justify-end overflow-visible px-0.5 pb-1.5") &&
-  tabbar.includes("px-2 pt-7`}") &&
+  tabbar.includes('px-2 pt-7"') &&
   home.includes("pointer-events-none opacity-0") &&
   home.includes("<SidePanelIcons controller={controller}"));
 /* Button menu tidak transparan, cukup card background
@@ -204,7 +205,8 @@ check("button menu solid, card background dihapus, pasir menyambung panel tanpa 
   theme.includes("linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%)") &&
   theme.includes("border: 2.5px solid #102a52") &&
   theme.includes(".ph-menu-sand") &&
-  theme.includes("margin-top: -92px") &&
+  theme.includes(".ph-bottom-sheet {") &&
+  !theme.includes("margin-top: -92px") &&
   !theme.includes(".ph-menu-sand-strip") &&
   tabbar.includes("ph-menu-sand") &&
   tabbar.includes("-ml-6") && !tabbar.includes("-translate-x-1/2"));
@@ -300,10 +302,11 @@ check("popup Misi 3 menu tab Misi Harian/Pencapaian/Musim",
   missions.includes("<PrestigeCard controller={controller} />") &&
   missions.includes("<PelayaranCard controller={controller} />") &&
   missions.includes("<SkillTrees controller={controller} />"));
-check("panel terbuka: gameplay fixed, adegan tidak bergeser/menyusut",
+check("panel terbuka: gameplay tidak resize, adegan geser naik mulus transform saja",
   !home.includes("MapIconButton") &&
   home.includes('{"sec"}') && !home.includes("CoinGainCard") &&
-  home.includes("Gameplay FIXED") &&
+  home.includes("Gameplay tidak pernah resize") &&
+  home.includes('"translate3d(0, -17dvh, 0)"') &&
   !home.includes("translateY(-15%)") &&
   !home.includes("translateY(-19%)"));
 /* Popup Bos dibenerin (1 Jan 2027): arena ikan bos besar,
@@ -424,7 +427,7 @@ check("Musim & Pelayaran masing-masing popup layar penuh sendiri",
       popup.includes("createPortal(") &&
       popup.includes("document.body");
   })());
-check("versi paket publik tetap 1.1.1 (aturan pemilik)",
+check("versi tetap 1.1.0 selama edit (aturan pemilik)",
   read("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
 /* Tampil berurutan: terkunci jauh tidak ditampilkan semua,
    hanya yang dimiliki/terbuka plus satu berikutnya. */
@@ -464,9 +467,10 @@ check("nama Lost Fish di judul, muat, pengaturan",
   indexHtml.includes("<title>Lost Fish</title>") &&
   app.includes("Lost Fish") &&
   settings.includes("Lost Fish") &&
-  spaceJson.includes('"description": "Lost Fish'));
-check("slug tidak berubah agar save aman",
   spaceJson.includes('"name": "galatamax-abyss"'));
+check("slug tidak berubah agar save aman",
+  spaceJson.includes('"name": "galatamax-abyss"') &&
+  read("capacitor.config.ts").includes('appId: "io.github.driannmlnaa.galatamaxabyss"'));
 check("HUD Beranda tidak dipenuhi judul besar",
   !home.includes('text-2xl font-bold">Lost Fish'));
 

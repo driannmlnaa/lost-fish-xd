@@ -60,7 +60,7 @@ check("PopupCard portal ke body dua varian",
   (popup.match(/createPortal\(/g) ?? []).length >= 2 &&
   popup.includes("document.body"));
 check("card popup maks setinggi viewport, isi terpotong rapi",
-  popup.includes("max-h-[calc(100dvh-2rem)]") &&
+  popup.includes("ph-popup-max-h") && popup.includes("ph-popup-shell") &&
   popup.includes("flex-col overflow-hidden"));
 check("header judul terkunci di luar area gulir, membungkus",
   popup.includes("min-w-0 shrink-0 break-words px-14"));
@@ -72,13 +72,13 @@ check("isi scroll di dalam card, padding bawah lega",
 check("isi anak bawa gulir sendiri tetap padding bawah",
   popup.includes("flex-col overflow-hidden pb-3"));
 check("fullscreen: isi sisa tinggi + padding bawah aman",
-  popup.includes("pb-safe mx-auto mb-3") &&
+  popup.includes("mx-auto mb-3") &&
   popup.includes("flex-1 flex-col overflow-hidden px-3"));
 
 /* --- ConfirmDialog: judul/tombol terkunci, body scroll --- */
 const ui = src("src/components/Ui.tsx");
 check("ConfirmDialog maks setinggi viewport + portal",
-  ui.includes("max-h-[calc(100dvh-2rem)]") &&
+  ui.includes("ph-popup-max-h") && ui.includes("ph-popup-shell") &&
   ui.includes("createPortal("));
 check("ConfirmDialog body digulir, tombol terkunci bawah",
   ui.includes("overflow-y-auto overscroll-contain break-words pt-2") &&
@@ -92,13 +92,13 @@ check("Settings X z-30, isi scroll di dalam, padding bawah",
   settings.includes("z-30 grid h-14 w-14") &&
   settings.includes(
     "overflow-x-hidden overflow-y-auto overscroll-contain break-words px-4 pb-6") &&
-  settings.includes("max-h-[calc(100dvh-2rem)]"));
+  settings.includes("ph-popup-max-h") && settings.includes("ph-popup-shell"));
 
 const home = src("src/components/PixelHarborHome.tsx");
 check("popup Map portal ke body, header X terkunci z-30",
   home.includes("mapOpen && createPortal(") &&
   home.includes("z-30 grid h-11 w-11") &&
-  home.includes("max-h-[calc(100dvh-2rem)]"));
+  home.includes("ph-popup-max-h") && home.includes("ph-popup-shell"));
 
 const map = src("src/screens/MapScreen.tsx");
 check("isi Map scroll di dalam tanpa overflow-x",
@@ -116,7 +116,7 @@ check("menu Guides lewat PopupCard scroll",
 const modals = src("src/components/Modals.tsx");
 check("modal notation + konflik save portal, maks viewport, scroll",
   (modals.match(/createPortal\(/g) ?? []).length >= 2 &&
-  (modals.match(/max-h-\[calc\(100dvh-2rem\)\]/g) ?? []).length >= 2 &&
+  (modals.match(/ph-popup-max-h/g) ?? []).length >= 2 && (modals.match(/ph-popup-shell/g) ?? []).length >= 2 &&
   modals.includes("z-[60]"));
 
 const reel = src("src/components/ReelMinigame.tsx");
@@ -140,8 +140,20 @@ const app = src("src/App.tsx");
 check("wrapper Skill/Pet scroll terkandung",
   (app.match(/overscroll-contain px-4 pb-4 pt-1/g) ?? []).length === 2);
 
+/* Margin aman popup (screenshot Settings/Missions 2 Jan):
+   token 44px+safe-area atas/bawah, shell+max-h memakainya,
+   tidak ada shell popup lama py-4/100dvh-2rem tersisa. */
+const themeCss = src("src/theme.css");
+check("margin aman popup 44px+safe-area atas-bawah",
+  themeCss.includes("--ph-popup-margin-top: calc(env(safe-area-inset-top, 0px) + 44px)") &&
+  themeCss.includes("--ph-popup-margin-bottom: calc(env(safe-area-inset-bottom, 0px) + 44px)") &&
+  themeCss.includes(".ph-popup-shell") &&
+  themeCss.includes(".ph-popup-max-h") &&
+  guides.includes("var(--ph-popup-margin-bottom)") &&
+  reel.includes("ph-popup-shell"));
+
 /* Aturan pemilik: versi tidak dinaikkan untuk edit ini. */
-check("versi tetap 1.1.0",
+check("versi tetap 1.1.1",
   src("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
 
 console.log(`popup-android-test: ${passed} lolos, ${failed} gagal`);
