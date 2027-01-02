@@ -11,7 +11,8 @@ import {
 } from "../src/engine/actions";
 import {
   claimForgottenBait, forgottenCounter, questCompleted,
-  questReady, questRequirements, questUnlocked, totalLuck,
+  questReady, questRequirements, questRevealed, questUnlocked,
+  questZoneReached, totalLuck,
 } from "../src/engine/forgotten";
 import { FORGOTTEN_QUESTS } from "../src/data/forgottenQuests";
 import {
@@ -73,6 +74,37 @@ const small = (zoneIndex: number, patch: Partial<PendingCatch> = {}): PendingCat
   check("koleksi lama = misi 1 selesai",
     questCompleted(old, FORGOTTEN_QUESTS[0]!) &&
     questUnlocked(old, FORGOTTEN_QUESTS[1]!));
+}
+
+/* ??? di menu Misi: gambar + nama ikan/NPC hanya terbuka
+   sesudah zona misi (10/12/14/16) pernah dicapai; Pindah
+   Musim (zona terbuka reset) tidak menyembunyikan lagi. */
+{
+  const q = FORGOTTEN_QUESTS;
+  check("zona 9: misi 1 masih ???",
+    !questZoneReached(stateInZone(8), q[0]!));
+  check("zona 10: misi 1 terbuka, misi 2 masih ???",
+    questZoneReached(stateInZone(9), q[0]!) &&
+    !questZoneReached(stateInZone(9), q[1]!));
+  check("zona 12/14/16 membuka misi 2/3/4",
+    questZoneReached(stateInZone(11), q[1]!) &&
+    !questZoneReached(stateInZone(11), q[2]!) &&
+    questZoneReached(stateInZone(13), q[2]!) &&
+    !questZoneReached(stateInZone(13), q[3]!) &&
+    questZoneReached(stateInZone(15), q[3]!));
+  const prestiged = {
+    ...stateInZone(0), highestZoneEver: 14,
+  };
+  check("pernah zona 14 lalu Pindah Musim: misi 3 tetap terbuka, misi 4 ???",
+    questZoneReached(prestiged, q[2]!) &&
+    !questZoneReached(prestiged, q[3]!));
+  const owned = {
+    ...stateInZone(9),
+    collection: { "anak-pelayaran-kedua": 1 },
+  };
+  check("sudah punya ikannya (redeem/tester): terbuka walau zona belum tercatat",
+    questRevealed(owned, q[3]!) &&
+    !questRevealed(stateInZone(9), q[3]!));
 }
 
 /* Klaim Misi 1: serahan dikonsumsi (termurah dulu), umpan

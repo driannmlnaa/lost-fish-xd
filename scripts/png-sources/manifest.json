@@ -9,5 +9,11 @@
   "pixel-fisher/cooler-pixel.png": "1650bf8a63cbac3db16fedba8a5fa8bcf7c756b5f57194a67a1c7da42a5288bc",
   "pixel-fisher/pet-cat.png": "6cfaa6947860de4e567d36f52bf339ddc6ebf7df8658bf05a05dd2df78f162f9",
   "pixel-fisher/pet-seagull.png": "bd2635b34411ec0a62c21e2ed20c059b3e3f83b8e3236754063ade0fa78d5186",
-  "pixel-fisher/pet-seal.png": "5efe27ed7728ecba5ae64cf7c1e0297eff0c9f087a0a3e5b2d47bad2b5cb4d30"
+  "pixel-fisher/pet-seal.png": "5efe27ed7728ecba5ae64cf7c1e0297eff0c9f087a0a3e5b2d47bad2b5cb4d30",
+  "pixel-fisher/fisher-back-16bit.png": "6f563d4302cc74748d8c11837e3b2cb8c66696f82d085f4dfdf1b2854e069a11",
+  "pixel-fisher/fisher-hull-16bit.png": "32432cb0a41249b58d33b93d109f122c3dfd3ae85271083581e56269ff428d62",
+  "pixel-fisher/pet-cat-16bit.png": "b124fe77610c38ce31de5a33ddecbe165cfdbcf4ebcab303499df5feb6e60489",
+  "pixel-fisher/pet-seagull-epic.png": "b1c1794994ba94f854e0ecaa2254e326ef8edd08375361c294ca24fd72c885e5",
+  "pixel-fisher/pet-walrus-legendary.png": "17d3b3bfe51201ad4c34676b045754c7cb1ed0e3bf2f49e616e690f337bf32f9",
+  "pixel-fisher/voxel-boy.png": "d341f82fea8bd7fe716018d8dcdd9b26e86977d55432a89d6ac7f2ac3b497cf0"
 }

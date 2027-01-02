@@ -309,9 +309,11 @@ function ResetRow({ controller }: { controller: GameController }) {
 }
 
 export function SettingsScreen({ controller, onClose,
+  onOpenGuides,
   onCheckUpdate, updateChecking = false, updateMessage = null }: {
   controller: GameController;
   onClose?: () => void;
+  onOpenGuides?: () => void;
   onCheckUpdate?: () => void;
   updateChecking?: boolean;
   updateMessage?: string | null;
@@ -422,7 +424,7 @@ export function SettingsScreen({ controller, onClose,
           resetToTop();
           requestAnimationFrame(resetToTop);
         }}
-        className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full max-w-[430px] flex-col">
+        className="ph-settings-card anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[430px] flex-col">
         {/* Cincin spiral buku catatan di tepi atas card. */}
         <div className="pointer-events-none absolute inset-x-0 -top-3 flex justify-between px-9"
           aria-hidden="true">
@@ -435,13 +437,15 @@ export function SettingsScreen({ controller, onClose,
             layar/status bar di HP mana pun. */}
         <button type="button" onClick={close}
           aria-label={"Close Settings"}
-          className="ph-settings-close absolute right-2 top-2 z-10 grid h-14 w-14 place-items-center rounded-full">
+          className="ph-settings-close absolute right-2 top-2 z-30 grid h-14 w-14 place-items-center rounded-full">
           <X size={30} strokeWidth={3.5} />
         </button>
         <h2 className="font-game shrink-0 px-12 pb-1 pt-6 text-center text-[32px] font-bold leading-none tracking-wide">
           {"SETTINGS"}
         </h2>
-        <div ref={scrollRef} style={{ overflowAnchor: "none" }} className="min-h-0 flex-1 overflow-y-auto px-4 pb-5 pt-2">
+        {/* Header SETTINGS + X terkunci di atas; hanya isi
+            ini yang digulir, padding bawah lega. */}
+        <div ref={scrollRef} style={{ overflowAnchor: "none" }} className="min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain break-words px-4 pb-6 pt-2">
           <Ribbon>{"Sound"}</Ribbon>
           <VolumeRow
             label={"Music"}
@@ -491,13 +495,13 @@ export function SettingsScreen({ controller, onClose,
           />
           <div className="flex items-center gap-2 pt-3">
             <span className="min-w-0 flex-1">
-              <span className="font-game block text-base font-bold leading-tight">{"Menu Guide"}</span>
-              <span className="block text-xs text-[var(--dim)]">{"replay tutorial"}</span>
+              <span className="font-game block text-base font-bold leading-tight">{"Guides"}</span>
+              <span className="block text-xs text-[var(--dim)]">{"pick a topic, tap the real button"}</span>
             </span>
-            <button type="button" onClick={controller.replayTutorial}
-              aria-label={"Show menu guide, replay the tutorial from the start"}
+            <button type="button" onClick={onOpenGuides}
+              aria-label={"Open Guides menu, pick a topic to learn"}
               className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 px-4 py-2 text-base font-bold">
-              {"Show!"}
+              {"Open"}
             </button>
           </div>
 

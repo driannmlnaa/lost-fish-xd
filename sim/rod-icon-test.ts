@@ -61,30 +61,35 @@ check("rod boat buatan builder, bukan sprite kiriman, tangan nempel",
   !scene.includes("assets/pixel-fisher/rod.png") &&
   scene.includes("rodArtFor(gearId)") &&
   scene.includes("s.gear.equipped.joran") &&
-  scene.includes("Tangan nempel gagang") &&
+  scene.includes("menggenggam gagang persis di tengahnya") &&
   scene.includes("<FisherRod start={grip}"));
 check("pet adegan agak sedikit besar di dalam boat",
-  scene.includes("size={136}"));
-check("character pixel kiriman Andrian (topi biru-putih, tanpa mulut), tangan nempel rod",
-  scene.includes("Character duduk tanpa kaki") &&
+  scene.includes("size={168}"));
+check("character voxel referensi Andrian (rambut cokelat, jaket biru kaos putih, wajah cuman mata), tangan nempel rod",
+  scene.includes("wajah cuman mata") &&
   scene.includes("HAND_FORMS") && scene.includes("length: 50") &&
-  scene.includes("character-pixel.png") &&
-  scene.includes("width={225} height={384}") &&
+  scene.includes("layar segitiga") &&
+  scene.includes("voxel-boy.png") &&
+  scene.includes("rambut cokelat") &&
+  scene.includes("kaos putih") &&
+  !scene.includes("character-pixel.png") &&
   !scene.includes("#0e6ee9"));
 
 const reel = src("src/components/ReelMinigame.tsx");
-check("rod minigame memakai FisherRod yang sama",
-  reel.includes("shoulder={{ x: 78, y: 106 }} lift={snap.tension}"));
-check("tangan kepalan pixel rapat di gagang di bibir boat, character di dalam perahu tanpa mulut",
-  scene.includes("FIST_FRONT") && scene.includes("FIST_REAR") &&
-  scene.includes("ux * 17 * u") &&
-  !scene.includes("forearm(") &&
-  scene.includes("gripCell") && reel.includes("gripCell={1.45}") &&
-  !scene.includes("<ellipse cx={hx}"));
-check("rod pixel tebal meruncing + gagang berbalut + reel berspool",
-  scene.includes("blankCells") && scene.includes("15 * u") &&
-  scene.includes("96x128") &&
-  scene.includes("[-36, -9.5, 10, 16, 22]"));
+check("rod minigame memakai FisherRod yang sama, tanpa lengan",
+  reel.includes("<FisherRod") &&
+  reel.includes("gripCell={1.17}") &&
+  !reel.includes("shoulder"));
+check("dua tangan bulat rapat di gagang di bibir perahu, character di dalam perahu wajah cuman mata",
+  scene.includes("tangan-belakang") && scene.includes("tangan-utama") &&
+  !scene.includes("lengan-kiri") && !scene.includes("lengan-kanan") &&
+  scene.includes("cuman ada tangan aja") &&
+  scene.includes("gripCell") && reel.includes("gripCell={1.17}") &&
+  scene.includes("wajah cuman mata"));
+check("rod pixel meruncing gerak smooth + gagang berbalut + reel berspool",
+  scene.includes("blankPts") && scene.includes("13.5 * u") &&
+  scene.includes("[-38, -10, 12, 20]") &&
+  scene.includes('data-fisher-16bit="pixel-smooth"'));
 check("mekanik Echo jadi Blessing",
   src("src/data/gameData.ts").includes('name: "Cave Blessing"') &&
   src("src/components/PixelHarborHome.tsx")

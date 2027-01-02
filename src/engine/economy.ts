@@ -34,6 +34,9 @@ import type { BuyAmt, GameState } from "./types";
 
 export const up = (s: GameState, id: string): number => s.upgrades[id] ?? 0;
 
+/* Mentok 500: batas tiap talenta dan tiap jenis kru. */
+export const LEVEL_CAP = LIVE.levelCap;
+
 export const unlockedCount = (s: GameState): number => s.unlockedZoneIds.length;
 
 export const nextZone = (s: GameState) =>
@@ -416,13 +419,18 @@ export function maxAffordable(base: number, owned: number, coins: number): numbe
 export function generatorPurchase(
   g: GeneratorDef, owned: number, coins: number, amt: BuyAmt,
 ): { amount: number; cost: number; afford: boolean } {
+  /* Mentok 500 per jenis kru: x10/x100/Max berhenti tepat
+     di 500, yang sudah 500 tidak bisa dibeli lagi. */
+  const remaining = Math.max(0, LEVEL_CAP - owned);
+  if (remaining < 1) return { amount: 0, cost: 0, afford: false };
   if (amt === "max") {
-    const amount = maxAffordable(g.cost, owned, coins);
+    const amount = Math.min(maxAffordable(g.cost, owned, coins), remaining);
     if (amount < 1) return { amount: 0, cost: bulkCost(g.cost, owned, 1), afford: false };
     return { amount, cost: bulkCost(g.cost, owned, amount), afford: true };
   }
-  const cost = bulkCost(g.cost, owned, amt);
-  return { amount: amt, cost, afford: coins >= cost };
+  const amount = Math.min(amt, remaining);
+  const cost = bulkCost(g.cost, owned, amount);
+  return { amount, cost, afford: coins >= cost };
 }
 
 export const upgradeCost = (base: number, growth: number, level: number): number =>
@@ -438,10 +446,14 @@ export function upgradePurchase(
     for (let i = 0; i < n; i++) total += upgradeCost(u.cost, u.growth, level + i);
     return total;
   };
+  /* Mentok level 500: x10/x100/Max berhenti tepat di 500,
+     yang sudah 500 tidak bisa dinaikkan lagi. */
+  const remaining = Math.max(0, LEVEL_CAP - level);
+  if (remaining < 1) return { amount: 0, cost: 0, afford: false };
   if (amt === "max") {
     let amount = 0;
     let cost = 0;
-    while (amount < 10000) {
+    while (amount < remaining) {
       const next = upgradeCost(u.cost, u.growth, level + amount);
       if (cost + next > coins) break;
       cost += next;
@@ -450,8 +462,9 @@ export function upgradePurchase(
     if (amount < 1) return { amount: 0, cost: bulk(1), afford: false };
     return { amount, cost, afford: true };
   }
-  const cost = bulk(amt);
-  return { amount: amt, cost, afford: coins >= cost };
+  const amount = Math.min(amt, remaining);
+  const cost = bulk(amount);
+  return { amount, cost, afford: coins >= cost };
 }
 
 export const prestigeGain = (s: GameState): number => prestigeGainFor(s.runEarned);
@@ -577,6 +590,7 @@ export function anyGeneratorAffordable(s: GameState, amt: BuyAmt): boolean {
 
 export function anyUpgradeAffordable(s: GameState): boolean {
   return visibleUpgrades(s).some((u) =>
+    up(s, u.id) < LEVEL_CAP &&
     s.coins >= upgradeCost(u.cost, u.growth, up(s, u.id)));
 }
 
@@ -790,6 +804,7 @@ export function autoBuyChoice(s: GameState, amt: BuyAmt): AutoBuyChoice | null {
   if (autoBuyIncludesUpgrades(s)) {
     for (const u of UPGRADES) {
       const level = up(s, u.id);
+      if (level >= LEVEL_CAP) continue;
       const cost = upgradeCost(u.cost, u.growth, level);
       if (cost > spendable) continue;
       const hypo: GameState = {

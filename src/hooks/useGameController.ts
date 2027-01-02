@@ -23,7 +23,7 @@ import {
   setSound, setTutorialStep, setVolumes, tapZone, type ReelOutcome,
 } from "../engine/actions";
 import {
-  GOLDEN_INTERVAL_MIN_MS, GOLDEN_INTERVAL_SPREAD_MS,
+  GOLDEN_INTERVAL_MIN_MS, GOLDEN_INTERVAL_SPREAD_MS, LEVEL_CAP,
   autoBuyChoice, autoBuyIntervalMs, autoBuyUnlocked, autoCastIntervalMs,
   autoCastUnlocked, autoClaimUnlocked, autoPrestigeCooldownMs,
   autoPrestigeUnlocked, bossStatus, castMs,
@@ -1312,7 +1312,9 @@ export function useGameController() {
     const result = buyGenerator(s, id, buyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
-      showNotice(`You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
+      showNotice((s.generators[id] ?? 0) >= LEVEL_CAP
+        ? `${result.name} is already MAX (${LEVEL_CAP}).`
+        : `You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
       return;
     }
     gameStore.setState(result.state);
@@ -1328,13 +1330,15 @@ export function useGameController() {
     const result = buyUpgrade(s, id, buyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
-      showNotice(`You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
+      showNotice(result.level >= LEVEL_CAP
+        ? `${result.name} is already MAX level ${LEVEL_CAP}.`
+        : `You need ${fmt(result.cost - s.coins, s.notation)} more coins for ${result.name}.`, "upgrade");
       return;
     }
     gameStore.setState(result.state);
     beep(880, 0.1, 0, "triangle");
     beep(1319, 0.16, 0.07, "triangle");
-    showNotice(`${result.name} reached level ${result.level}!`, "upgrade");
+    showNotice(`${result.name} reached level ${result.level}${result.level >= LEVEL_CAP ? " (MAX)" : ""}!`, "upgrade");
     scheduleSave();
   }, [beep, buyAmt, scheduleSave, showNotice]);
 

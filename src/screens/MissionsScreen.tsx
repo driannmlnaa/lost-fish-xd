@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import {
-  ArrowLeft, CalendarDays, Check, Gem, Sparkles, Star, Trophy,
+  CalendarDays, Check, Gem, Sparkles, Star, Trophy,
 } from "lucide-react";
 import { ForgottenQuests } from "../components/ForgottenQuests";
 import {
@@ -487,21 +487,20 @@ export function MissionsScreen({ controller }: { controller: GameController }) {
     setTab(id);
     scrollRef.current?.scrollTo({ top: 0 });
   };
+  /* Tanpa tombol Back (permintaan Andrian 2 Jan 2027):
+     tutup popup cukup lewat X. Menu 4 tab DIKUNCI di atas,
+     di luar area gulir — bukan sticky di dalam guliran —
+     jadi menu tidak pernah bergerak naik menutupi tombol
+     X saat isi digulir; yang digulir hanya isi di bawah
+     menu. Jarak atas menu cukup di bawah X yang menjorok
+     sedikit dari baris judul, jadi tab Forgotten tidak
+     tertutup X. */
   return (
-    <div ref={scrollRef} className="ph-panel-scroll h-full overflow-y-auto px-3 pb-4">
-      <div className="mx-auto max-w-3xl">
-        <div className="flex items-center gap-2 pt-1">
-          <button type="button" onClick={controller.goBack}
-            aria-label="Back to the previous tab"
-            className="font-game flex min-h-11 items-center gap-1 ph-panel-soft ph-btn rounded-full px-3.5 py-2 text-sm font-bold ring-1 ring-[var(--border)]">
-            <ArrowLeft size={16} /> Back
-          </button>
-          <h2 className="sr-only">Missions & Season</h2>
-        </div>
+    <div className="flex h-full min-h-0 flex-col">
+      <h2 className="sr-only">Missions & Season</h2>
+      <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pt-2">
         <ClaimAllBar controller={controller} />
-        {/* 4 menu tab pemisah isi popup, nempel di atas saat
-            digulir (latar krem sama dengan card popup). */}
-        <div className="sticky top-0 z-10 -mx-3 mt-3 grid grid-cols-4 gap-1.5 bg-[#fff6e3] px-3 py-2"
+        <div className="mt-3 grid grid-cols-4 gap-1.5 pb-2"
           role="group" aria-label="Missions popup menu">
           {MISI_TABS.map(({ id, label, Icon }) => {
             const badge = badgeFor(id);
@@ -526,6 +525,10 @@ export function MissionsScreen({ controller }: { controller: GameController }) {
             );
           })}
         </div>
+      </div>
+      <div ref={scrollRef}
+        className="ph-panel-scroll min-h-0 min-w-0 flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-4">
+        <div className="mx-auto max-w-3xl">
         {tab === "harian" && <PeriodMissions controller={controller} />}
         {tab === "pencapaian" && (
           <>
@@ -543,6 +546,7 @@ export function MissionsScreen({ controller }: { controller: GameController }) {
             <SkillTrees controller={controller} />
           </>
         )}
+        </div>
       </div>
     </div>
   );

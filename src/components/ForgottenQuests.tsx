@@ -1,10 +1,10 @@
 import { Check, Lock, Sparkles } from "lucide-react";
+import { FORGOTTEN_PNG } from "../data/forgottenArt";
 import { FORGOTTEN_QUESTS } from "../data/forgottenQuests";
-import { fishById } from "../data/gameData";
 import {
-  questCompleted, questReady, questRequirements, questUnlocked,
+  questCompleted, questReady, questRequirements, questRevealed,
+  questUnlocked,
 } from "../engine/forgotten";
-import { FishShape } from "./FishShape";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
@@ -13,7 +13,13 @@ import { useGameSelector } from "../hooks/useGameStore";
    serahan, lemparan manual berikutnya di zona quest adalah
    cast penentu minigame ekstrem; gagal/mundur = umpan
    hancur + misi reset. Misi selesai bisa diulang buat
-   salinan ikan serahan misi berikutnya. */
+   salinan ikan serahan misi berikutnya.
+   Gambar ikannya PNG Forgotten kiriman Andrian yang sama
+   dengan Fish Index (data/forgottenArt) di tile hitam-abu,
+   bukan gambar kode. Sebelum pemain mencapai zona misi
+   itu (10/12/14/16), gambar + nama ikan/NPC (termasuk
+   nama umpan yang membocorkannya) ditampilkan sebagai
+   ??? saja; sesudah sampai zonanya baru terbuka. */
 
 export function ForgottenQuests({ controller }: {
   controller: GameController;
@@ -37,21 +43,39 @@ export function ForgottenQuests({ controller }: {
         const ready = questReady(state, quest);
         const armed = baitQuestId === quest.id;
         const reqs = questRequirements(state, quest);
-        const fish = fishById(quest.fishId);
+        /* Belum sampai zona misi ini (dan belum punya
+           ikannya): ??? saja. */
+        const revealed = questRevealed(state, quest);
+        const png = FORGOTTEN_PNG[quest.fishId];
+        const baitLabel = revealed ? quest.baitName : "???";
         return (
           <section key={quest.id}
-            aria-label={quest.title}
+            aria-label={revealed
+              ? quest.title
+              : `Forgotten mission ${quest.order}, reach Zone ${quest.zoneNumber} to reveal`}
             className={`ph-panel rounded-3xl p-3 ring-1 ${
               armed ? "ring-[#ffc93c]" : "ring-[var(--border)]"}`}>
             <div className="flex items-start gap-3">
-              <div className="grid shrink-0 place-items-center rounded-3xl bg-gradient-to-b from-[#2b1055] to-[#7597de] p-1.5 ring-1 ring-[#8fa3e8]">
-                <FishShape color={fish?.color ?? "#ffd60a"} size={64}
-                  shape={fish?.shape ?? "standar"}
-                  speciesId={quest.fishId} />
+              {/* Tile hitam-abu sama kayak card Forgotten di
+                  Fish Index, isinya PNG aslinya. */}
+              <div className="grid h-[76px] w-[76px] shrink-0 place-items-center rounded-3xl bg-[linear-gradient(180deg,#3f3f46_0%,#27272a_42%,#131315_100%)] p-1.5 ring-1 ring-[#d4d4d8]">
+                {revealed && png ? (
+                  <img src={png} alt="" aria-hidden="true"
+                    width={512} height={512} loading="lazy"
+                    decoding="async" draggable={false}
+                    className="h-full w-full select-none object-contain drop-shadow-[0_3px_5px_rgba(0,0,0,0.55)]" />
+                ) : (
+                  <span aria-hidden="true"
+                    className="font-game text-2xl font-bold tracking-wide text-[#d4d4d8]">
+                    ???
+                  </span>
+                )}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="font-game text-lg font-bold leading-tight">
-                  {quest.title}
+                  {revealed
+                    ? quest.title
+                    : `${quest.title.split(":")[0]}: ???`}
                 </p>
                 <p className="text-[13px] font-semibold text-[var(--dim)]">
                   Zone {quest.zoneNumber} • {quest.zoneName}
@@ -63,7 +87,7 @@ export function ForgottenQuests({ controller }: {
                       </span>
                     : armed
                       ? <span className="text-[#b45309]">
-                          {quest.baitName} armed!
+                          {baitLabel} armed!
                         </span>
                       : completed
                         ? <span className="inline-flex items-center gap-1 text-[#1d7a16]">
@@ -71,18 +95,29 @@ export function ForgottenQuests({ controller }: {
                           </span>
                         : <span className="text-[var(--dim)]">In progress</span>}
                 </p>
+                {!revealed && (
+                  <p className="pt-0.5 text-[12px] font-semibold text-[var(--dim)]">
+                    Reach Zone {quest.zoneNumber} to reveal this mission.
+                  </p>
+                )}
               </div>
             </div>
             <div className="mt-2 rounded-2xl bg-black/5 px-3 py-2">
-              <p className="font-game text-sm font-bold">
-                {quest.npcName}
-                <span className="font-semibold text-[var(--dim)]">
-                  {" "}— {quest.npcDesc}
-                </span>
-              </p>
-              <p className="pt-0.5 text-[13px] italic leading-snug text-[var(--dim)]">
-                “{quest.greeting}”
-              </p>
+              {revealed ? (
+                <>
+                  <p className="font-game text-sm font-bold">
+                    {quest.npcName}
+                    <span className="font-semibold text-[var(--dim)]">
+                      {" "}— {quest.npcDesc}
+                    </span>
+                  </p>
+                  <p className="pt-0.5 text-[13px] italic leading-snug text-[var(--dim)]">
+                    “{quest.greeting}”
+                  </p>
+                </>
+              ) : (
+                <p className="font-game text-sm font-bold">???</p>
+              )}
             </div>
             {unlocked && (
               <ul className="flex flex-col gap-1.5 pt-2.5">
@@ -130,8 +165,10 @@ export function ForgottenQuests({ controller }: {
               <button type="button"
                 disabled={!ready || !!baitQuestId}
                 aria-label={ready
-                  ? `Claim ${quest.baitName} from ${quest.npcName}`
-                  : `${quest.baitName} is not ready to claim yet`}
+                  ? revealed
+                    ? `Claim ${quest.baitName} from ${quest.npcName}`
+                    : "Claim the special bait"
+                  : `${baitLabel} is not ready to claim yet`}
                 onClick={() => controller.claimForgottenBait(quest.id)}
                 className={`font-game mt-3 min-h-12 w-full rounded-full px-4 py-2.5 font-bold ring-1 ${
                   ready && !baitQuestId
@@ -140,8 +177,8 @@ export function ForgottenQuests({ controller }: {
                 {baitQuestId
                   ? "Another special bait is already armed"
                   : ready
-                    ? `Claim ${quest.baitName}`
-                    : `Claim ${quest.baitName} (requirements not met)`}
+                    ? `Claim ${baitLabel}`
+                    : `Claim ${baitLabel} (requirements not met)`}
               </button>
             )}
           </section>

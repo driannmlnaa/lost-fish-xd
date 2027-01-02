@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
 import { ArrowUp, ChevronRight, Fish, Sparkles, X } from "lucide-react";
 import { WHATS_NEW } from "../data/version";
 import { fmt } from "../engine/format";
@@ -23,14 +24,14 @@ export function NoticeStack({ controller }: { controller: GameController }) {
       aria-live="polite">
       {controller.notices.map((notice) => (
         <div key={notice.id} role="status"
-          className={`${notice.leaving ? "anim-notice-out pointer-events-none" : "anim-pop-in pointer-events-auto"} ph-notice ${notice.kind === "mancing" ? "ph-notice-mancing" : notice.kind === "upgrade" ? "ph-notice-upgrade" : ""} flex max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 pr-1.5 text-sm font-semibold`}>
+          className={`${notice.leaving ? "anim-notice-out pointer-events-none" : "anim-pop-in pointer-events-auto"} ph-notice ${notice.kind === "mancing" ? "ph-notice-mancing" : notice.kind === "upgrade" ? "ph-notice-upgrade" : ""} flex w-full min-w-0 max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 pr-1.5 text-sm font-semibold`}>
           {notice.kind === "mancing" && (
             <Fish size={17} className="shrink-0 text-[#7ef0c1]" aria-hidden="true" />
           )}
           {notice.kind === "upgrade" && (
             <ArrowUp size={17} className="shrink-0 text-[#ffd23c]" aria-hidden="true" />
           )}
-          <span className="font-game min-w-0">{notice.text}</span>
+          <span className="font-game min-w-0 break-words">{notice.text}</span>
           <button type="button" aria-label="Close notification"
             onClick={() => controller.dismissNotice(notice.id)}
             className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
@@ -84,20 +85,24 @@ export function OfflineEarningBox({ controller, compact = false }: {
 export function NotationNoticeModal({ controller }: { controller: GameController }) {
   const seen = useGameSelector((s) => s.notationNoticeSeen, true);
   if (seen || controller.offlineGain > 0) return null;
-  return (
-    <div className="fixed inset-0 z-50 grid place-items-center bg-black/60 px-4">
-      <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Number abbreviation meanings changed">
-        <h2 className="font-game text-2xl font-bold">Abbreviations changed</h2>
-        <p className="pt-2 text-sm font-semibold text-[var(--dim)]">
+  /* Portal + aturan popup Android sama seperti PopupCard:
+     card maks setinggi viewport, judul/tombol terkunci,
+     isi digulir di dalam. */
+  return createPortal(
+    <div className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/60 px-3 py-4">
+      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5" role="dialog" aria-modal="true" aria-label="Number abbreviation meanings changed">
+        <h2 className="font-game min-w-0 shrink-0 break-words text-2xl font-bold leading-tight">Abbreviations changed</h2>
+        <p className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain break-words pt-2 text-sm font-semibold text-[var(--dim)]">
           K thousand • M million • B billion • T trillion • Qa, Qi, Sx…
         </p>
         <button type="button" aria-label="Got it, close the abbreviation notice"
           onClick={controller.dismissNotationNotice}
-          className="btn-sambal font-game min-h-11 mt-4 w-full rounded-full px-6 py-3 text-lg font-bold">
+          className="btn-sambal font-game min-h-11 mt-4 w-full shrink-0 whitespace-normal rounded-full px-6 py-3 text-lg font-bold leading-tight">
           Got it
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -199,25 +204,30 @@ export function WhatsNewBanner({ controller, hidden = false }: {
    terbaru. Tidak ada penggabungan diam-diam. */
 export function SaveConflictModal({ controller }: { controller: GameController }) {
   if (!controller.staleSession) return null;
-  return (
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-4"
+  /* Portal ke body + aturan popup Android: selalu di atas
+     popup lain (termasuk Season Skills fullscreen z-58),
+     card maks setinggi viewport, isi digulir di dalam,
+     tombol Reload terkunci di bawah tidak kepotong. */
+  return createPortal(
+    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 px-3 py-4"
       role="alertdialog" aria-modal="true"
       aria-label="Newer progress exists in another session">
-      <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5">
-        <h2 className="font-game text-2xl font-bold">
+      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
+        <h2 className="font-game min-w-0 shrink-0 break-words text-2xl font-bold leading-tight">
           Newer progress in another session
         </h2>
-        <p className="pt-2 text-sm text-[var(--dim)]">
+        <p className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain break-words pt-2 text-sm text-[var(--dim)]">
           Saving in this session has stopped so the newer progress
           is not overwritten. Reload to continue from the latest;
           this session's changes are not merged.
         </p>
         <button type="button" aria-label="Reload the latest progress"
           onClick={() => void controller.reloadLatest()}
-          className="btn-sambal font-game min-h-11 mt-4 w-full rounded-full px-6 py-3 text-lg font-bold">
+          className="btn-sambal font-game min-h-11 mt-4 w-full shrink-0 whitespace-normal rounded-full px-6 py-3 text-lg font-bold leading-tight">
           Reload
         </button>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

@@ -128,6 +128,20 @@ const coinOnce = redeemCode(base, coinDef.hash);
 const coinTwice = redeemCode(coinOnce.state, coinDef.hash);
 check("code hadiah lama tetap sekali klaim",
   coinOnce.ok && !coinTwice.ok && coinTwice.reason === "sudah");
+/* Code hadiah tetap baru (hash saja, teksnya tidak ditulis
+   di tes): 50 Qa koin + 25 permata, sekali per save. */
+const fixedDef = REDEEM_CODES.find(
+  (c) => c.effect === "coins" && c.minCoins === 50e15);
+const fixedOnce = fixedDef ? redeemCode(base, fixedDef.hash) : null;
+const fixedTwice = fixedDef && fixedOnce
+  ? redeemCode(fixedOnce.state, fixedDef.hash) : null;
+check("code hadiah tetap 50 Qa + 25 permata sekali per save",
+  !!fixedDef && fixedDef.gems === 25 && !fixedDef.repeatable &&
+  !!fixedOnce?.ok && fixedOnce.coins === 50e15 &&
+  fixedOnce.gems === 25 &&
+  fixedOnce.state.coins === base.coins + 50e15 &&
+  fixedOnce.state.gems === base.gems + 25 &&
+  !!fixedTwice && !fixedTwice.ok && fixedTwice.reason === "sudah");
 
 const oldSave = { ...freshState(1000) } as Record<string, unknown>;
 delete oldSave.indexTesterBackup;

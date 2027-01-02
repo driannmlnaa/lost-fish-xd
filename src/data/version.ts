@@ -1,27 +1,41 @@
 /* Versi game: satu sumber kebenaran buat tampilan
-   Pengaturan dan cek update. Paket publik ini versi
-   1.1.1 (selaras package.json dan Android versionName);
-   nomor versi hanya naik saat pemilik menyuruh
-   update/release berikutnya. */
+   Pengaturan dan cek update.
+
+   ATURAN PEMILIK (31 Des 2026): JANGAN naikkan nomor versi
+   setiap edit. Versi tetap 1.1.0 selama edit-edit berikutnya;
+   nomor versi hanya naik sekali saat Andrian menyuruh
+   update/release, jadi release berikutnya sesudah 1.1.0.
+   Saat itu naikkan versi ini bersamaan dengan tag Release
+   GitHub (mis. v1.1.1) dan paketnya. */
 export const GAME_VERSION = "1.1.1";
 
 /* Catatan pembaruan yang diumumkan banner di awal game:
    banner kecil tampil sekali per versi catatan ini, tombol
-   Selengkapnya membuka daftar lengkapnya. Untuk pengumuman
-   sesudahnya naikkan versi catatan + ganti daftarnya supaya
-   banner tampil lagi. */
+   Selengkapnya membuka daftar lengkapnya. Versi catatan
+   adalah versi update yang diumumkan (1.1.1); GAME_VERSION
+   tetap 1.1.0 sampai Andrian menyuruh update/release.
+   Saat release berikutnya, samakan GAME_VERSION dengan
+   versi ini; untuk pengumuman sesudahnya naikkan versi
+   catatan + ganti daftarnya supaya banner tampil lagi. */
 export const WHATS_NEW = {
   version: "1.1.1",
-  title: "Lebih Cepat, Lebih Seru",
+  title: "Faster, More Fun",
   items: [
-    "16 joran baru yang bisa dipilih dan digunakan",
-    "Joran karakter mengikuti joran yang dipakai",
-    "Harga joran dan peralatan lebih seimbang",
-    "Peta zona dapat digeser ke kanan dan kiri",
-    "Skill Musim dan Skill Pelayaran lebih mudah diakses",
-    "Kolom kode hadiah ditambahkan",
-    "Musik latar lebih halus",
-    "Optimasi tampilan",
+    "16 new rods to choose from and use",
+    "The character rod matches the rod you equip",
+    "Rod and gear prices are better balanced",
+    "The zone map can be dragged left and right",
+    "Season and Voyage skills are easier to reach",
+    "A gift code field was added",
+    "Smoother background music",
+    "Display optimization",
+    "Shorter buff descriptions",
+    "Fish list rebuilt in English: 126 zone fish with exact 1-in odds per fish",
+    "Rarity order: Common, Rare, Epic, Legendary, Mythic, Secret, Divine, Lost",
+    "Secret, Divine and Lost fish live in Zone 10-16",
+    "4 Forgotten fish outside the RNG pool: guaranteed cast in Zone 10, 12, 14 and 16",
+    "Every fish redrawn, prettier and shinier",
+    "Everything is now in English",
   ],
 } as const;
 

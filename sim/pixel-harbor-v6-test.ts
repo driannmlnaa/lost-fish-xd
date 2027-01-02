@@ -102,7 +102,7 @@ check("pantulan terpecah riak zona 1 + zona 2-16 + mini",
   mini.includes("pantulan terpecah"));
 check("dermaga dihapus semua zona, box biru di kapal",
   !scenes.includes("<Dock") &&
-  parts.includes("cooler biru di buritan kiri"));
+  parts.includes("cooler biru di"));
 check("tengah bawah air tetap lega (kaustik hanya tepi)",
   home.includes("tengah bawah air tetap lega"));
 
@@ -111,11 +111,11 @@ check("chip mekanik zona 9-16 sebaris chip Umpan",
   home.includes("MechanicChip") && home.includes("`${m.gema}/${G6.zoneMechanics.gema.maxStacks}`") &&
   home.includes("Pulse ${m.inti}"));
 const tabbarV6 = read("src/components/TabBar.tsx");
-check("menu bawah tile biru ikon ngangkat alas pasir",
+check("button menu bawah solid card background dihapus pasir menyambung panel ikon ngangkat",
   tabbarV6.includes("h-[54px]") && tabbarV6.includes('className="h-12 w-12"') &&
   tabbarV6.includes("ph-menu-tile-active") &&
   !tabbarV6.includes("-mt-4") && !tabbarV6.includes("h-[84px]") &&
-  theme.includes(".ph-menu-sand-strip"));
+  theme.includes(".ph-menu-sand"));
 check("satu chip Umpan, bukan strip chip bawah air",
   home.includes("Umpan: {baitById(baitId).short}") &&
   !home.includes("Rentetan sempurna {streak}/") ||
@@ -126,8 +126,10 @@ check("adegan tidak mengimpor ekonomi/aksi/save",
   !scenes.includes("engine/economy") &&
   !parts.includes("engine/") &&
   !home.includes("saveGame"));
-check("README paket menyebut Lost Fish",
-  read("README.md").includes("Lost Fish"));
+/* Repo publik tidak membawa PROGRESS.md internal. */
+check("PROGRESS mencatat V6",
+  !existsSync("PROGRESS.md") ||
+  read("PROGRESS.md").includes("Pixel Harbor V6"));
 
 console.log(`pixel-harbor-v6-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

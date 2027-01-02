@@ -118,7 +118,7 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
         : active
           ? `Close ${label} panel, back to full home`
           : `Open ${label} panel, angler stays visible above`}
-      data-tutorial={`tab-${id}`}
+      data-tutorial={`tab-${id}`} data-guide={`tab-${id}`}
       className={`ph-btn ph-menu-tile relative flex h-[54px] min-w-0 flex-col items-center justify-end overflow-visible px-0.5 pb-1.5 text-[11px] font-bold ${
         active ? "ph-menu-tile-active"
         : locked ? "opacity-75 saturate-50"
@@ -127,7 +127,10 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
           2 Jan 2027): ikon besar selalu tampil ngangkat
           keluar tile biru, di home maupun saat panel
           terbuka dan menu naik di atas isi panel. */}
-      <span className="ph-menu-icon pointer-events-none absolute -top-6 left-1/2 z-10 -translate-x-1/2">
+      {/* Tanpa transform di ikon: layer transform bikin
+          kotak terang/shadow di belakang ikon menu
+          (2 Jan 2027). Posisi tengah pakai margin saja. */}
+      <span className="ph-menu-icon pointer-events-none absolute -top-6 left-1/2 z-10 -ml-6">
         <Icon className="h-12 w-12" />
         {locked && (
           <Lock size={14} aria-hidden="true"
@@ -141,12 +144,17 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
 }
 
 /* Menu setara semua: lebar, tinggi tile, ikon, dan label sama
-   persis untuk kelimanya. Gayanya contoh menu game kiriman
-   Andrian: tile biru glossy tanpa card putih, ikon besar
-   ngangkat keluar di atas tile, pasir hanya strip alas di
-   bawah kotak menu (bukan background belakang menu).
-   Menu aktif tile-nya tetap biru sejajar menu lain (tidak naik),
-   outline kuning segala sisi.
+   persis untuk kelimanya. Button menu TIDAK transparan,
+   cukup card background di belakangnya yang dihapus
+   (koreksi Andrian 2 Jan 2027): tile biru glossy solid
+   seperti semula, di belakang barisan menu tidak ada
+   background ungu/biru/krem apa pun — adegan/air tembus
+   terlihat di sela-sela tombol; pasir menyambung langsung
+   ke halaman isi menu di bawahnya tanpa celah, tepi
+   atasnya sedikit lebih tinggi dari dasar button
+   sehingga button terlihat duduk di atas pasir.
+   Menu aktif solid biru lebih terang sejajar menu lain
+   (tidak naik), outline kuning segala sisi.
    Panel terbuka menu naik di atas isi panel (App) dengan
    ikon besar tetap tampil dan ruang ikon pt-7 tetap —
    tinggi menu tidak berubah saat panel membuka/menutup,
@@ -159,17 +167,19 @@ export function TabBar({ tab, buyAmt, onSelect, onLocked, atBottom = true }: {
   atBottom?: boolean;
 }) {
   return (
-    <nav className={`ph-menu-bar ${atBottom ? "pb-safe" : ""} relative z-20 w-full px-2 pt-7`}
+    <nav className={`ph-menu-bar ${atBottom ? "ph-menu-bar-bottom pb-safe" : ""} relative z-20 w-full px-2 pt-7`}
       aria-label="Game menu">
-      <div className="relative grid w-full min-w-0 grid-cols-5 items-stretch gap-1.5">
+      <div className="relative z-10 grid w-full min-w-0 grid-cols-5 items-stretch gap-1.5">
         {TABS.map(({ id, label, Icon }) => (
           <TabButton key={id} id={id} label={label} Icon={Icon}
             active={tab === id} buyAmt={buyAmt}
             onSelect={onSelect} onLocked={onLocked} />
         ))}
       </div>
-      {/* Pasir hanya alas strip di bawah kotak menu. */}
-      <div className={`ph-menu-sand-strip -mx-2 ${atBottom ? "ph-menu-sand-strip-bottom" : ""}`} aria-hidden="true" />
+      {/* Pasir di bawah button: tepi atasnya naik 14px di
+          belakang dasar button (button duduk di atas pasir),
+          bawahnya menyatu tanpa celah ke panel isi menu. */}
+      <div className="ph-menu-sand -mx-2" aria-hidden="true" />
     </nav>
   );
 }

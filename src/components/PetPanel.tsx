@@ -160,13 +160,13 @@ export function PetPanel({ controller }: { controller: GameController }) {
               {!progress ? (
                 <button type="button" aria-label={`Adopt ${def.name}`}
                   onClick={() => controller.adoptPet(def.id)}
-                  className={`font-game min-h-11 flex-1 rounded-full px-4 py-2 font-bold ring-1 ${
+                  className={`font-game min-h-11 min-w-0 flex-1 break-words rounded-full px-4 py-2 font-bold leading-tight ring-1 ${
                     coins >= adoptCost
                       ? "ph-nav-active ring-[#ffc93c]"
                       : "ph-panel-soft text-[var(--dim)] ring-[var(--border)]"}`}>
                   Adopt • {fmt(adoptCost, notation)} coins
                   {coins < adoptCost && (
-                    <span className="block text-[11px] font-semibold">
+                    <span className="block break-words text-[11px] font-semibold leading-tight">
                       {etaText(adoptCost, coins, effIncomePerSec(state))}
                     </span>
                   )}
@@ -176,26 +176,26 @@ export function PetPanel({ controller }: { controller: GameController }) {
                   {active ? (
                     <button type="button" aria-label={`Unequip ${def.name}`}
                       onClick={() => controller.unequipPet(def.id)}
-                      className="font-game btn-sell-all min-h-11 flex-1 whitespace-nowrap rounded-full px-4 py-2 font-bold">
+                      className="font-game btn-sell-all min-h-11 min-w-0 flex-1 whitespace-nowrap rounded-full px-4 py-2 font-bold">
                       Unequip
                     </button>
                   ) : (
                     <button type="button" aria-label={`Equip ${def.name}`}
                       onClick={() => controller.setActivePet(def.id)}
-                      className="font-game btn-jual min-h-11 flex-1 whitespace-nowrap rounded-full px-4 py-2 font-bold">
+                      className="font-game btn-jual min-h-11 min-w-0 flex-1 whitespace-nowrap rounded-full px-4 py-2 font-bold">
                       Equip
                     </button>
                   )}
                   {progress.level < G8.pet.maxLevel ? (
                     <button type="button" aria-label={`Level up ${def.name}`}
                       onClick={() => controller.levelUpPet(def.id)}
-                      className={`font-game min-h-11 flex-1 whitespace-nowrap rounded-full px-4 py-2 font-bold ring-1 ${
+                      className={`font-game min-h-11 min-w-0 flex-1 break-words rounded-full px-4 py-2 font-bold leading-tight ring-1 ${
                         coins >= levelCost
                           ? "ph-nav-active ring-[#ffc93c]"
                           : "ph-panel-soft text-[var(--dim)] ring-[var(--border)]"}`}>
                       Lv Up • {fmt(levelCost, notation)}
                       {coins < levelCost && (
-                        <span className="block text-[11px] font-semibold">
+                        <span className="block break-words text-[11px] font-semibold leading-tight">
                           {etaText(levelCost, coins, effIncomePerSec(state))}
                         </span>
                       )}

@@ -8,6 +8,7 @@ import {
   BottomSheet, ConfirmDialog, EmptyState, FilterChips,
 } from "../components/Ui";
 import { rarityFrameClass } from "../data/art";
+import { FORGOTTEN_PNG } from "../data/forgottenArt";
 import { effIncomePerSec } from "../engine/economy";
 import { etaText } from "../engine/ux";
 import { G8, aquariumSlotsFor } from "../data/balance";
@@ -175,6 +176,92 @@ function SpecimenRow({
   );
 }
 
+/* Backpack grid tile kecil rapi ala Fish It (permintaan
+   Andrian 2 Jan 2027, referensi layout tas Fish It): ikan
+   yang sama (spesies + rarity + mutasi sama) digabung jadi
+   satu tile dengan badge jumlah ×N, tersusun baris-baris
+   rapi di tray gelap. Ketuk tile membuka detail grup:
+   tiap spesimen tetap bisa difavoritkan/dipajang/dijual/
+   dilepas satu-satu dari sana. */
+type SpecimenAction = {
+  label: string; aria: string; onClick: () => void; danger?: boolean;
+};
+type BackpackGroup = {
+  key: string;
+  specimens: Specimen[];
+  firstIndex: number;
+};
+const backpackGroupKey = (specimen: Specimen): string =>
+  `${specimen.fishId}|${specimen.rarityId}|${specimen.mutationId ?? ""}`;
+
+/* Gambar spesimen: 4 Forgotten memakai PNG kiriman Andrian
+   yang sama dengan Fish Index/menu Misi, sisanya sprite
+   pixel FishShape. */
+function SpecimenArt({ specimen, size }: { specimen: Specimen; size: number }) {
+  const png = FORGOTTEN_PNG[specimen.fishId];
+  if (png) {
+    return (
+      <img src={png} alt="" draggable={false} loading="lazy"
+        width={size} height={size}
+        className="shrink-0 select-none object-contain"
+        style={{ width: size, height: size }} />
+    );
+  }
+  const fish = fishById(specimen.fishId);
+  return (
+    <FishShape color={fish?.color ?? "#ffc93c"} size={size}
+      shape={fish?.shape ?? "standar"} mutation={specimen.mutationId}
+      speciesId={specimen.fishId} />
+  );
+}
+
+function BackpackTile({ group, onOpen }: {
+  group: BackpackGroup; onOpen: () => void;
+}) {
+  const best = group.specimens[0]!;
+  const rarity = rarityById(best.rarityId);
+  const count = group.specimens.length;
+  const hasFavorite = group.specimens.some((x) => x.favorite);
+  const hasRecord = group.specimens.some((x) => x.record);
+  const name = specimenLabel(best);
+  return (
+    <button type="button" onClick={onOpen}
+      aria-label={`${name}, ${rarity.symbol} ${rarity.name}${best.mutationId ? `, ${mutationById(best.mutationId).name} mutation` : ""}, ${count} in backpack. Open details`}
+      title={name}
+      className="ph-btn relative aspect-square min-w-0 overflow-hidden rounded-[10px] text-left"
+      style={{
+        background: `linear-gradient(165deg, ${rarity.color}59 0%, #14404f 55%, #0b2a38 100%)`,
+        boxShadow: `inset 0 0 0 1.5px ${rarity.color}b3, inset 0 -10px 14px rgba(0,0,0,0.35)`,
+      }}>
+      <span className="absolute left-1 top-0.5 flex items-center gap-0.5 text-[10px] font-black leading-none"
+        style={{ color: rarity.color }} aria-hidden="true">
+        {rarity.symbol}
+        {hasFavorite && <span className="text-[#ff5d8f]">♥</span>}
+        {hasRecord && <span className="text-[#ffc93c]">★</span>}
+      </span>
+      {count > 1 && (
+        <span className="font-game absolute right-1 top-1 rounded-md bg-black/60 px-1 py-px text-[10px] font-black leading-none text-white"
+          aria-hidden="true">
+          ×{count}
+        </span>
+      )}
+      {best.mutationId && (
+        <span className="absolute bottom-4 left-1 text-[10px] font-black leading-none text-white drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]"
+          aria-hidden="true">
+          {mutationById(best.mutationId).symbol}
+        </span>
+      )}
+      <span className="absolute inset-0 flex items-center justify-center pb-3.5">
+        <SpecimenArt specimen={best} size={46} />
+      </span>
+      <span className="absolute inset-x-0 bottom-0 truncate bg-gradient-to-t from-black/70 to-transparent px-1 pb-0.5 pt-2 text-center text-[9px] font-bold leading-tight text-white"
+        aria-hidden="true">
+        {name}
+      </span>
+    </button>
+  );
+}
+
 export function DermagaScreen({ controller }: { controller: GameController }) {
   /* Pet bukan lagi menu Dock: popup sendiri dari ikon Pet
      di atas Index (components/PetPanel.tsx). */
@@ -189,6 +276,8 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
     "semua" | "favorit" | "rekor" | "mutasi" | "epik">("semua");
   const [basketSort, setBasketSort] = useState<
     "urutan" | "nilai" | "rarity" | "berat">("urutan");
+  /* Tile backpack yang sedang dibuka detail grupnya. */
+  const [openGroupKey, setOpenGroupKey] = useState<string | null>(null);
   const [recipeFilter, setRecipeFilter] = useState<
     "semua" | "bisa" | "punya">("semua");
   const [recipeInfo, setRecipeInfo] = useState<string | null>(null);
@@ -226,6 +315,14 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
   const objective = useGameSelector((s) => nextSystemObjective(s), "");
   const state = useGameSelector((s) => s, null);
   const quote = useMemo(() => marketQuote(now, 0), [now]);
+  /* Grup tile yang dibuka sudah habis (semua dijual/dilepas/
+     dipajang): tutup detailnya, jangan tampilkan grup kosong. */
+  useEffect(() => {
+    if (openGroupKey && systems &&
+        !systems.inventory.some((x) => backpackGroupKey(x) === openGroupKey)) {
+      setOpenGroupKey(null);
+    }
+  }, [openGroupKey, systems]);
 
   if (!systems || !state) return null;
 
@@ -247,6 +344,48 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
       label: verb === "jual" ? "Yes, sell this specimen" : "Yes, release this specimen",
       run,
     });
+  };
+
+  /* Aksi satu spesimen backpack (dipakai detail grup tile):
+     favorit, pajang, jual, lepas — favorit/rekor/langka
+     selalu konfirmasi dulu sebelum jual/lepas. */
+  const backpackActions = (specimen: Specimen): SpecimenAction[] => {
+    const protectedSpecimen = specimenProtected(specimen);
+    const actions: SpecimenAction[] = [
+      {
+        label: specimen.favorite ? "♥ Favorite" : "Favorite",
+        aria: `${specimen.favorite ? "Remove favorite" : "Mark as favorite"} ${specimenLabel(specimen)}`,
+        onClick: () => controller.toggleFavorite(specimen.uid, false),
+      },
+    ];
+    if (systems.aquarium.level > 0) {
+      actions.push({
+        label: "Display",
+        aria: `Display ${specimenLabel(specimen)} in the aquarium`,
+        onClick: () => controller.displaySpecimen(specimen.uid),
+      });
+    }
+    if (systems.market.level > 0) {
+      actions.push({
+        label: `Sell ${fmt(specimenMarketValue(specimen, now), notation)}`,
+        aria: `Sell ${specimenLabel(specimen)} at the market`,
+        danger: protectedSpecimen,
+        onClick: () => protectedSpecimen
+          ? confirmProtected(specimen, "jual",
+              () => controller.sellSpecimen(specimen.uid, true))
+          : controller.sellSpecimen(specimen.uid, false),
+      });
+    }
+    actions.push({
+      label: "Release",
+      aria: `Release ${specimenLabel(specimen)} back into the water`,
+      danger: true,
+      onClick: () => protectedSpecimen
+        ? confirmProtected(specimen, "lepas",
+            () => controller.releaseSpecimen(specimen.uid, true))
+        : controller.releaseSpecimen(specimen.uid, false),
+    });
+    return actions;
   };
 
   /* Label jangan kebalik: mode "jual" = Auto Sell (tiap
@@ -416,24 +555,15 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 ]} />
             </div>
             {(() => {
-              const visible = systems.inventory
+              const filtered = systems.inventory
                 .map((specimen, index) => ({ specimen, index }))
                 .filter(({ specimen }) =>
                   basketFilter === "semua" ? true
                   : basketFilter === "favorit" ? specimen.favorite
                   : basketFilter === "rekor" ? specimen.record
                   : basketFilter === "mutasi" ? !!specimen.mutationId
-                  : rarityIndex(specimen.rarityId) >= 2)
-                .sort((a, b) =>
-                  basketSort === "nilai"
-                    ? b.specimen.baseValue - a.specimen.baseValue
-                    : basketSort === "rarity"
-                      ? rarityIndex(b.specimen.rarityId) -
-                        rarityIndex(a.specimen.rarityId)
-                      : basketSort === "berat"
-                        ? b.specimen.weightKg - a.specimen.weightKg
-                        : a.index - b.index);
-              if (visible.length === 0) {
+                  : rarityIndex(specimen.rarityId) >= 2);
+              if (filtered.length === 0) {
                 return (
                   <div className="pt-2">
                     <EmptyState title="No specimens match this filter"
@@ -443,49 +573,64 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                   </div>
                 );
               }
+              /* Ikan sama (spesies + rarity + mutasi) digabung
+                 satu tile xN, baris-baris rapi ala tas Fish It.
+                 Di dalam grup spesimen terbaik (nilai tertinggi)
+                 jadi wakil tile + urutan pertama detailnya. */
+              const byKey = new Map<string, BackpackGroup>();
+              for (const { specimen, index } of filtered) {
+                const key = backpackGroupKey(specimen);
+                const group = byKey.get(key);
+                if (group) group.specimens.push(specimen);
+                else byKey.set(key, { key, specimens: [specimen], firstIndex: index });
+              }
+              const groups = [...byKey.values()];
+              for (const group of groups) {
+                group.specimens.sort((a, b) => b.baseValue - a.baseValue);
+              }
+              const bestValue = (g: BackpackGroup) =>
+                g.specimens[0]?.baseValue ?? 0;
+              const bestWeight = (g: BackpackGroup) =>
+                Math.max(...g.specimens.map((x) => x.weightKg));
+              groups.sort((a, b) =>
+                basketSort === "nilai"
+                  ? bestValue(b) - bestValue(a)
+                  : basketSort === "rarity"
+                    ? rarityIndex(b.specimens[0]!.rarityId) -
+                        rarityIndex(a.specimens[0]!.rarityId) ||
+                      bestValue(b) - bestValue(a)
+                    : basketSort === "berat"
+                      ? bestWeight(b) - bestWeight(a)
+                      : a.firstIndex - b.firstIndex);
+              /* Slot kosong melengkapi baris terakhir (minimal
+                 dua baris) supaya tray terasa tas beneran.
+                 Grid 5 kolom di HP, 6 kolom di layar lebar:
+                 hitung kebutuhan dua-duanya, slot ekstra
+                 disembunyikan per breakpoint. */
+              const padFor = (cols: number) => Math.max(cols * 2,
+                Math.ceil(groups.length / cols) * cols) - groups.length;
+              const emptyPhone = padFor(5);
+              const emptyWide = padFor(6);
+              const emptySlots = Math.max(emptyPhone, emptyWide);
               return (
-                <div className="mt-2 flex flex-col gap-1.5">
-                  {visible.map(({ specimen }) => {
-                    const protectedSpecimen = specimenProtected(specimen);
-                    const actions: { label: string; aria: string; onClick: () => void; danger?: boolean }[] = [
-                      {
-                        label: specimen.favorite ? "♥ Favorite" : "Favorite",
-                        aria: `${specimen.favorite ? "Remove favorite" : "Mark as favorite"} ${specimenLabel(specimen)}`,
-                        onClick: () => controller.toggleFavorite(specimen.uid, false),
-                      },
-                    ];
-                    if (systems.aquarium.level > 0) {
-                      actions.push({
-                        label: "Display",
-                        aria: `Display ${specimenLabel(specimen)} in the aquarium`,
-                        onClick: () => controller.displaySpecimen(specimen.uid),
-                      });
-                    }
-                    if (systems.market.level > 0) {
-                      actions.push({
-                        label: `Sell ${fmt(specimenMarketValue(specimen, now), notation)}`,
-                        aria: `Sell ${specimenLabel(specimen)} at the market`,
-                        danger: protectedSpecimen,
-                        onClick: () => protectedSpecimen
-                          ? confirmProtected(specimen, "jual",
-                              () => controller.sellSpecimen(specimen.uid, true))
-                          : controller.sellSpecimen(specimen.uid, false),
-                      });
-                    }
-                    actions.push({
-                      label: "Release",
-                      aria: `Release ${specimenLabel(specimen)} back into the water`,
-                      danger: true,
-                      onClick: () => protectedSpecimen
-                        ? confirmProtected(specimen, "lepas",
-                            () => controller.releaseSpecimen(specimen.uid, true))
-                        : controller.releaseSpecimen(specimen.uid, false),
-                    });
-                    return (
-                      <SpecimenRow key={specimen.uid} specimen={specimen}
-                        notation={notation} actions={actions} />
-                    );
-                  })}
+                <div className="mt-2.5 rounded-2xl bg-[#0d2f3f] p-2 shadow-[inset_0_2px_10px_rgba(0,0,0,0.45)] ring-1 ring-[#0a2431]">
+                  <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-6"
+                    role="group"
+                    aria-label={`Backpack contents, ${filtered.length} fish in ${groups.length} stacks`}>
+                    {groups.map((group) => (
+                      <BackpackTile key={group.key} group={group}
+                        onOpen={() => setOpenGroupKey(group.key)} />
+                    ))}
+                    {Array.from({ length: emptySlots }, (_, i) => (
+                      <div key={`empty-${i}`} aria-hidden="true"
+                        className={`aspect-square rounded-[10px] bg-white/[0.04] shadow-[inset_0_0_0_1px_rgba(255,255,255,0.07)] ${
+                          i < emptyPhone ? "" : "hidden sm:block"} ${
+                          i < emptyWide ? "" : "sm:hidden"}`} />
+                    ))}
+                  </div>
+                  <p className="pt-1.5 text-center text-[10px] font-semibold text-white/55">
+                    {filtered.length} fish • {groups.length} stacks — tap a tile for details
+                  </p>
                 </div>
               );
             })()}
@@ -1004,6 +1149,87 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
         </div>
       ))}
       </div>
+      {/* Detail grup tile backpack: ringkasan stack + tiap
+          spesimen dengan aksinya sendiri. Grup dihitung dari
+          isi backpack terkini, jadi menjual satu langsung
+          mengurangi daftar tanpa menutup detail. */}
+      {openGroupKey && (() => {
+        const specimens = systems.inventory
+          .filter((x) => backpackGroupKey(x) === openGroupKey)
+          .sort((a, b) => b.baseValue - a.baseValue);
+        if (specimens.length === 0) return null;
+        const best = specimens[0]!;
+        const rarity = rarityById(best.rarityId);
+        const totalValue = specimens.reduce((sum, x) => sum + x.baseValue, 0);
+        const weights = specimens.map((x) => x.weightKg);
+        const minWeight = Math.min(...weights);
+        const maxWeight = Math.max(...weights);
+        return (
+          <BottomSheet
+            title={specimens.length > 1
+              ? `${specimenLabel(best)} ×${specimens.length}`
+              : specimenLabel(best)}
+            onClose={() => setOpenGroupKey(null)}>
+            <div className="flex flex-col items-center text-center">
+              <SpecimenArt specimen={best} size={110} />
+              <p className="font-game pt-1 text-lg font-bold" style={{ color: rarity.color }}>
+                {rarity.symbol} {rarity.name}
+                {best.mutationId
+                  ? ` • ${mutationById(best.mutationId).symbol} ${mutationById(best.mutationId).name} mutation ×${mutationById(best.mutationId).valueMult}`
+                  : ""}
+              </p>
+            </div>
+            <div className="grid gap-1.5 pt-3 text-sm">
+              <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
+                <span className="text-[var(--dim)]">In backpack</span>
+                <b>×{specimens.length}</b>
+              </p>
+              <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
+                <span className="text-[var(--dim)]">Weight</span>
+                <b>{minWeight === maxWeight
+                  ? `${maxWeight.toFixed(1)} kg`
+                  : `${minWeight.toFixed(1)}–${maxWeight.toFixed(1)} kg`}</b>
+              </p>
+              <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
+                <span className="text-[var(--dim)]">Total base value</span>
+                <b>{fmt(totalValue, notation)} coins</b>
+              </p>
+            </div>
+            <div className="flex flex-col gap-1.5 pt-3">
+              {specimens.map((specimen) => (
+                <div key={specimen.uid}
+                  className="ph-panel-soft rounded-2xl px-3 py-2 ring-1 ring-[var(--border)]">
+                  <p className="text-sm font-bold leading-tight">
+                    {specimen.weightKg.toFixed(1)} kg
+                    {specimen.favorite && <span className="text-[#ff5d8f]"> ♥ favorite</span>}
+                    {specimen.record && <span className="text-[#ffc93c]"> RECORD</span>}
+                  </p>
+                  <p className="text-[11px] text-[var(--dim)]">
+                    {zoneNameOf(specimen.zoneId)} • {fmt(specimen.baseValue, notation)} coins
+                  </p>
+                  <div className="flex flex-wrap gap-1.5 pt-2">
+                    {backpackActions(specimen).map((action) => (
+                      <button key={action.label} type="button" aria-label={action.aria}
+                        onClick={action.onClick}
+                        className={`font-game min-h-11 rounded-full px-3.5 py-2 text-sm font-bold ring-1 ${
+                          action.danger
+                            ? "bg-[#ff5d5d]/15 text-[#ff9d9d] ring-[#ff5d5d]/50"
+                            : "ph-panel-soft ring-[var(--border)]"}`}>
+                        {action.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+            <p className="pt-3 text-sm text-[var(--dim)]">
+              One use only per fish: display, cook, sell, or release.
+              Favorites/records always ask for confirmation and are
+              never sold by Sell All.
+            </p>
+          </BottomSheet>
+        );
+      })()}
       {pendingConfirm && (
         <ConfirmDialog
           title={pendingConfirm.title}

@@ -56,7 +56,8 @@ export const LIVE = {
     { id: "samudra-bintang", mult: 500000, cost: 120000000000000000 },
   ] as const,
 
-  /* Pembantu otomatis live (9 jenis): cost dasar + cps dasar.
+  /* Pembantu otomatis live (9 jenis, mentok 500 per jenis):
+     cost dasar + cps dasar.
      Harga unit berikutnya = cost x genGrowth^dimiliki. */
   generators: [
     { id: "kucing", cost: 45, cps: 1 },
@@ -71,8 +72,15 @@ export const LIVE = {
   ] as const,
   genGrowth: 1.15,
 
-  /* Upgrade live (6 jenis, tanpa batas level): harga level berikut
-     = cost x growth^level. */
+  /* Mentok 500 (permintaan Andrian 2 Jan 2027): tiap talenta
+     dan tiap jenis kru berhenti di 500. Beli x10/x100/Max
+     berhenti tepat di 500, save lama di atas 500 dipotong
+     ke 500 saat dimuat. Pet/fasilitas tetap mentok lebih
+     rendah sesuai desainnya (30/12/15/10). */
+  levelCap: 500,
+
+  /* Upgrade live (6 jenis, mentok level 500): harga level
+     berikut = cost x growth^level. */
   upgrades: [
     { id: "joran", cost: 40, growth: 1.9 },
     { id: "umpan", cost: 300, growth: 2.15 },

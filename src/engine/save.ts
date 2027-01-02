@@ -1,5 +1,5 @@
 import {
-  G8, GF, GH, aquariumSlotsFor, isBaitId,
+  G8, GF, GH, LIVE, aquariumSlotsFor, isBaitId,
 } from "../data/balance";
 import {
   EXPEDITION_FISH, EXPEDITION_ROUTES, EXPEDITION_SUPPLIES,
@@ -215,7 +215,8 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
       if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
         return `The "${field}" field in the save is invalid.`;
       }
-      if (keep(key)) out[key] = Math.floor(value);
+      /* Mentok 500: save lama di atas 500 dipotong ke 500. */
+      if (keep(key)) out[key] = Math.min(LIVE.levelCap, Math.floor(value));
     }
     s[field] = out;
     return null;

@@ -59,6 +59,10 @@ export const REDEEM_CODES: readonly RedeemCodeDef[] = [
   { hash: "4b9284748ebefb6a6077405f89e12a55d7e62623007243e1d60db2218788e98b",
     effect: "index-full", cpsMinutes: 0, minCoins: 0, gems: 0,
     repeatable: true },
+  /* Hadiah tetap 50 Qa koin + 25 permata, sekali per save. */
+  { hash: "fd2e661117ad06d0704bf8aa90169ec3374812de488e5462d2908a145852853f",
+    effect: "coins", cpsMinutes: 0, minCoins: 50e15, gems: 25,
+    repeatable: false },
 ];
 
 /* Samakan ketikan pemain: huruf besar, tanpa spasi/strip,

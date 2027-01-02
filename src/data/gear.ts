@@ -13,7 +13,7 @@
    loadout terbaik dibatasi tes sim/g7-test.ts.
    Slot lain tetap starter gratis + dua alternatif gaya dengan
    kelebihan DAN kekurangan. Upgrade Joran/Umpan/Reel level
-   tetap level kekuatan tanpa batas di atas peralatan ini. */
+   tetap level kekuatan (mentok 500) di atas peralatan ini. */
 
 import { G7, V1_ZONES } from "./balance";
 import type { RarityId } from "./gameData";

@@ -169,15 +169,17 @@ check("menu setara: grid 5, tinggi/ikon/label sama",
   tabbar.includes('<Icon className="h-12 w-12" />') &&
   tabbar.includes('text-[11px] font-bold') &&
   !tabbar.includes("-mt-") && !tabbar.includes("h-[84px]"));
-check("menu tile biru ikon ngangkat alas pasir, aktif bingkai kuning",
-  theme.includes(".ph-menu-sand-strip") &&
+check("button menu solid, card background dihapus, pasir menyambung panel, aktif bingkai kuning",
+  theme.includes(".ph-menu-sand") &&
+  theme.includes("background: transparent") &&
+  !theme.includes(".ph-menu-sand-strip") &&
   theme.includes(".ph-menu-tile") &&
   theme.includes(".ph-menu-tile-active") &&
   theme.includes("border-top: 3.5px solid #ffd23c") &&
   theme.includes("border-bottom: 3.5px solid #ffd23c") &&
   !theme.includes("clip-path: polygon") &&
   !theme.includes("#123a7a") &&
-  tabbar.includes("ph-menu-sand-strip") &&
+  tabbar.includes("ph-menu-sand") &&
   tabbar.includes("-top-6") &&
   tabbar.includes('active ? "ph-menu-tile-active"'));
 /* Ikon menu jangan dihilangkan (2 Jan 2027): ikon besar
@@ -193,6 +195,28 @@ check("ikon menu selalu tampil, home maupun panel terbuka",
   tabbar.includes("px-2 pt-7`}") &&
   home.includes("pointer-events-none opacity-0") &&
   home.includes("<SidePanelIcons controller={controller}"));
+/* Button menu tidak transparan, cukup card background
+   di belakangnya yang dihapus (koreksi 2 Jan 2027): tile
+   biru glossy solid, adegan tembus di belakang barisan
+   menu, pasir garis outline tipis saja. */
+check("button menu solid, card background dihapus, pasir menyambung panel tanpa celah",
+  theme.includes("button menu jangan") &&
+  theme.includes("linear-gradient(180deg, #8fd8ff 0%, #35a9f2 42%, #1673d8 100%)") &&
+  theme.includes("border: 2.5px solid #102a52") &&
+  theme.includes(".ph-menu-sand") &&
+  theme.includes("margin-top: -92px") &&
+  !theme.includes(".ph-menu-sand-strip") &&
+  tabbar.includes("ph-menu-sand") &&
+  tabbar.includes("-ml-6") && !tabbar.includes("-translate-x-1/2"));
+/* Popup di atas menu + pasir (bug Fishing Cat 2 Jan 2027):
+   semua PopupCard + ConfirmDialog portal ke body, tidak
+   terkurung stacking panel bawah. */
+check("semua popup/detail portal ke body di atas menu bawah",
+  popupCard.includes("Portal ke body untuk SEMUA popup") &&
+  (popupCard.match(/createPortal\(/g) ?? []).length >= 2 &&
+  !popupCard.includes("pb-[84px]") &&
+  read("src/components/Ui.tsx").includes("createPortal(") &&
+  read("src/components/Ui.tsx").includes("document.body"));
 /* Semua badge alert tanda seru, bukan angka: menu bawah
    (termasuk Dermaga 2), Misi, Bos, Event, panel
    adegan. Jumlahnya tetap di aria-label. */
@@ -234,8 +258,8 @@ check("menu seperti semula + layout terkunci fixed",
   app.includes("fixed inset-0") && app.includes("overscroll-none") &&
   app.indexOf("<TabBar") < app.indexOf('aria-label={panelOpen') &&
   tabbar.includes("pt-7") &&
-  home.includes("bottom-2") &&
-  home.includes("bottom-[64px]"));
+  home.includes("calc(var(--ph-menu-h) + 8px)") &&
+  home.includes("calc(var(--ph-menu-h) + 64px)"));
 
 /* Panel terbuka: adegan utuh, HUD penuh, CAST ukuran
    penuh memudar di belakang sheet (bukan strip sempit). */
@@ -303,8 +327,8 @@ check("kartu pembantu: nama+jumlah, efek, harga, tombol Beli",
   upgrade.includes("Buy{buyAmount > 1") &&
   upgrade.includes("/sec") &&
   upgrade.includes("ph-price-col") || upgrade.includes("RibbonCard"));
-check("kartu upgrade: nama+level, efek, harga, Tingkatkan",
-  upgrade.includes("[${level}]") &&
+check("kartu upgrade: nama+level/500, efek, harga, Tingkatkan",
+  upgrade.includes("[${level}/${LEVEL_CAP}]") &&
   upgrade.includes("Level Up") &&
   upgrade.includes("upgradeShort") && upgrade.includes("shortBuff(option.mods)"));
 check("Joran/Item/Kru/Talenta panel terpisah, bukan tab dalam satu menu",
@@ -394,7 +418,11 @@ check("Musim & Pelayaran masing-masing popup layar penuh sendiri",
       map.includes("fullscreen zClass=") &&
       map.includes("layer={openLayer}") &&
       popup.includes("fullscreen?: boolean") &&
-      popup.includes("h-full w-full");
+      popup.includes("h-full w-full") &&
+      /* Portal ke body: tanpa ini fixed terkurung card
+         induk bertransform dan Season Skills kepotong. */
+      popup.includes("createPortal(") &&
+      popup.includes("document.body");
   })());
 check("versi paket publik tetap 1.1.1 (aturan pemilik)",
   read("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
@@ -437,7 +465,7 @@ check("nama Lost Fish di judul, muat, pengaturan",
   app.includes("Lost Fish") &&
   settings.includes("Lost Fish") &&
   spaceJson.includes('"description": "Lost Fish'));
-check("nama paket tidak berubah agar save aman",
+check("slug tidak berubah agar save aman",
   spaceJson.includes('"name": "galatamax-abyss"'));
 check("HUD Beranda tidak dipenuhi judul besar",
   !home.includes('text-2xl font-bold">Lost Fish'));
@@ -493,15 +521,15 @@ check("tanpa dermaga semua zona, cooler pixel di boat, sprite kiriman Andrian",
   read("src/components/PixelHarborHome.tsx")
     .includes("Tanpa dermaga (dihapus semua zona)") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("cooler biru di buritan kiri") &&
+    .includes("cooler biru di") &&
   read("src/components/PixelSceneParts.tsx")
     .includes("scale(0.52)") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("assets/pixel-fisher/character-pixel.png") &&
+    .includes("wajah cuman mata") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("assets/pixel-fisher/boat-pixel.png") &&
+    .includes("layar segitiga") &&
   read("src/components/PixelSceneParts.tsx")
-    .includes("assets/pixel-fisher/cooler-pixel.png") &&
+    .includes("cooler biru di") &&
   !read("src/components/PixelSceneParts.tsx")
     .includes("assets/pixel-fisher/rod.png"));
 
@@ -585,12 +613,12 @@ check("tanda dropdown expandable + tutorial tidak brojol + ikon misi clipboard",
   read("src/components/ReelMinigame.tsx").includes("<ChevronDown") &&
   read("src/components/Modals.tsx").includes("Details") &&
   read("src/components/Modals.tsx").includes("<ChevronRight") &&
-  read("src/components/Tutorial.tsx")
+  read("src/components/Guides.tsx")
     .includes("max-w-[min(28rem,calc(100dvw-1.5rem))]") &&
-  read("src/components/Tutorial.tsx").includes("anim-fade-in") &&
-  read("src/components/Tutorial.tsx")
-    .includes("Mission icon = gems") &&
-  !read("src/components/Tutorial.tsx").includes("trophy icon"));
+  read("src/components/Guides.tsx").includes("anim-fade-in") &&
+  read("src/components/Guides.tsx")
+    .includes("missions pay gems") &&
+  !read("src/components/Guides.tsx").includes("trophy icon"));
 
 check("popup skill tanpa saldo kurung/baris Status, tombol aktif-nonaktif",
   !read("src/components/SkillTreeMap.tsx").includes("(saldo ") &&

@@ -46,10 +46,7 @@ const sceneAll = home + parts + scenes;
 /* 1: ikon pemilik */
 const assetDir = "src/assets/pixel-harbor";
 const assetFiles = existsSync(assetDir) ? readdirSync(assetDir) : [];
-/* 20 SVG wajib ada; file SVG lama tak terpakai di repo
-   (cast-anchor/top-tournament) boleh tertinggal. */
-check("20 SVG ikon wajib (17 pemilik + menu-item + menu-crew + top-skill)",
-  assetFiles.filter((f) => f.endsWith(".svg")).length >= 20,
+check("20 SVG ikon (17 pemilik + menu-item + menu-crew + top-skill)", assetFiles.length === 20,
   assetFiles.join(","));
 for (const name of ["avatar", "cast-rod", "character", "coin", "gem",
   "menu-collection", "menu-crew", "menu-dock", "menu-home", "menu-item", "menu-map", "menu-upgrade",
@@ -137,15 +134,20 @@ check("bawah air lega: satu chip Umpan + lembar, cuaca/pasar ikon kecil",
   home.includes('{"Bait"}: {baitById(baitId).short}') &&
   home.includes("BaitSheet") && home.includes("SidePanelIcons") &&
   !home.includes("BaitRow"));
-check("character/boat/cooler/rod buatan builder, tangan 50 bentuk, sama di semua zona + minigame",
+check("character voxel perahu layar wajah cuman mata, tangan 50 bentuk, sama di semua zona + minigame",
   !home.includes("FisherFace") &&
-  read("src/components/ReelMinigame.tsx").includes("sprite") &&
-  parts.includes("assets/pixel-fisher/character-pixel.png") &&
-  parts.includes("assets/pixel-fisher/boat-pixel.png") &&
-  parts.includes("assets/pixel-fisher/cooler-pixel.png") &&
+  read("src/components/ReelMinigame.tsx").includes("wajah cuman mata") &&
+  parts.includes("wajah cuman mata") &&
+  parts.includes("layar segitiga") &&
+  parts.includes("voxel-boy.png") &&
+  parts.includes("rambut cokelat") &&
+  parts.includes("jaket biru terbuka") &&
+  parts.includes("kaos putih") &&
+  !parts.includes("character-pixel.png") &&
+  !parts.includes("boat-pixel.png") &&
   !parts.includes("assets/pixel-fisher/rod.png") &&
   parts.includes("scale(0.52)") &&
-  !parts.includes("anim-ph-happy") && parts.includes("duduk tanpa kaki") && parts.includes("HAND_FORMS") &&
+  !parts.includes("anim-ph-happy") && parts.includes("duduk tanpa") && parts.includes("HAND_FORMS") &&
   parts.includes("length: 50") && parts.includes("requestAnimationFrame") &&
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("bidik bayangan ikan tetap jalan",
@@ -523,13 +525,13 @@ check("V5 adegan bukan PNG acuan, tanpa pembelian/iklan/login",
   !scenes.includes("210567") && !scenes.includes("210570"));
 
 
-check("menu contoh pemilik: tile biru ikon ngangkat alas pasir",
+check("button menu solid card background dihapus pasir menyambung panel ikon ngangkat",
   !tabbar.includes("-mt-4") && !tabbar.includes("h-[84px]") &&
   !tabbar.includes('const center = id === "mancing"') &&
   tabbar.includes('h-[54px] min-w-0 flex-col') &&
   tabbar.includes('<Icon className="h-12 w-12" />') &&
   tabbar.includes("grid-cols-5") &&
-  theme.includes(".ph-menu-sand-strip") &&
+  theme.includes(".ph-menu-sand") &&
   theme.includes(".ph-menu-tile-active") &&
   tabbar.includes("-top-6"));
 console.log(`pixel-harbor-test: ${passed} lolos, ${failed} gagal`);

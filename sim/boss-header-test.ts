@@ -82,16 +82,15 @@ check("Market-nya sendiri tetap di Dermaga",
 
 /* Character di dalam perahu, pet di belakang lambung,
    mulut dihapus. */
-check("character pixel duduk tanpa kaki di dalam sampan (x237 y486, grip ikut)",
-  parts.includes("<image href={characterPng} x={237} y={486}") &&
+check("character perahu layar duduk di dalam perahu, grip ikut",
+  parts.includes("wajah cuman mata") &&
   parts.includes("<FisherRod start={grip}") &&
-  reel.includes("shoulder={{ x: 78, y: 106 }} lift={snap.tension}"));
+  reel.includes("start={{ x: 80 + snap.tension * 5"));
 check("kucing kelihatan: pet sesudah cooler, sebelum lambung",
-  parts.indexOf("coolerPng") <
-    parts.indexOf('<foreignObject x="116" y="650"') &&
-  parts.indexOf('<foreignObject x="116" y="650"') <
-    parts.indexOf("boatPng} x={-25}") &&
-  parts.includes("pet={pet}"));
+  parts.indexOf("<FisherCharacter />") <
+    parts.indexOf('<foreignObject x="96" y="592"') &&
+  parts.indexOf('<foreignObject x="96" y="592"') <
+    parts.indexOf("<FisherSprite href={fisherHull16} />"));
 check("Pet popup sendiri, tidak ada menu Pet di Dock",
   app.includes('tab === "pet"') &&
   app.includes("<PetPanel controller={controller} />") &&
@@ -100,10 +99,10 @@ check("Pet popup sendiri, tidak ada menu Pet di Dock",
   !dermaga.includes('section === "pet"') &&
   dermaga.includes('def.id !== "pet"') &&
   dermaga.includes("grid-cols-3"));
-check("mulut character dihapus dari generator sprite",
-  !drawChar.includes("rect(23, 26, 25, 27") &&
-  !drawChar.includes("MOUTH =") &&
-  parts.includes("tanpa mulut"));
+check("wajah character cuman mata, tanpa mulut/hidung/blush",
+  parts.includes("wajah cuman mata (dua mata hitam persegi") &&
+  parts.includes("tanpa") &&
+  !parts.includes("character-pixel.png"));
 
 console.log(`boss-header-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

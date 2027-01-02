@@ -13,7 +13,7 @@ import {
 import { fmt, fmtFull } from "../engine/format";
 import {
   SKILL_MAP, clampSkillPan, clampSkillScale, pelayaranTreeUnlocked,
-  skillFitScale, skillInitialScale, skillNodePos,
+  skillFullscreenFitScale, skillInitialScale, skillNodePos,
 } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
@@ -120,10 +120,11 @@ export function SkillTreeMap({ layer, controller, embedded = false,
     const el = viewportRef.current;
     if (!el) return;
     /* Lihat semua: seluruh pohon muat lebar DAN tinggi
-       viewport (layar penuh bisa lebih lebar dari tinggi). */
-    const scale = clampSkillScale(Math.min(
-      skillFitScale(el.clientWidth),
-      el.clientHeight / SKILL_MAP.height));
+       viewport (layar penuh bisa lebih lebar dari tinggi,
+       dan di HP pendek/landscape skalanya boleh di bawah
+       batas zoom biasa supaya tidak ada node kepotong). */
+    const scale = skillFullscreenFitScale(
+      el.clientWidth, el.clientHeight);
     const clamped = clampSkillPan(0, 0, scale, el.clientWidth, el.clientHeight);
     setView({ ...clamped, scale });
   }, []);
@@ -143,12 +144,30 @@ export function SkillTreeMap({ layer, controller, embedded = false,
 
   useEffect(() => { initialView(); }, [initialView]);
 
-  /* Putar/resize layar: pohon layar penuh tetap muat utuh. */
+  /* Putar/resize layar: pohon layar penuh tetap muat utuh.
+     ResizeObserver pada viewport petanya sendiri (bukan
+     cuma window resize): di Android tinggi viewport bisa
+     berubah sesudah popup terbuka (nav bar/status bar
+     webview menetap, putar layar) tanpa event resize yang
+     pas, dan pohon harus refit saat itu juga supaya tidak
+     kepotong. rAF awal: ukuran final sesudah layout
+     pertama. fitView hanya mengubah state view, tidak
+     mengubah ukuran elemen, jadi observer tidak berputar. */
   useEffect(() => {
     if (!fullscreen) return;
+    const raf = requestAnimationFrame(() => fitView());
     const onResize = () => fitView();
     window.addEventListener("resize", onResize);
-    return () => window.removeEventListener("resize", onResize);
+    const el = viewportRef.current;
+    const observer = el && typeof ResizeObserver !== "undefined"
+      ? new ResizeObserver(() => fitView())
+      : null;
+    if (el && observer) observer.observe(el);
+    return () => {
+      cancelAnimationFrame(raf);
+      window.removeEventListener("resize", onResize);
+      observer?.disconnect();
+    };
   }, [fullscreen, fitView]);
 
   const applyView = useCallback((next: View) => {
@@ -302,9 +321,16 @@ export function SkillTreeMap({ layer, controller, embedded = false,
               <g key={branch.id}>
                 <rect x={6 + i * 144} y={8} width={132} height={SKILL_MAP.height - 16}
                   rx={24} fill={colors[i]} opacity={0.1} />
+                {/* Nama cabang panjang (Homeward Current,
+                    Eternal Automation) dipadatkan ke lebar
+                    kolomnya, tidak kepotong tepi/bertumpuk
+                    kolom sebelah di HP. */}
                 <text x={72 + i * 144} y={34} textAnchor="middle"
                   fill={colors[i]} fontSize={16} fontWeight={700}
-                  fontFamily="Fredoka, system-ui, sans-serif">
+                  fontFamily="Fredoka, system-ui, sans-serif"
+                  {...(branch.name.length > 12
+                    ? { textLength: 124, lengthAdjust: "spacingAndGlyphs" as const }
+                    : {})}>
                   {branch.name}
                 </text>
               </g>

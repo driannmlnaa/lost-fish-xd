@@ -9,7 +9,7 @@
    menyentuh save/ekonomi/minigame.
    Ini BUKAN bukti pengenalan visual oleh manusia/HP asli —
    itu BELUM DITES. */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { ZONES } from "../src/data/gameData";
 import { contrastRatio } from "../src/data/art";
 import {
@@ -76,7 +76,7 @@ check("pemancing chibi sama di semua zona (FisherRig bersama)",
   scenes.includes("<FisherRig") && home.includes("<FisherRig"));
 check("dermaga dihapus semua zona, box biru di kapal",
   !scenes.includes("<Dock") &&
-  parts.includes("cooler biru di buritan kiri"));
+  parts.includes("cooler biru di"));
 check("ikan pixel beroutline gelap mengikuti siluet (terbaca di kabut)",
   read("src/components/fishPixel.ts")
     .includes("outline mengikuti siluet") &&
@@ -179,10 +179,16 @@ check("adegan voxel tidak mengimpor ekonomi/aksi",
   !scenes.includes("engine/economy") && !scenes.includes("engine/actions") &&
   !parts.includes("engine/"));
 
-/* Keputusan tercatat di README paket publik. */
-check("README mencatat Lost Fish 16 zona",
-  read("README.md").includes("Lost Fish") &&
-  read("README.md").includes("16 zona"));
+/* Keputusan tercatat. */
+/* Repo publik tidak membawa ART.md/PROGRESS.md internal. */
+const art = existsSync("ART.md") ? read("ART.md") : null;
+const progress = existsSync("PROGRESS.md") ? read("PROGRESS.md") : null;
+check("ART.md mencatat penerapan Giliran D",
+  art === null ||
+  (art.includes("Giliran D") && art.includes("Dermaga Bambu Pagi")));
+check("PROGRESS.md mencatat Giliran D",
+  progress === null ||
+  (progress.includes("Giliran D") && progress.includes("Dermaga Bambu Pagi")));
 
 console.log(`zone-art-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

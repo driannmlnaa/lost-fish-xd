@@ -162,7 +162,7 @@ const balance = readFileSync(
   new URL("../src/data/balance.ts", import.meta.url));
 const hash = new Bun.CryptoHasher("sha256").update(balance).digest("hex");
 check("balance.ts hash base chance + Iconic (simulator santai)",
-  hash === "db9b7e97d931b5b4926b012e044dcabea625687d1e2e2086c55fad7ec79dd6b4",
+  hash === "557179fcc23e5e77bd0005b0d1423b6440f6c206022820cf54b7b21f876f204c",
   hash);
 
 console.log(`\nGiliran 9: ${passed} lolos, ${failed} gagal`);

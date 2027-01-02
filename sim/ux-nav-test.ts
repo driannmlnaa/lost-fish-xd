@@ -82,7 +82,7 @@ check("popup Pengaturan dirender App + X/ketuk luar menutup",
   app.includes("onClose={closeSettings}") &&
   settings.includes("ph-settings-card") &&
   settings.includes('aria-label={"Close Settings"}') &&
-  missions.includes("controller.goBack"));
+  !missions.includes("controller.goBack"));
 
 /* 2: unlock bertahap */
 const fresh = freshState(0);
@@ -164,7 +164,7 @@ const featureSources: [string, string][] = [
   ["Statistics", missions],
   ["Export", settings],
   ["Backup Slot", settings],
-  ["Menu Guide", settings],
+  ["Guides", settings],
   ["Delete save and start over", settings],
 ];
 for (const [needle, src] of featureSources) {

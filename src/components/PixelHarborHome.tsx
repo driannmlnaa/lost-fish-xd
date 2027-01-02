@@ -2,7 +2,8 @@ import {
   Suspense, lazy, memo, useEffect, useRef, useState,
   type ComponentType,
 } from "react";
-import { ChevronDown, Cloud, Info, Lock, PawPrint, X } from "lucide-react";
+import { createPortal } from "react-dom";
+import { ChevronDown, CircleHelp, Cloud, Info, Lock, PawPrint, X } from "lucide-react";
 import { BAITS, baitById } from "../data/baits";
 import { G6, G7, GF } from "../data/balance";
 import {
@@ -424,7 +425,7 @@ function MapBanner({ controller, zone, compact = false }: {
   const zoneNumber = ZONES.findIndex((z) => z.id === zone.id) + 1;
   const onMap = controller.tab === "peta";
   return (
-    <button type="button"
+    <button type="button" data-guide="tab-peta" data-tutorial="tab-peta"
       aria-pressed={onMap}
       aria-label={`Map, current location ${zone.name}, zone ${zoneNumber}. Tap to open the Map.`}
       onClick={() => controller.setTab("peta")}
@@ -563,7 +564,7 @@ function MissionButton({ controller, wide = false }: { controller: GameControlle
     ? ` ${claimable} rewards ready to claim.`
     : "";
   return (
-    <button type="button" data-tutorial="hud-misi"
+    <button type="button" data-tutorial="hud-misi" data-guide="hud-misi"
       aria-pressed={onMisi}
       aria-label={onMisi
         ? "Close Missions popup"
@@ -601,7 +602,7 @@ function SkillButton({ controller, wide = false }: { controller: GameController;
       skillStatus(s, def) === "available").length, 0);
   const onSkill = controller.tab === "skill";
   return (
-    <button type="button"
+    <button type="button" data-guide="hud-skill"
       aria-pressed={onSkill}
       aria-label={onSkill
         ? "Close Skill popup"
@@ -629,7 +630,7 @@ function SkillButton({ controller, wide = false }: { controller: GameController;
    badge hadiah siap klaimnya digabung ke tombol Misi.
    Bos dan Event popupnya beda isi, tetap. */
 
-function TopIcon({ label, Icon, badge, dim, onClick, ariaLabel, wide = false }: {
+function TopIcon({ label, Icon, badge, dim, onClick, ariaLabel, wide = false, guide }: {
   label: string;
   Icon: ComponentType<PixelIconProps>;
   badge?: number;
@@ -637,9 +638,11 @@ function TopIcon({ label, Icon, badge, dim, onClick, ariaLabel, wide = false }: 
   onClick: () => void;
   ariaLabel: string;
   wide?: boolean;
+  guide?: string;
 }) {
   return (
     <button type="button" onClick={onClick} aria-label={ariaLabel}
+      data-guide={guide}
       className={`${HEADER_BOX} ${wide ? "min-w-0 w-full" : "w-11"} ${dim ? "opacity-70 saturate-50" : ""}`}>
       <Icon className="h-6 w-6" />
       <span className={HEADER_BOX_LABEL}>
@@ -673,12 +676,12 @@ function TopIcons({ onOpenPanel, wide = false }: {
        Boss/Event lebih sempit). */
     <div className={wide ? "contents" : "flex shrink-0 items-start justify-end gap-1.5"} role="group"
       aria-label={"Boss and Event"}>
-      <TopIcon wide={wide} label={"Boss"} Icon={IconTopBoss} badge={bossReady ? 1 : 0}
+      <TopIcon wide={wide} guide="hud-boss" label={"Boss"} Icon={IconTopBoss} badge={bossReady ? 1 : 0}
         ariaLabel={bossReady
           ? `Zone boss ${bossName} can be challenged. Tap to open the Boss popup.`
           : `Open zone boss ${bossName} popup`}
         onClick={() => onOpenPanel("bos")} />
-      <TopIcon wide={wide} label="Event" Icon={IconTopEvent} dim={!hasEvent}
+      <TopIcon wide={wide} guide="hud-event" label="Event" Icon={IconTopEvent} dim={!hasEvent}
         badge={eventState.offer ? 1 : 0}
         ariaLabel={eventState.offer
           ? "An event is waiting for your decision. Tap to open the Event popup."
@@ -764,9 +767,10 @@ function PixelAim({ controller, compact = false }: { controller: GameController;
    menjelaskan syaratnya. Kolom tepi kiri tidak menutupi
    character/perahu (tengah), bobber (kanan), atau HUD (atas). */
 
-function SidePanelIcons({ controller, onOpenPanel }: {
+function SidePanelIcons({ controller, onOpenPanel, onOpenGuides }: {
   controller: GameController;
   onOpenPanel: (id: ScenePanelId) => void;
+  onOpenGuides?: () => void;
 }) {
   const unlockKey = useGameSelector((s) => {
     const u = tabUnlock(s, "koleksi");
@@ -787,27 +791,48 @@ function SidePanelIcons({ controller, onOpenPanel }: {
      chip Umpan (bottom 160 + tinggi 44 + jeda 8 = 212),
      tidak ketimpa chip di tinggi layar berapa pun. */
   return (
-    <div className="absolute bottom-[112px] left-[2%] z-20 flex flex-col gap-1"
-      role="group" aria-label={"Weather, pet, and collection"}>
-          <button type="button" onClick={() => onOpenPanel("cuaca")}
+    <div className="absolute left-[2%] z-20 flex flex-col gap-1"
+      style={{ bottom: "calc(var(--ph-menu-h) + 112px)" }}
+      role="group" aria-label={"Guides, weather, pet, and collection"}>
+          {/* Guides: menu topik tersendiri, bisa dibuka lagi
+              kapan pun dari Beranda (juga dari Settings).
+              Ikon tanda tanya (permintaan Andrian 2 Jan
+              2027: "logo guide mending tanda tanya"),
+              bukan topi wisuda. */}
+          <button type="button" data-guide="guides"
+            onClick={() => onOpenGuides?.()}
+            aria-label={"Open Guides menu, pick a topic to learn"}
+            title={"Guides"}
+            className="ph-panel-soft ph-btn grid h-9 w-9 place-items-center opacity-95">
+            <CircleHelp size={20} strokeWidth={2.4} aria-hidden="true" />
+          </button>
+          <button type="button" data-guide="weather" onClick={() => onOpenPanel("cuaca")}
             aria-label={"Open Weather popup"} title={"Weather"}
             className="ph-panel-soft ph-btn grid h-9 w-9 place-items-center opacity-95">
             <Cloud size={18} />
           </button>
           {/* Pet tepat di atas Index (ikon Market di sini
-              dihapus; Market tetap di Dermaga). Sprite pet
-              aktif, atau paw bila belum ada pet. */}
-          <button type="button"
+              dihapus; Market tetap di Dermaga). Logo pet
+              tepat di tengah tombol (permintaan Andrian
+              2 Jan 2027): pembungkus inset-0 grid
+              place-items-center + PetShape centered yang
+              menggeser sprite sesuai kotak gambar aslinya
+              (sprite di kanvasnya tidak di tengah), atau
+              paw bila belum ada pet. */}
+          <button type="button" data-guide="pet"
             onClick={() => controller.setTab("pet")}
             aria-label={activePet
               ? `Open Pet, active pet ${activePet.name} level ${activePet.level}`
               : "Open Pet"}
             title={"Pet"}
-            className="ph-panel-soft ph-btn grid h-9 w-9 place-items-center overflow-hidden opacity-95">
-            {activePet
-              ? <PetShape petId={activePet.id} level={activePet.level}
-                  size={26} label="" />
-              : <PawPrint size={18} aria-hidden="true" />}
+            className="ph-panel-soft ph-btn relative h-9 w-9 overflow-hidden opacity-95">
+            <span className="absolute inset-0 grid place-items-center"
+              data-pet-icon-centered="true">
+              {activePet
+                ? <PetShape petId={activePet.id} level={activePet.level}
+                    size={26} label="" centered />
+                : <PawPrint size={18} aria-hidden="true" />}
+            </span>
           </button>
       <button type="button"
         onClick={() => (locked
@@ -819,7 +844,7 @@ function SidePanelIcons({ controller, onOpenPanel }: {
           ? `Collection menu locked. ${reason}`
           : "Open Fish Collection popup"}
         title={"Collection — Fish Index"}
-        data-tutorial="tab-koleksi"
+        data-tutorial="tab-koleksi" data-guide="tab-koleksi"
         className={`ph-btn relative grid h-9 w-9 place-items-center ${
           active ? "ph-nav-active"
           : locked ? "ph-panel-soft opacity-70 saturate-50"
@@ -842,7 +867,7 @@ function BaitChip({ open, onToggle }: {
   const baitId = useGameSelector((s) => s.baitId, "dasar");
   const streak = useGameSelector((s) => s.perfectStreak, 0);
   return (
-    <button type="button" onClick={onToggle} aria-expanded={open}
+    <button type="button" data-guide="bait" onClick={onToggle} aria-expanded={open}
       aria-label={`Active bait ${baitById(baitId).name}, perfect streak ${streak} of ${GF.bite.streakCap}. Tap to change bait or practice.`}
       className="ph-panel-soft ph-btn font-game flex h-9 shrink-0 items-center gap-1 px-2 text-[11px] font-bold text-[#1b2250]">
       {"Bait"}: {baitById(baitId).short}
@@ -1041,7 +1066,7 @@ function CastButton({ controller, compact = false }: {
         : controller.aiming
           ? "Release to cast at the fish shadow"
           : "Cast bait. Tap for a normal cast, hold then release to aim at the fish shadow"}
-      data-tutorial="cast"
+      data-tutorial="cast" data-guide="cast"
       className={`ph-cast ${holding ? "ph-cast-hold" : ""} font-game flex min-w-0 flex-1 touch-none select-none items-center justify-center gap-1.5 px-2 ${compact ? "h-11 py-1" : "py-1"}`}>
       <IconCastRod className={`${compact ? "h-6 w-6" : "h-8 w-8"} shrink-0`} />
       {/* Tulisannya hanya CAST - HOLD - CAST. */}
@@ -1111,9 +1136,10 @@ function ZoneTransition({ zone, reduced }: {
    ikon samping memudar keluar di belakang sheet. Tidak
    ada lagi strip sempit yang memencet layout. */
 
-export function PixelHarborHome({ controller, zone, compact = false, mapOpen = false, onCloseMap }: {
+export function PixelHarborHome({ controller, zone, compact = false, mapOpen = false, onCloseMap, onOpenGuides }: {
   controller: GameController;
   zone: Zone;
+  onOpenGuides?: () => void;
   compact?: boolean;
   /* Panel expandable hampir penuh: gameplay tetap fixed,
      prop dipertahankan untuk pemanggil. */
@@ -1187,8 +1213,8 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
         onClick={() => controller.cast()}
         className={compact
           ? "scene-tap absolute inset-x-0 top-[30%] z-[5] cursor-pointer"
-          : "scene-tap absolute inset-x-0 bottom-[128px] top-[42%] z-[5] cursor-pointer"}
-        style={compact ? { bottom: "6px" } : undefined} />
+          : "scene-tap absolute inset-x-0 top-[42%] z-[5] cursor-pointer"}
+        style={{ bottom: compact ? "6px" : "calc(var(--ph-menu-h) + 128px)" }} />
       {/* Penghasilan offline: box freezer di buritan sampan,
           di belakang character, tanpa tanda — bukan
           popup/kartu. Dirender DI LUAR div adegan
@@ -1218,7 +1244,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
               {/* Nama gerigi tetap: "Close Settings" hanya
                   tombol X popup-nya, supaya X itu yang
                   terjangkau (popup hilang kalau di X). */}
-              <button type="button"
+              <button type="button" data-guide="settings"
                 aria-label="Open Settings & Save"
                 aria-pressed={controller.tab === "pengaturan"}
                 onClick={() => controller.tab === "pengaturan"
@@ -1250,8 +1276,9 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
         className={compact
           ? "pointer-events-none opacity-0 transition-opacity duration-300"
           : "opacity-100 transition-opacity duration-300"}>
-        <SidePanelIcons controller={controller} onOpenPanel={setPanel} />
-        <div className="absolute bottom-[64px] left-[2%] z-20 flex max-w-[72%] items-center gap-1.5">
+        <SidePanelIcons controller={controller} onOpenPanel={setPanel} onOpenGuides={onOpenGuides} />
+        <div className="absolute left-[2%] z-20 flex max-w-[72%] items-center gap-1.5"
+          style={{ bottom: "calc(var(--ph-menu-h) + 64px)" }}>
           <BaitChip controller={controller} open={baitOpen}
             onToggle={() => setBaitOpen(!baitOpen)} />
           <MechanicChip controller={controller} zone={zone} />
@@ -1339,11 +1366,14 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
           keduanya memudar + turun sedikit di belakang
           sheet, bukan menyusut jadi baris ringkas sempit. */}
       <div aria-hidden={compact}
-        className={`absolute inset-x-[2%] bottom-2 z-20 flex h-[50px] items-stretch gap-1.5 ${
+        className={`absolute inset-x-[2%] z-20 flex h-[50px] items-stretch gap-1.5 ${
           compact
             ? "pointer-events-none translate-y-4 opacity-0"
             : "translate-y-0 opacity-100"}`}
         style={{
+          /* Adegan memanjang sampai belakang menu transparan,
+             jadi CAST duduk tepat di atas menu seperti semula. */
+          bottom: "calc(var(--ph-menu-h) + 8px)",
           transition: reduced
             ? undefined
             : "opacity 300ms ease, transform 440ms cubic-bezier(0.22, 1, 0.36, 1)",
@@ -1353,26 +1383,32 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
       </div>
 
 
-      {mapOpen && (
-        <div className="fixed inset-0 z-[55] grid place-items-center bg-[#0b0620]/70 p-3"
+      {/* Popup Map di-portal ke body seperti popup lain:
+          fixed di dalam adegan bisa terkurung ancestor
+          bertransform/overflow dan kalah dari menu bawah.
+          Header X terkunci di atas, isi peta digulir di
+          dalam card, card maks setinggi viewport HP. */}
+      {mapOpen && createPortal(
+        <div className="anim-fade-in fixed inset-0 z-[55] grid grid-cols-[minmax(0,1fr)] place-items-center bg-[#0b0620]/70 px-3 py-4"
           role="dialog" aria-modal="true" aria-label={"Waters map"}
           onClick={onCloseMap}>
-          <div className="ph-sheet relative flex max-h-[calc(100dvh-1.5rem)] w-full max-w-[420px] flex-col overflow-hidden"
+          <div className="ph-sheet anim-pop-in relative flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-[420px] flex-col overflow-hidden"
             onClick={(e) => e.stopPropagation()}>
             {/* Header popup lega: tanpa tulisan Map,
                 cuma tombol X di pojok kanan atas. */}
             <div className="relative h-12 shrink-0">
               <h2 className="sr-only">{"Map"}</h2>
               <button type="button" onClick={onCloseMap} aria-label={"Close Map"}
-                className="ph-settings-close absolute right-2.5 top-2 grid h-10 w-10 place-items-center rounded-full">
+                className="ph-settings-close absolute right-2.5 top-2 z-30 grid h-11 w-11 place-items-center rounded-full">
                 <X size={20} strokeWidth={3.5} />
               </button>
             </div>
-            <div className="min-h-0 flex-1">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden pb-3 [&>*]:min-h-0 [&>*]:min-w-0 [&>*]:max-w-full [&>*]:flex-1">
               <MapScreen controller={controller} onClose={onCloseMap} />
             </div>
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
       {reveal && (
         <button key={reveal.key} type="button" onClick={controller.dismissReveal}

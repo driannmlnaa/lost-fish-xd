@@ -625,10 +625,10 @@ export type UpgradeDef = {
 };
 
 const UPGRADE_PRESENTATION: Record<string, { name: string; desc: string; icon: string }> = {
-  joran: { name: "Magic Rod", desc: "Manual catch yield jumps early, then slows down. No level cap.", icon: "rod" },
+  joran: { name: "Magic Rod", desc: "Manual catch yield jumps early, then slows down. Max level 500.", icon: "rod" },
   umpan: { name: "Scented Bait", desc: "Rare-and-above weight rises per level, including Secret and Divine once their zones open.", icon: "bug" },
   reel: { name: "Flash Reel", desc: "Your next cast gets faster per level (fastest 0.65 seconds).", icon: "reel" },
-  tas: { name: "Cooler Bag", desc: "Each level adds +45% base idle income (not compounding, no cap).", icon: "backpack" },
+  tas: { name: "Cooler Bag", desc: "Each level adds +45% base idle income (not compounding, max level 500).", icon: "backpack" },
   magnet: { name: "Coin Magnet", desc: "CRITICAL catch chance +0.6% per level (max 35%), and its value rises too.", icon: "magnet" },
   lampu: { name: "Dock Lamp", desc: "Offline income +0.5% per level (base 4%, max 12% before skills).", icon: "lightbulb" },
 };

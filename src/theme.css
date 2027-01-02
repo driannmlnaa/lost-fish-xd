@@ -60,6 +60,12 @@
   --daun: #2f7d4f;
   --emas-gelap: #9a6200;
   --radius: 16px;
+  /* Tinggi bar menu bawah (pt ikon 28 + tile 54 + pasir
+     terlihat 10 di bawah tile + safe-area): card background
+     di belakang button dihapus, menu melayang di atas
+     adegan setinggi ini, kontrol adegan (CAST, chip umpan,
+     ikon samping) digeser naik sejauh ini. */
+  --ph-menu-h: calc(92px + env(safe-area-inset-bottom, 0px));
   --space-surface: var(--surface);
   --space-surface-alt: var(--surface2);
   --space-muted: var(--dim);
@@ -447,16 +453,29 @@ button:active:not(:disabled) {
 }
 .anim-fade-in { animation: fadeIn 0.22s ease-out both; }
 
-/* Sorotan tutorial (86): cincin emas berdenyut di tombol yang
-   sedang diajarkan; tidak menghalangi ketukan tombol itu. */
+/* Sorotan Guides: outline emas tebal berdenyut di tombol
+   asli yang sedang diajarkan (navbar bawah/HUD/adegan),
+   jelas terlihat di atas tile transparan maupun panel;
+   tidak menghalangi ketukan tombol itu — menekan tombol
+   aslinya yang melanjutkan guide. */
 @keyframes tutorialRing {
-  0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.55), 0 0 0 7px rgba(255, 201, 60, 0.28); }
-  50% { box-shadow: 0 0 0 3px rgba(255, 201, 60, 1), 0 0 0 12px rgba(255, 201, 60, 0.08); }
+  0%, 100% {
+    outline-color: rgba(255, 210, 60, 0.95);
+    box-shadow: 0 0 0 4px rgba(255, 201, 60, 0.85),
+      0 0 0 9px rgba(255, 201, 60, 0.3), 0 0 22px rgba(255, 201, 60, 0.65);
+  }
+  50% {
+    outline-color: #ffffff;
+    box-shadow: 0 0 0 5px #ffd23c,
+      0 0 0 14px rgba(255, 201, 60, 0.12), 0 0 34px rgba(255, 201, 60, 0.9);
+  }
 }
-.tutorial-highlight {
-  animation: tutorialRing 1.5s ease-in-out infinite;
+.tutorial-highlight, .guide-highlight {
+  animation: tutorialRing 1.2s ease-in-out infinite;
+  outline: 4px solid #ffd23c;
+  outline-offset: 3px;
   position: relative;
-  z-index: 30;
+  z-index: 60;
 }
 
 /* Bingkai kartu rarity (73): tiap rarity beda ketebalan,
@@ -557,11 +576,13 @@ button:active:not(:disabled) {
 /* Reduced motion (pilihan game + sistem): matikan gerak UI
    baru tanpa menghilangkan informasinya. */
 .fx-reduced .anim-sheet-up, .fx-reduced .anim-fade-in,
-.fx-reduced .tutorial-highlight, .fx-reduced .anim-skill-available {
+.fx-reduced .tutorial-highlight, .fx-reduced .guide-highlight,
+.fx-reduced .anim-skill-available {
   animation: none !important;
 }
 @media (prefers-reduced-motion: reduce) {
   .anim-sheet-up, .anim-fade-in, .tutorial-highlight,
+  .guide-highlight,
   .anim-skill-available { animation: none !important; }
 }
 
@@ -1348,10 +1369,10 @@ button:active:not(:disabled) {
 .ph-screen {
   background:
     radial-gradient(120% 42% at 78% -6%, rgba(255, 158, 94, 0.32), rgba(255, 158, 94, 0) 62%),
-    linear-gradient(180deg, #2f4ad9 0%, #26307e 26%, #1b2154 58%, #012a5e 100%);
+    linear-gradient(180deg, #2f7fe0 0%, #1d5fc4 26%, #024c96 58%, #012a5e 100%);
 }
 .fx-rendah .ph-screen {
-  background: linear-gradient(180deg, #26307e 0%, #1b2154 58%, #012a5e 100%);
+  background: linear-gradient(180deg, #1d5fc4 0%, #024c96 58%, #012a5e 100%);
 }
 main h1, main h2, main h3 {
   font-family: var(--font-game);
@@ -1729,32 +1750,65 @@ section .text-white, nav .text-white {
   color: #ffe9a8;
 }
 
-/* Menu bawah gaya contoh kiriman Andrian: tile biru glossy
-   tanpa card putih, ikon besar ngangkat keluar tile di atas
-   latar gelap, pasir hanya strip alas zigzag di bawah kotak
-   menu — bukan background belakang menu. */
+/* Menu bawah: button solid, card background dihapus
+   (koreksi Andrian 2 Jan 2027: "button menu jangan
+   transparan cukup card background aja yg dihapus"):
+   yang transparan hanya latar card di belakang barisan
+   menu — tidak ada background ungu/biru/krem di belakang
+   tombol; yang terlihat di belakang menu adalah
+   adegan/air itu sendiri karena bar menu melayang di
+   atas adegan (margin negatif setinggi bar, adegan
+   memanjang sampai belakang menu). Tile tombolnya
+   sendiri TIDAK transparan: biru glossy solid seperti
+   semula. Pasir menyambung langsung ke halaman isi menu
+   di bawahnya tanpa celah, tepi atasnya sedikit lebih
+   tinggi dari dasar button menu sehingga button terlihat
+   duduk di atas pasir. Ikon besar ngangkat keluar
+   tile tanpa shadow/kotak di belakangnya. Menu aktif
+   biru lebih terang + outline kuning segala sisi,
+   sejajar menu lain (tidak naik). */
 .ph-menu-bar {
   position: relative;
-  /* Gradasi nyambung: lautan di atas melebur ke pasir di
-     bawah menu, tidak belang biru tua vs pasir krem. */
-  /* Tanpa bayangan/gradasi abu gelap (1 Jan 2027):
-     transparan, pasir hanya di dasar menu. */
-  background: linear-gradient(180deg,
-    rgba(217, 154, 63, 0) 55%,
-    rgba(217, 154, 63, 0.55) 88%,
-    #e8b45a 100%);
+  background: transparent;
+  /* Melayang di atas adegan: adegan (flex-1 di App)
+     memanjang setinggi bar ini sampai belakang menu,
+     panel tetap mulai persis di bawah menu. */
+  margin-top: -92px;
 }
-.ph-menu-sand-strip {
-  height: 18px;
-  margin-top: -2px;
+.ph-menu-bar-bottom {
+  margin-top: calc(-1 * var(--ph-menu-h));
+}
+.ph-menu-sand {
+  /* Pasir menyambung ke isi menu di bawahnya: band 24px,
+     margin-top -14px menarik tepi atasnya 14px lebih
+     tinggi dari dasar button menu (button solid duduk di
+     atas pasir, pasir kelihatan di celah antar button),
+     10px sisanya terlihat di bawah button lalu gradasi
+     berakhir persis warna atas panel (#fff6e3) sehingga
+     menyatu ke halaman isi menu tanpa celah/garis.
+     Bintik pasir halus, tepi atas terang kena cahaya. */
+  position: relative;
+  z-index: 0;
+  height: 24px;
+  margin-top: -14px;
   background:
-    radial-gradient(circle at 14% 72%, rgba(146, 90, 28, 0.4) 0 2px, transparent 3px),
-    radial-gradient(circle at 47% 82%, rgba(255, 244, 190, 0.85) 0 2px, transparent 3px),
-    radial-gradient(circle at 78% 70%, rgba(146, 90, 28, 0.4) 0 2px, transparent 3px),
-    linear-gradient(180deg, #e8b45a 0%, #f2c66d 38%, #ffe3a1 72%, #fff6e3 100%);
+    radial-gradient(circle, rgba(180, 120, 40, 0.4) 1px, transparent 1.6px),
+    radial-gradient(circle, rgba(255, 255, 255, 0.55) 1px, transparent 1.6px),
+    linear-gradient(180deg,
+      #f9dc8f 0%, #f2c66d 42%, #ffe9b8 76%, #fff6e3 100%);
+  background-size: 26px 14px, 34px 18px, 100% 100%;
+  background-position: 4px 3px, 15px 8px, 0 0;
+  box-shadow: inset 0 2px 0 rgba(255, 243, 196, 0.95);
 }
-.ph-menu-sand-strip-bottom { box-shadow: 0 80px 0 #c98a35; }
 .ph-menu-tile {
+  /* Button menu TIDAK transparan: biru glossy solid
+     seperti semula (gradasi #8fd8ff -> #35a9f2 ->
+     #1673d8, titik kilau, border navy), yang dihapus
+     hanya card background di belakang barisannya.
+     Appearance native tombol dimatikan supaya tidak ada
+     garis/border bawaan WebView di atas tiap tile. */
+  appearance: none;
+  -webkit-appearance: none;
   border: 2.5px solid #102a52;
   border-radius: 12px 12px 8px 8px;
   background:
@@ -1764,9 +1818,9 @@ section .text-white, nav .text-white {
   color: #ffffff;
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.7),
-    inset 0 -6px 0 rgba(8, 48, 110, 0.45),
-    0 4px 0 rgba(112, 62, 18, 0.55);
-  text-shadow: 0 1.5px 0 rgba(8, 48, 110, 0.85);
+    inset 0 -6px 0 rgba(8, 48, 110, 0.4),
+    0 4px 0 rgba(8, 48, 110, 0.5);
+  text-shadow: 0 1.5px 0 rgba(8, 48, 110, 0.9);
 }
 .ph-menu-tile .font-game { color: #ffffff; }
 .ph-menu-tile-active {
@@ -1774,14 +1828,16 @@ section .text-white, nav .text-white {
   border-left: 3.5px solid #ffd23c;
   border-right: 3.5px solid #ffd23c;
   border-bottom: 3.5px solid #ffd23c;
+  /* Aktif tetap solid, biru lebih terang dari tile biasa. */
   background:
-    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.9) 0 4px, transparent 5px),
-    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.65) 0 3px, transparent 4px),
-    linear-gradient(180deg, #bdefff 0%, #54c4ff 42%, #1d8fe8 100%);
+    radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.8) 0 4px, transparent 5px),
+    radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.6) 0 3px, transparent 4px),
+    linear-gradient(180deg, #aee6ff 0%, #54c4ff 42%, #1d8fe8 100%);
   box-shadow:
-    inset 0 3px 0 rgba(255, 255, 255, 0.85),
+    inset 0 3px 0 rgba(255, 255, 255, 0.75),
     inset 0 -6px 0 rgba(8, 48, 110, 0.4),
-    0 4px 0 rgba(112, 62, 18, 0.55);
+    0 4px 0 rgba(8, 48, 110, 0.5),
+    0 0 14px rgba(255, 210, 60, 0.55);
 }
 /* Card ikan Fish Index kayak tombol menu (.ph-menu-tile):
    sudut, titik kilau, kilau atas, dan bayangan bawah yang
@@ -1827,8 +1883,20 @@ section .text-white, nav .text-white {
    tile di atas laut. Panel terbuka ikon tidak dirender,
    menu tinggal tile + label. */
 .ph-menu-icon {
-  /* Tanpa shadow di ikon menu (permintaan Andrian). */
+  /* Tanpa shadow/garis di ikon menu (permintaan Andrian):
+     tidak ada border, outline, bayangan, atau latar kotak
+     di belakang ikon — ikon melayang bersih di atas krem. */
   filter: none;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
+}
+.ph-menu-icon svg {
+  background: transparent;
+  border: 0;
+  box-shadow: none;
+  outline: none;
 }
 
 /* Kartu pita: judul biru + ikon menjorok kiri + info i kuning,
@@ -2035,18 +2103,14 @@ body, button, input, textarea, select, summary {
 .btn-krem-loading, .ph-cast {
   border-width: 2px;
 }
-.ph-btn:not(.btn-sambal):not(.btn-jual)
-  :not(.btn-sell-all):not(.btn-krem-loading)
-  :not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile) {
+.ph-btn:not(.btn-sambal):not(.btn-jual):not(.btn-sell-all):not(.btn-krem-loading):not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile) {
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.45),
     inset 0 -3px 0 rgba(0, 0, 0, 0.12),
     0 3px 0 rgba(27, 34, 80, 0.38),
     0 7px 14px rgba(9, 11, 38, 0.2);
 }
-.ph-btn:not(.btn-sambal):not(.btn-jual)
-  :not(.btn-sell-all):not(.btn-krem-loading)
-  :not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile):active:not(:disabled) {
+.ph-btn:not(.btn-sambal):not(.btn-jual):not(.btn-sell-all):not(.btn-krem-loading):not(.ph-cast):not(.ph-nav-active):not(.ph-menu-tile):active:not(:disabled) {
   transform: translateY(3px);
   box-shadow:
     inset 0 2px 0 rgba(255, 255, 255, 0.35),

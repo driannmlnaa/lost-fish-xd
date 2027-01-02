@@ -1,4 +1,5 @@
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { PopupCard } from "./PopupCard";
 
 /* Komponen UI bersama Giliran 10: popup detail item (76),
@@ -44,27 +45,35 @@ export function ConfirmDialog({ title, body, confirmLabel, onConfirm, onCancel, 
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onCancel]);
-  return (
-    <div className="anim-fade-in fixed inset-0 z-[70] grid place-items-center bg-black/65 px-4"
+  /* Portal ke body: konfirmasi dibuka dari dalam panel/
+     popup, harus selalu di atas menu bawah + pasir.
+     Aturan popup Android: card maks setinggi viewport
+     dikurangi padding luar, judul terkunci di atas,
+     tombol terkunci di bawah, body panjang (mis. pilih
+     style Season Shift) digulir di tengah — tombol
+     tidak pernah terdorong keluar layar HP. */
+  return createPortal(
+    <div className="anim-fade-in fixed inset-0 z-[70] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/65 px-3 py-4"
       role="alertdialog" aria-modal="true" aria-label={title}>
-      <div className="anim-pop-in ph-sheet w-full max-w-sm rounded-3xl p-5">
-        <h3 className="ph-text-sm font-game text-xl font-bold leading-tight">{title}</h3>
-        <div className="pt-2 text-sm leading-relaxed text-[var(--dim)]">{body}</div>
-        <div className="flex flex-wrap gap-2 pt-4">
+      <div className="anim-pop-in ph-sheet flex max-h-[calc(100dvh-2rem)] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-3xl p-5">
+        <h3 className="ph-text-sm font-game min-w-0 shrink-0 break-words text-xl font-bold leading-tight">{title}</h3>
+        <div className="min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain break-words pt-2 text-sm leading-relaxed text-[var(--dim)]">{body}</div>
+        <div className="flex shrink-0 flex-wrap gap-2 pt-4">
           <button type="button" onClick={onConfirm} aria-label={confirmLabel}
-            className={`font-game min-h-11 flex-1 rounded-full px-4 py-2.5 font-bold text-white ${
+            className={`font-game min-h-11 min-w-0 flex-1 whitespace-normal break-words rounded-full px-4 py-2.5 font-bold leading-tight text-white ${
               danger
                 ? "ph-btn border-[3px] border-[#7f1d1d] bg-gradient-to-b from-[#f87171] to-[#dc2626] shadow-[0_5px_0_#7f1d1d]"
                 : "btn-sambal"}`}>
             {confirmLabel}
           </button>
           <button type="button" onClick={onCancel} aria-label={cancelLabel}
-            className="ph-panel-soft ph-btn font-game min-h-11 flex-1 rounded-full px-4 py-2.5 font-bold">
+            className="ph-panel-soft ph-btn font-game min-h-11 min-w-0 flex-1 whitespace-normal break-words rounded-full px-4 py-2.5 font-bold leading-tight">
             {cancelLabel}
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

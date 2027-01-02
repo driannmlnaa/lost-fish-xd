@@ -300,8 +300,8 @@ function ZoneCard({ zone, index, selected, controller, cardRef, onTap, onAction,
       {/* Cerita: lapisan krem di atas card, bukan memanjangkan
           card. Teks gelap di atas terang, tombol tutup jelas. */}
       {unlocked && storyOpen && (
-        <div className="anim-pop-in absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#fffdf4] p-4">
-          <div className="flex items-start justify-between gap-2">
+        <div className="anim-pop-in absolute inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain break-words bg-[#fffdf4] p-4 pb-6">
+          <div className="flex shrink-0 items-start justify-between gap-2">
             <p className="font-game min-w-0 text-[17px] font-bold leading-snug text-[#1b2250]">
               {zone.story.title}
             </p>
@@ -392,7 +392,7 @@ export function MapScreen({ controller, onClose }: {
   };
 
   return (
-    <div className="ph-panel-scroll flex h-full flex-col overflow-y-auto pb-2">
+    <div className="ph-panel-scroll flex h-full min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto overscroll-contain pb-4">
       <h2 className="sr-only">Waters Map</h2>
       <div ref={scrollerRef} onScroll={onScroll}
         role="region"

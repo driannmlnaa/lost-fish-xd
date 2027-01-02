@@ -81,7 +81,7 @@ check("Cerita/Bos tombol sama tinggi min-h-11 rounded-2xl",
   (map.match(/min-h-11/g) ?? []).length >= 6 &&
   map.includes("rounded-2xl"));
 check("cerita lapisan krem di atas card",
-  map.includes("absolute inset-0 z-10 flex flex-col overflow-y-auto bg-[#fffdf4]"));
+  map.includes("anim-pop-in absolute inset-0 z-10 flex flex-col overflow-x-hidden overflow-y-auto overscroll-contain break-words bg-[#fffdf4]"));
 
 /* Geser kanan-kiri + ketuk 2x tetap. */
 check("snap geser kanan-kiri",
@@ -104,8 +104,8 @@ check("header popup lega: tanpa tulisan Map, cuma X",
   home.includes('<h2 className="sr-only">{"Map"}</h2>') &&
   !home.includes('{"MAP"}') &&
   !home.includes("Swipe cards") && !home.includes("unlockedCount"));
-check("X rapi di pojok kanan atas ph-settings-close h-10 w-10",
-  home.includes("ph-settings-close absolute right-2.5 top-2 grid h-10 w-10"));
+check("X rapi di pojok kanan atas ph-settings-close h-11 w-11",
+  home.includes("ph-settings-close absolute right-2.5 top-2 z-30 grid h-11 w-11"));
 check("banner header tanpa tulisan Map/logo peta, nama zona pita biru",
   (home.match(/\{"Map"\}/g) ?? []).length === 1 &&
   !home.includes("IconMenuMap") &&

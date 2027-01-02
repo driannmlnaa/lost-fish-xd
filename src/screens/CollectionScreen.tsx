@@ -16,23 +16,11 @@ import {
 } from "../engine/fishGuide";
 import { fmt, fmtFull } from "../engine/format";
 import { useGameSelector } from "../hooks/useGameStore";
-/* PNG Forgotten kiriman Andrian
-   (Forgotten_Fish_Icons_Simple_HD_41_nvv4.zip): gambarnya
-   dipakai langsung sebagai <img> index, TIDAK digambar
-   ulang jadi SVG/kode. File di assets/forgotten/ hanya
-   diperkecil 1024 -> 512 px (tetap PNG transparan) supaya
-   index tidak berat; artwork-nya utuh apa adanya. */
-import aetherialRelicPng from "../assets/forgotten/Aetherial_Relic.png";
-import chronoLeviathanPng from "../assets/forgotten/Chrono_Leviathan.png";
-import solarisSovereignPng from "../assets/forgotten/Solaris_Sovereign.png";
-import singularityRemnantPng from "../assets/forgotten/Singularity_Remnant.png";
-
-const FORGOTTEN_PNG: Record<string, string> = {
-  "saksi-aurora-terakhir": aetherialRelicPng,
-  "penjaga-empat-gerbang": chronoLeviathanPng,
-  "ratu-empat-mutasi": solarisSovereignPng,
-  "anak-pelayaran-kedua": singularityRemnantPng,
-};
+/* PNG Forgotten kiriman Andrian dipakai langsung sebagai
+   <img> index (pemetaan bersama di data/forgottenArt,
+   sama dengan tab Forgotten menu Misi), TIDAK digambar
+   ulang jadi SVG/kode. */
+import { FORGOTTEN_PNG } from "../data/forgottenArt";
 
 /* Koleksi ikan berdasarkan ID ikan tetap: 121 spesies =
    117 ikan zona (Secret di semua zona, Lost Iconic di
@@ -582,7 +570,7 @@ export function CollectionScreen() {
   }, [dataKey, filter, sort]);
   const browsing = filter !== "semua" || sort !== "zona";
   return (
-    <div className="ph-panel-scroll h-full overflow-y-auto px-3 pb-4">
+    <div className="ph-panel-scroll h-full min-h-0 min-w-0 overflow-x-hidden overflow-y-auto overscroll-contain px-3 pb-4">
       <div className="mx-auto max-w-3xl">
         <h2 className="sr-only">Fish Collection</h2>
         {/* pr-12: hitungan tidak tertutup tombol X popup. */}

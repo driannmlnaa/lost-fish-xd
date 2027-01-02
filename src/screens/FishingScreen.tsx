@@ -11,13 +11,14 @@ import { useGameSelector } from "../hooks/useGameStore";
    Beranda voxel Pixel Harbor; mekanik lempar/bidik/umpan
    yang sama persis di semua zona ada di PixelHarborHome. */
 
-export function FishingScreen({ controller, compact = false, expanded = false, mapOpen = false, onCloseMap }: {
+export function FishingScreen({ controller, compact = false, expanded = false, mapOpen = false, onCloseMap, onOpenGuides }: {
   controller: GameController;
   compact?: boolean;
   expanded?: boolean;
   mapOpen?: boolean;
   onCloseMap?: () => void;
+  onOpenGuides?: () => void;
 }) {
   const zone = useGameSelector((s) => zoneById(s.zoneId), zoneById("kolam-desa"));
-  return <PixelHarborHome controller={controller} zone={zone} compact={compact} expanded={expanded} mapOpen={mapOpen} onCloseMap={onCloseMap} />;
+  return <PixelHarborHome controller={controller} zone={zone} compact={compact} expanded={expanded} mapOpen={mapOpen} onCloseMap={onCloseMap} onOpenGuides={onOpenGuides} />;
 }

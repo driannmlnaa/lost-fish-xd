@@ -328,8 +328,8 @@ export function ReelMinigame({
        (z-[55]): minigame tidak pernah jalan tertutup popup
        Bos/Peta. Popup Bos/Peta sendiri sudah ditutup di klik
        Challenge yang sama; ini pengaman lapis kedua. */
-    <div className="fixed inset-0 z-[60] grid place-items-center bg-black/70 px-3 py-3 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Reel-in minigame">
-      <div className="anim-pop-in relative flex max-h-full w-full max-w-md flex-col overflow-y-auto ph-sheet rounded-3xl p-3">
+    <div className="fixed inset-0 z-[60] grid grid-cols-[minmax(0,1fr)] place-items-center bg-black/70 px-3 py-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Reel-in minigame">
+      <div className="anim-pop-in ph-sheet relative flex max-h-full w-full min-w-0 max-w-md flex-col overflow-x-hidden overflow-y-auto overscroll-contain rounded-3xl p-3 pb-4">
         {/* kepala ringkas: nama+rarity, pola satu baris, waktu.
             Detail lain (ukuran, mutasi, hadiah, SEMPURNA,
             instruksi) di popup info tombol i. */}
@@ -375,25 +375,23 @@ export function ReelMinigame({
         <div className="relative mt-2 aspect-[9/5] w-full shrink-0 touch-none overflow-hidden rounded-2xl ring-1 ring-black/30"
           style={{ background: `linear-gradient(180deg, ${sky[0]} 0%, ${sky[1]} 50%, ${water[0]} 50.5%, ${water[1]} 100%)` }}>
           <svg className="absolute inset-0 h-full w-full" viewBox="0 0 360 200" aria-hidden="true">
-            {/* Character + boat + cooler + rod minigame =
-                komponen beranda persis (FisherBoat + FisherRod
-                yang sama dengan FisherRig semua zona):
-                character 8-bit + rod buatan builder (rod
-                mengikuti joran terpasang), boat/cooler sprite
-                pixel kiriman Andrian. Skala seragam 0,27
-                (x = y) jadi proporsi sama dengan beranda,
-                tidak gepeng; dasar boat y936 lokal ditaruh di
-                y176 adegan. Rod nempel tangan character
-                (84,135 — pusat tangan sesudah skala, lengan
-                sprite sampai persis ke sana; gripCell 1,62 =
-                sel sprite sesudah skala 0,27 supaya kepalan
-                pixel FisherRod seukuran character
-                minigame), ujungnya turun
+            {/* Character + perahu layar + cooler + rod
+                minigame = komponen beranda persis (FisherBoat
+                + FisherRod yang sama dengan FisherRig semua
+                zona): character voxel/blocky referensi Andrian
+                wajah cuman mata, rod mengikuti joran
+                terpasang. Skala seragam 0,27 (x = y) jadi
+                proporsi sama dengan beranda, tidak gepeng;
+                dasar perahu y936 lokal ditaruh di y176
+                adegan. Kedua tangan menggenggam gagang
+                (tangan utama ~80,128 dan bahu 72,110 /
+                48,110 sesudah skala; gripCell 1,17 satuan
+                skala tangan FisherRod), ujungnya turun
                 mengikuti tegangan senar. */}
             <g transform="translate(60 176) scale(0.27) translate(-330 -936)">
               <FisherBoat reduced={reducedMotion} />
             </g>
-            <FisherRod start={{ x: 86 + snap.tension * 7, y: 126 - snap.tension * 15 }} tip={rodTip} gripCell={1.45} shoulder={{ x: 78, y: 106 }} lift={snap.tension} />
+            <FisherRod start={{ x: 80 + snap.tension * 5, y: 128 - snap.tension * 10 }} tip={rodTip} gripCell={1.17} lift={snap.tension} />
             {/* senar: makin tegang makin lurus, tebal, dan merah */}
             <path d={`M ${rodTip.x} ${rodTip.y} C ${rodTip.x + (fishX - rodTip.x) * 0.32} ${rodTip.y + 34 * (1 - snap.tension)}, ${rodTip.x + (fishX - rodTip.x) * 0.74} ${fishY + 22 * (1 - snap.tension)}, ${fishX} ${fishY}`}
               stroke={lineColor} strokeWidth={1.6 + snap.tension * 1.8} fill="none"
@@ -480,7 +478,7 @@ export function ReelMinigame({
           </button>
         </div>
         {infoOpen && (
-          <div className="anim-pop-in ph-sheet absolute inset-x-3 bottom-[150px] z-10 max-h-[46%] overflow-y-auto p-3 text-xs leading-relaxed text-[var(--dim)]"
+          <div className="anim-pop-in ph-sheet absolute inset-x-3 bottom-[150px] z-10 max-h-[46%] overflow-x-hidden overflow-y-auto overscroll-contain break-words p-3 pb-4 text-xs leading-relaxed text-[var(--dim)]"
             role="dialog" aria-label="Reel minigame info">
             <div className="flex items-start justify-between gap-2">
               <p className="font-game text-sm font-bold text-[var(--text)]">How to play &amp; rewards</p>

@@ -18,7 +18,9 @@ import { SaveAlert } from "./components/Hud";
 import {
   NotationNoticeModal, NoticeStack, SaveConflictModal, WhatsNewBanner,
 } from "./components/Modals";
-import { Tutorial } from "./components/Tutorial";
+import {
+  GuideRunner, GuidesMenu, guideTopicById,
+} from "./components/Guides";
 import { ReelMinigame } from "./components/ReelMinigame";
 import { PopupCard } from "./components/PopupCard";
 import { TabBar } from "./components/TabBar";
@@ -470,6 +472,46 @@ function FxShell({ controller }: { controller: GameController }) {
   }, []);
   const closePopup = () => controller.setTab(prevTab);
   const closeSettings = closePopup;
+  /* Guides: menu topik tersendiri (ikon tanda tanya tepi
+     kiri / Settings) + runner interaktif yang
+     meng-highlight tombol asli. Pemain baru otomatis
+     masuk topik Getting Started pada langkah
+     tutorialStep tersimpan; selesai/ditutup = 99. */
+  const tutorialStep = useGameSelector((s) => s.tutorialStep, 99);
+  const [guidesOpen, setGuidesOpen] = useState(false);
+  const [guide, setGuide] = useState<
+    { topic: string; step: number; auto: boolean } | null>(null);
+  useEffect(() => {
+    if (tutorialStep < 5 && !guide && !guidesOpen) {
+      setGuide({ topic: "getting-started", step: tutorialStep, auto: true });
+    }
+  }, [tutorialStep, guide, guidesOpen]);
+  const openGuides = () => {
+    if (guide?.auto) controller.setTutorial(99);
+    setGuide(null);
+    setGuidesOpen(true);
+  };
+  const pickGuideTopic = (topic: string) => {
+    setGuidesOpen(false);
+    /* Mulai dari Beranda penuh supaya tombol asli yang
+       di-highlight tidak tertutup popup/panel lain. */
+    controller.setTab("mancing");
+    setGuide({ topic, step: 0, auto: false });
+  };
+  const guideStep = (step: number) => {
+    setGuide((g) => {
+      if (!g) return g;
+      if (g.auto) {
+        controller.setTutorial(
+          step >= guideTopicById(g.topic).steps.length ? 99 : step);
+      }
+      return { ...g, step };
+    });
+  };
+  const closeGuide = () => {
+    if (guide?.auto) controller.setTutorial(99);
+    setGuide(null);
+  };
   const sheetTransition = reduced
     ? undefined
     : `height ${SHEET_MS}ms ${SHEET_EASE}`;
@@ -483,13 +525,19 @@ function FxShell({ controller }: { controller: GameController }) {
           gepeng (SVG slice), pemancing tetap terlihat. */}
       <div className="relative flex h-full w-full min-w-0 max-w-[min(560px,100vw)] flex-col">
         <main className="relative min-h-0 w-full min-w-0 flex-1 overflow-hidden">
-          <FishingScreen controller={controller} compact={panelOpen} mapOpen={mapOpen} onCloseMap={() => controller.setTab(prevTab)} />
+          <FishingScreen controller={controller} compact={panelOpen} mapOpen={mapOpen} onCloseMap={() => controller.setTab(prevTab)} onOpenGuides={openGuides} />
         </main>
-        {/* Menu di atas isi panel: ikon menu tanpa shadow,
-            tab aktif outline kuning, ketuk tab aktif lagi
-            menutup panel. Safe-area bawah hanya saat panel
-            tertutup (menu di dasar layar); panel terbuka
-            safe-area pindah ke dasar panel. */}
+        {/* Button menu solid biru glossy, card background di
+            belakangnya dihapus: menu melayang di atas adegan
+            (adegan memanjang sampai belakang menu, tanpa
+            background ungu/biru/krem apa pun di belakang
+            tombol; pasir tepi atasnya sedikit lebih tinggi
+            dari dasar button dan menyambung tanpa celah ke
+            panel isi menu di bawahnya). Ikon menu
+            tanpa shadow, tab aktif outline kuning, ketuk
+            tab aktif lagi menutup panel. Safe-area bawah
+            hanya saat panel tertutup (menu di dasar layar);
+            panel terbuka safe-area pindah ke dasar panel. */}
         <div className="relative z-40 shrink-0">
           <TabBar tab={panelTab}
             buyAmt={controller.buyAmt}
@@ -542,13 +590,13 @@ function FxShell({ controller }: { controller: GameController }) {
             ? <CollectionScreen />
             : popupTab === "skill"
               ? (
-                <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1">
+                <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-4 pt-1">
                   <SkillTrees controller={controller} topPad={false} />
                 </div>
               )
               : popupTab === "pet"
                 ? (
-                  <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto px-4 pb-4 pt-1">
+                  <div className="min-h-0 w-full min-w-0 max-w-full flex-1 overflow-x-hidden overflow-y-auto overscroll-contain px-4 pb-4 pt-1">
                     <PetPanel controller={controller} />
                   </div>
                 )
@@ -557,6 +605,7 @@ function FxShell({ controller }: { controller: GameController }) {
       )}
       {settingsOpen && (
         <SettingsScreen controller={controller} onClose={closeSettings}
+          onOpenGuides={() => { closeSettings(); setGuidesOpen(true); }}
           onCheckUpdate={updateCheck.checkManually}
           updateChecking={updateCheck.checking}
           updateMessage={updateCheck.message} />
@@ -594,12 +643,22 @@ function FxShell({ controller }: { controller: GameController }) {
         hidden={settingsOpen || !!popupTab || mapOpen || panelOpen ||
           controller.staleSession || !!controller.pendingReel ||
           !!controller.pendingBoss || controller.practiceOpen ||
-          !!updateCheck.update} />
+          !!updateCheck.update || guidesOpen || !!guide} />
       <NoticeStack controller={controller} />
-      <Tutorial controller={controller}
-        hidden={settingsOpen || !!popupTab || mapOpen || controller.staleSession || controller.offlineGain > 0 ||
-          !!controller.pendingReel ||
-          !!controller.pendingBoss || controller.practiceOpen} />
+      {guidesOpen && (
+        <GuidesMenu onPick={pickGuideTopic}
+          onClose={() => setGuidesOpen(false)} />
+      )}
+      {guide && (
+        <GuideRunner controller={controller}
+          topic={guideTopicById(guide.topic)} step={guide.step}
+          hidden={guidesOpen || controller.staleSession ||
+            !!controller.pendingReel ||
+            !!controller.pendingBoss || controller.practiceOpen ||
+            !!updateCheck.update}
+          onStep={guideStep} onClose={closeGuide}
+          onTopics={openGuides} />
+      )}
       <CoinFly fxKey={controller.coinFxKey} />
       <ReelOverlays controller={controller} />
       {/* Penghasilan offline bukan popup: box freezer

@@ -2,8 +2,8 @@ import { G7, G8 } from "../data/balance";
 import { GENERATORS, UPGRADES, ZONES } from "../data/gameData";
 import { SKILL_BRANCHES, type SkillDef } from "../data/skills";
 import {
-  cpsOf, effIncomePerSec, generatorPurchase, generatorUnlocked,
-  nextZone, up, upgradeCost,
+  LEVEL_CAP, cpsOf, effIncomePerSec, generatorPurchase,
+  generatorUnlocked, nextZone, up, upgradeCost,
 } from "./economy";
 import type { GameState } from "./types";
 
@@ -107,6 +107,7 @@ export function nextGoal(s: GameState): NextGoal {
   }
   for (const g of GENERATORS) {
     if (!generatorUnlocked(s, g)) continue;
+    if ((s.generators[g.id] ?? 0) >= LEVEL_CAP) continue;
     const purchase = generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, 1);
     candidates.push({
       kind: "pembantu", label: `Buy ${g.name}`, cost: purchase.cost,
@@ -114,6 +115,7 @@ export function nextGoal(s: GameState): NextGoal {
     });
   }
   for (const u of UPGRADES) {
+    if (up(s, u.id) >= LEVEL_CAP) continue;
     candidates.push({
       kind: "upgrade", label: `Upgrade ${u.name}`,
       cost: upgradeCost(u.cost, u.growth, up(s, u.id)), tab: "talenta",
@@ -121,7 +123,7 @@ export function nextGoal(s: GameState): NextGoal {
   }
   if (candidates.length === 0) {
     return {
-      kind: "selesai", label: "All zones unlocked",
+      kind: "selesai", label: "All zones unlocked • Crew & Talents MAX 500",
       cost: 0, progress: 1, etaSec: null, affordable: false, tab: "peta",
     };
   }
@@ -197,6 +199,24 @@ export function clampSkillPan(
    ±13px dan seluruh pohon terlihat utuh. */
 export const skillFitScale = (viewW: number): number =>
   clampSkillScale(viewW / SKILL_MAP.width);
+
+/* Skala fit layar penuh (Season/Voyage Skills): pohon harus
+   muat UTUH lebar DAN tinggi di viewport HP mana pun,
+   termasuk layar pendek/landscape Android. Karena itu
+   batas bawah SKILL_SCALE_MIN tidak berlaku di sini —
+   dengan batas itu pohon di layar pendek tetap kepotong
+   dan tidak bisa digeser (fullscreen tanpa pan). Hanya
+   batas atas yang dipertahankan supaya tidak membesar
+   berlebihan di layar lebar. */
+export const skillFullscreenFitScale = (
+  viewW: number, viewH: number,
+): number => {
+  const raw = Math.min(
+    viewW / SKILL_MAP.width, viewH / SKILL_MAP.height);
+  return Number.isFinite(raw) && raw > 0
+    ? Math.min(SKILL_SCALE_MAX, raw)
+    : SKILL_SCALE_MIN;
+};
 
 /* Skala awal peta non-layar-penuh: tidak pernah di bawah
    0,95 supaya label terbaca. Di layar penuh skala awal =
@@ -365,7 +385,7 @@ export const FEATURE_MAP: readonly FeatureRoute[] = [
   { feature: "Zone 9-16 special mechanics", from: "Fishing", path: "mechanics strip below the stats", taps: 0 },
   { feature: "Unlock/travel zones", from: "Map", path: "Map tab", taps: 1 },
   { feature: "Crew + synergies", from: "Crew", path: "Crew menu", taps: 1 },
-  { feature: "Uncapped talents", from: "Talent", path: "Talent menu", taps: 1 },
+  { feature: "Talents up to level 500", from: "Talent", path: "Talent menu", taps: 1 },
   { feature: "16 rarity-ladder rods + art", from: "Rod", path: "leftmost Rod menu", taps: 1 },
   { feature: "Gear options", from: "Item", path: "Item menu, then Reel/Line/Special Bait/Hook/Boat submenu", taps: 2 },
   { feature: "Fish collection + rarity/mutation/records", from: "Collection", path: "Collection icon in the scene, below Market", taps: 1 },

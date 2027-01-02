@@ -3,10 +3,9 @@ import type { PetRoleId } from "../data/systems";
 import { PetShape } from "./PetShape";
 import { ROD_ART, rodArtFor } from "./RodIcon";
 import { useGameSelector } from "../hooks/useGameStore";
-import characterPng from "../assets/pixel-fisher/character-pixel.png";
-import boatPng from "../assets/pixel-fisher/boat-pixel.png";
-import boatBackPng from "../assets/pixel-fisher/boat-back-pixel.png";
-import coolerPng from "../assets/pixel-fisher/cooler-pixel.png";
+import fisherBack16 from "../assets/pixel-fisher/fisher-back-16bit.png";
+import voxelBoy from "../assets/pixel-fisher/voxel-boy.png";
+import fisherHull16 from "../assets/pixel-fisher/fisher-hull-16bit.png";
 
 /* ============================================================
    Pixel Harbor — bagian adegan bersama (V3): primitif voxel,
@@ -201,170 +200,130 @@ export const HORIZON = 686;   /* cakrawala y41% */
 export const SPLIT = 936;     /* garis belah air y56% */
 export const BOBBER = { x: 518, y: 903 }; /* pelampung 55%/54% */
 
-/* Character + boat + cooler + pet dirakit di sini —
-   cooler di buritan kiri, character di tengah, boat
-   panjang menutup kaki character dan dasar cooler, pet
-   aktif duduk di buritan kiri character. Character,
-   boat, dan cooler buatan builder sendiri (permintaan
-   Andrian 1 Jan 2027: "Character dari buatanmu sendiri"),
-   gaya pixel seperti gambar referensi kirimannya: anak
-   bertopi biru-putih, rambut cokelat, jaket biru garis
-   putih, tanpa mulut; perahu kayu cokelat panjang
-   bermotor tempel + percikan air biru; cooler biru tutup
-   putih. Sprite digambar piksel demi piksel di grid
-   16-bit (tools/draw-pixel-sprites.py: character
-   96x128 membulat chibi tidak ngotak, boat 320x76,
-   cooler 96x56, pet 96x96 terpisah) ditampilkan pixelated
-   supaya pikselnya chunky. Lengan kanan character hanya
-   sampai bahu di sprite: lengan + tangan digambar
-   dinamis 50 bentuk (HAND_FORMS di FisherRod) mengikuti
-   angkat-turun rod dengan smooth. Rod dinamis mengikuti joran
-   terpasang (FisherRod, tangan nempel gagang), bentuknya
-   ditebalkan berkotak khas pixel seperti joran cokelat
-   di gambar referensi. Satu-satunya gambar
-   character/boat/cooler: beranda semua zona (FisherRig)
-   dan minigame tarik ikan memakai komponen ini persis.
-   Koordinat lokal kanvas acuan: boat x15-655, bibir boat
-   y~812, dasar percikan air y942, puncak topi character
-   y458 (character berdiri di boat: bahu/lengan/celana/
-   kaki/kaus kaki terlihat, bibir boat memotong di
-   pergelangan kaki, tangan kanan memegang gagang rod). Kotak tiap sprite mengikuti rasio
-   aslinya dan pemanggil menskala seragam (x = y):
-   proporsi sama, tidak gepeng. Character + boat + pet
-   diam, tidak goyang.
-   Duduk natural + sampan panjang lebar (1 Jan 2027):
-   character duduk di bangku sampan (paha terbuka, lutut
-   tekuk, betis tertutup bibir sampan), sampan 720x173
-   lokal (dulu 640x152) interior lebar berbangku. */
-export function FisherCharacter() {
-  /* Character duduk tanpa kaki (2 Jan 2027): sprite hanya
-     kepala + badan duduk, hem jaket berakhir di bibir
-     sampan — paha/betis/sepatu tidak digambar karena
-     tertutup sampan. Topi kecil pas kepala, dua mata
-     hitam saja. Grid 96x128 ditampilkan 225x384
-     pixelated di y486; bahu kanan lokal ~(396,684):
-     lengan + tangan 50 bentuk digambar dinamis dari bahu
-     itu ke gagang rod (FisherRod). Diam, tidak goyang. */
+/* Character voxel/blocky (2 Jan 2027, referensi kiriman
+   Andrian workspace/user/files/211264_9_lw72.jpg: gaya
+   voxel/bit rapi bersih): sprite hasil
+   tools/draw-voxel-boy.py — kepala kubus rambut cokelat
+   blok (bidang atas lebih terang, bidang kiri lebih
+   gelap), MENGHADAP KESINI ke kamera/pemain (permintaan
+   Andrian 2 Jan 2027: "oke buat character menghadap
+   kesini"): wajah cuman mata (dua mata hitam persegi
+   vertikal kelihatan, tanpa hidung/mulut/alis),
+   shadow/shading wajah tetap di sisi KIRI muka (bukan
+   kanan), topi biru model cap 🧢 menutupi setengah atas
+   rambut: kubah bertingkat (bukan bulat/flat saja) +
+   lidah depan (brim) menjulur ke KANAN melewati sisi
+   kepala (permintaan Andrian 2 Jan 2027), rambut bawah
+   + poni tetap kelihatan di bawah topi, badan agak
+   kurus, jaket biru terbuka
+   kaos putih di tengah dada, duduk tanpa kaki di perahu kayu
+   papan cokelat (hem jaket di bibir perahu),
+   layar segitiga putih + tiang di belakangnya, cooler biru di
+   buritan kiri (tempat box penghasilan offline) dengan
+   pet aktif — kucing oranye / camar EPIC ungu / walrus
+   LEGENDARY bermahkota emas dari code kiriman sebelumnya
+   (tools/draw-fishing-boy.py) — duduk di atasnya.
+   Tangan + rod digambar dinamis (FisherRod) mengikuti
+   joran terpasang, TANPA lengan sama sekali (permintaan
+   Andrian 2 Jan 2027: "hapus lengannya cuman ada tangan
+   aja") — cuman dua tangan yang selalu menggenggam
+   gagang persis di tengahnya, reel di bawah batang dekat
+   tangan utama, ujung gagang menonjol di belakang tangan
+   belakang. Warna tangan sama dengan wajah voxel.
+   Satu-satunya gambar character/perahu: beranda semua
+   zona (FisherRig) dan minigame tarik ikan memakai
+   komponen ini persis. Koordinat lokal: sprite boy
+   46x54 sel ditaruh x220 y508 w258 h304 (sel ~5,6 unit),
+   bibir perahu y804, dasar lambung y934, puncak rambut
+   y508. Pemanggil menskala seragam (x = y): proporsi
+   sama, tidak gepeng. Character + perahu + pet diam,
+   tidak goyang saat diam. */
+const FISHER_OUTLINE = "#26324a";
+const FISHER_SKIN = "#f6c79b";
+const FISHER_SKIN_D = "#e8ae7e";
+
+function FisherSprite({ href }: { href: string }) {
   return (
-    <image href={characterPng} x={237} y={486} width={225} height={384}
-      preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
+    <image href={href} x={0} y={350} width={684} height={612}
+      preserveAspectRatio="none"
+      style={{ imageRendering: "pixelated" }} />
+  );
+}
+
+export function FisherCharacter() {
+  return (
+    <image href={voxelBoy} x={220} y={508} width={258} height={304}
+      preserveAspectRatio="none"
+      style={{ imageRendering: "pixelated" }} />
   );
 }
 
 export function FisherBoat({ castStage = null, reduced = false, pet = null }: {
   castStage?: string | null;
   reduced?: boolean;
-  /* Pet aktif duduk di buritan: digambar sesudah cooler
-     (kucing tidak tertutup cooler) tetapi sebelum lambung,
-     jadi badannya di dalam perahu dan kepalanya kelihatan
-     jelas di atas bibir boat. Agak sedikit besar
-     (permintaan Andrian). Diam, tidak goyang. */
+  /* Pet aktif duduk di atas cooler buritan kiri: digambar
+     sebelum lambung, kepalanya kelihatan jelas di atas
+     bibir perahu. Agak sedikit besar (permintaan
+     Andrian). Diam, tidak goyang. */
   pet?: { id: PetRoleId; level: number; name: string } | null;
-  /* rim/rimSide: cahaya tepi zona, tidak dipakai sprite
-     pixel (warnanya sudah jadi dari gambar kiriman);
-     prop dipertahankan supaya pemanggil lama tidak berubah. */
+  /* rim/rimSide: cahaya tepi zona, tidak dipakai gambar
+     ini (warnanya sudah jadi); prop dipertahankan supaya
+     pemanggil lama tidak berubah. */
   rim?: string;
   rimSide?: "kanan" | "kiri";
 }) {
-  /* Character + boat diam, tidak goyang sama sekali
+  /* Character + perahu diam, tidak bergoyang sama sekali
      (permintaan Andrian "jangan buat goyang"): tidak ada
-     animasi idle/lompat pada character maupun sampan. */
+     animasi idle/lompat pada character maupun perahu.
+     Lapisan: layar+tiang+cooler, character 16-bit, pet,
+     lalu lambung menutup badan bawah + dasar cooler. */
   return (
     <g>
-        {/* lapis belakang sampan: interior lebar + bangku
-            duduk + motor, di belakang character supaya
-            character duduk di dalam sampan */}
-        <image href={boatBackPng} x={-25} y={769} width={720} height={173}
-          preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
-        {/* cooler biru di buritan kiri, di belakang
-            character; dasarnya tertutup bibir boat.
-            Box ini juga tempat penghasilan offline
-            (ketuk cooler = ambil koin). */}
-        <image href={coolerPng} x={108} y={738} width={152} height={90}
-          preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
-        <FisherCharacter />
-        {pet && (
-          <foreignObject x="116" y="650" width="142" height="142">
-            <PetShape petId={pet.id} level={pet.level} size={136}
-              label={`${pet.name} level ${pet.level}`} />
-          </foreignObject>
-        )}
-        {/* sampan kayu panjang lebar + bangku duduk +
-            percikan air, digambar terakhir menutup betis
-            character yang duduk */}
-        <image href={boatPng} x={-25} y={769} width={720} height={173}
-          preserveAspectRatio="none" style={{ imageRendering: "pixelated" }} />
-        {castStage === "pamer" && !reduced && (
-          <g fill="#ffd23c" stroke="#1b2250" strokeWidth="3" strokeLinejoin="round">
-            <polygon points="150,560 158,582 180,582 163,595 170,617 150,604 130,617 137,595 120,582 142,582" />
-            <polygon points="540,590 547,607 565,607 551,618 556,636 540,625 524,636 529,618 515,607 533,607" />
-          </g>
-        )}
+      <FisherSprite href={fisherBack16} />
+      <FisherCharacter />
+      {pet && (
+        <foreignObject x="96" y="592" width="168" height="168">
+          <PetShape petId={pet.id} level={pet.level} size={168}
+            label={`${pet.name} level ${pet.level}`} />
+        </foreignObject>
+      )}
+      <FisherSprite href={fisherHull16} />
+      {castStage === "pamer" && !reduced && (
+        <g fill="#ffd23c" stroke={FISHER_OUTLINE} strokeWidth={4}>
+          <polygon points="170,540 178,562 200,562 183,575 190,597 170,584 150,597 157,575 140,562 162,562" />
+          <polygon points="536,580 543,597 561,597 547,608 552,626 536,615 520,626 525,608 511,597 529,597" />
+        </g>
+      )}
     </g>
   );
 }
 
-/* Rod buatan builder (permintaan Andrian "pakai buatanmu
-   aja rodnya"; tangan diperbaiki atas "tangannya patah
-   perbaiki"): SVG ramping mengikuti joran terpasang —
-   batang meruncing ke ujung, gagang berbalut cincin aksen
+/* Rod buatan builder mengikuti joran terpasang: batang
+   mulus meruncing ke ujung, gagang berbalut cincin aksen
    + tutup ujung, reel berspool + engkol, cincin senar —
-   warna batang/gagang/aksen dari ROD_ART yang sama dengan
-   ikon/kartu joran, jadi equip langsung terbaca di tangan
-   character. Beranda dan minigame memakai komponen ini
-   persis; yang beda hanya geometrinya (start = titik
-   genggam tangan utama character, tip = ujung rod yang
-   turun mengikuti tahap lemparan/tegangan, gripCell =
-   ukuran sel sprite character di koordinat pemanggil:
-   beranda 3,12, minigame 1,62).
-   Tangan nempel rod: kepalan pixel 7x6 sel seukuran sel
-   sprite character (peta FIST_* di bawah, jempol di sisi
-   atas, garis jari di ujung bawah kepalan, sisi
-   pergelangan tanpa outline supaya menyambung lengan
-   sprite) menggenggam gagang — tangan utama di start,
-   tangan belakang rapat di belakangnya, keduanya di atas
-   bibir boat. Lengan + manset digambar utuh di sprite
-   (satu manset per pergelangan); grup rod hanya membawa
-   kepalannya, jadi saat rod berayun/melengkung kepalan
-   ikut rod dan tetap menutup sambungan pergelangan.
-   Senar + pelampung tetap digambar dinamis oleh
-   pemanggil. */
-const FIST_FRONT = [
-  "..SSKK...",
-  ".SSSSSK..",
-  "SSSSSSSK.",
-  "SSSSSSSSK",
-  "KSSSSSSSK",
-  "KsSsSsSsK",
-  ".KKKKKKK.",
-];
-const FIST_REAR = [
-  "...KKSS..",
-  "..KSSSSS.",
-  ".KSSSSSSS",
-  "KSSSSSSSS",
-  "KSSSSSSSK",
-  "KsSsSsSsK",
-  ".KKKKKKK.",
-];
-/* 50 BENTUK TANGAN (permintaan Andrian: "tangan punya 50
-   bentuk biar angkat turun rod smooth"): 50 pose lengan+
-   kepalan dari rod paling turun (bentuk 0) sampai paling
-   terangkat (bentuk 49). Tiap bentuk beda posisi siku
-   (elbowX/elbowY), tekukan jari kepalan (curl), dan posisi
-   jempol (thumb); FisherRig menggerakkan lift 0..1 dengan
-   pegas requestAnimationFrame, jadi bentuk berganti
-   bertahap 0->49 / 49->0 mengikuti angkat-turun rod,
-   tidak melompat. Tangan selalu menempel gagang karena
-   lengan digambar dari bahu character ke titik genggam
-   yang sama dengan pangkal rod. */
+   warna batang/gagang/aksen dari ROD_ART yang sama
+   dengan ikon/kartu joran, jadi equip langsung terbaca
+   di tangan character. Beranda dan minigame memakai
+   komponen ini persis; yang beda hanya geometrinya
+   (start = titik genggam tangan utama, tip = ujung rod,
+   gripCell = satuan skala tangan: beranda 2,36,
+   minigame 1,17).
+   Pancing dibenarkan dari gambar statis kiriman (rod
+   meleset di atas tangan, reel tertutup tangan): kedua
+   tangan menggenggam gagang persis di tengahnya —
+   tangan utama di start, tangan belakang di garis rod
+   yang sama di belakangnya, ujung gagang + tutupnya
+   menonjol keluar di belakang tangan belakang, reel
+   berspool di bawah batang di depan tangan utama tidak
+   tertutup tangan. Tanpa lengan (permintaan Andrian:
+   cuman ada tangan aja) — hanya dua tangan pixel
+   membulat warna kulit character yang menggenggam
+   gagang. */
 export const HAND_FORMS = Array.from({ length: 50 }, (_, i) => {
   const t = i / 49;
   return {
     index: i,
     lift: t,
-    elbowX: Math.sin(t * Math.PI) * 2.2 - t * 1.4,
-    elbowY: 3.4 - t * 4.6 + Math.sin(t * Math.PI) * 0.8,
     curl: 0.55 + t * 0.45,
     thumb: Math.round(t * 2),
   };
@@ -373,22 +332,17 @@ export function handFormForLift(lift: number) {
   const clamped = Math.max(0, Math.min(1, lift));
   return HAND_FORMS[Math.round(clamped * 49)]!;
 }
-const FIST_COLORS: Record<string, string> = {
-  K: "#141414", /* outline hitam sprite character referensi */
-  S: "#ffd7ae", /* kulit character referensi */
-  s: "#d68a60", /* garis jari */
-};
 
 export function FisherRod({ start, tip, ctrl, gripCell = 3.6,
-  shoulder, lift = 0.4 }: {
+  lift = 0.4 }: {
   start: { x: number; y: number };
   ctrl?: { x: number; y: number };
   tip: { x: number; y: number };
   gripCell?: number;
-  /* Bahu kanan character + lift angkat rod 0..1: lengan
-     digambar dari bahu ke gagang memakai bentuk tangan
-     ke-round(lift*49) dari 50 HAND_FORMS. */
-  shoulder?: { x: number; y: number };
+  /* Lift angkat rod 0..1: gagang + kedua tangan (tanpa
+     lengan) bergerak kontinu mengikuti lift, jadi
+     gerakan rod/tangan smooth; data-hand-form tetap
+     melaporkan bentuk terdekat dari 50 bentuk tangan. */
   lift?: number;
 }) {
   const handForm = handFormForLift(lift);
@@ -402,7 +356,7 @@ export function FisherRod({ start, tip, ctrl, gripCell = 3.6,
   /* Perp tegak lurus batang: (uy,-ux) menunjuk ke atas
      (lengkung rod), lawannya ke bawah (reel + cincin). */
   const px = uy, py = -ux;
-  const u = len / 250; /* satuan skala rod: beranda ~1, minigame ~0,6 */
+  const u = len / 250; /* satuan skala rod: beranda ~0,9, minigame ~0,45 */
   const c = ctrl ?? {
     x: (start.x + tip.x) / 2 + px * len * 0.05,
     y: (start.y + tip.y) / 2 + py * len * 0.05,
@@ -411,189 +365,210 @@ export function FisherRod({ start, tip, ctrl, gripCell = 3.6,
     x: (1 - t) * (1 - t) * start.x + 2 * (1 - t) * t * c.x + t * t * tip.x,
     y: (1 - t) * (1 - t) * start.y + 2 * (1 - t) * t * c.y + t * t * tip.y,
   });
-  const butt = { x: start.x - ux * 40 * u, y: start.y - uy * 40 * u };
-  const gripEnd = { x: start.x + ux * 26 * u, y: start.y + uy * 26 * u };
-  const rear = { x: start.x - ux * 17 * u, y: start.y - uy * 17 * u };
-  const reelBase = at(0.17);
+  /* Tangan belakang di garis gagang yang sama, ujung
+     gagang menonjol di belakangnya (tidak tertelan
+     tangan): jarak butt = tangan belakang + 16u. */
+  const rearDist = gripCell * 11;
+  const buttDist = rearDist + 16 * u;
+  const butt = { x: start.x - ux * buttDist, y: start.y - uy * buttDist };
+  const gripEnd = { x: start.x + ux * 24 * u, y: start.y + uy * 24 * u };
+  const rear = {
+    x: start.x - ux * rearDist, y: start.y - uy * rearDist,
+  };
+  /* Reel di bawah batang di depan tangan utama, cukup
+     jauh supaya tidak tertutup tangan. */
+  const reelBase = at(0.15);
   const reel = {
     x: reelBase.x - px * 20 * u, y: reelBase.y - py * 20 * u,
   };
-  const angle = Math.atan2(dy, dx) * 180 / Math.PI;
-
-  /* Kepalan pixel menggenggam gagang: peta sel diputar
-     mengikuti sudut rod, selnya seukuran sel sprite. */
-  const fist = (
-    center: { x: number; y: number }, map: string[], key: string,
-  ) => (
-    <g key={key}
-      transform={`translate(${center.x} ${center.y}) rotate(${angle})`}>
-      {map.flatMap((row, r) => [...row].map((ch, col) =>
-        ch === "." ? null : (
-          <rect key={`${r}-${col}`}
-            x={(col - 4) * gripCell} y={(r - 2.5) * gripCell}
-            width={gripCell * 1.04} height={gripCell * 1.04}
-            fill={FIST_COLORS[ch]} />
-        )))}
-    </g>
+  /* Kotak pixel 16-bit: satu sel persegi berpusat di titik
+     kurva. Posisi kurvanya kontinu (sub-sel), jadi kotak
+     meluncur smooth mengikuti lift, tepinya tetap pixel. */
+  const cell = (x: number, y: number, size: number, fill: string,
+    key: string, opacity = 1) => (
+    <rect key={key} x={x - size / 2} y={y - size / 2}
+      width={size} height={size} fill={fill} opacity={opacity} />
   );
+  /* Sampel kurva Catmull-Rom lewat titik-titik kontrol. */
+  const sample = (
+    pts: { x: number; y: number }[], step: number,
+  ): { x: number; y: number; t: number }[] => {
+    const out: { x: number; y: number; t: number }[] = [];
+    const ext = [pts[0]!, ...pts, pts[pts.length - 1]!];
+    let total = 0;
+    const segLen: number[] = [];
+    for (let i = 0; i < pts.length - 1; i++) {
+      const l = Math.hypot(pts[i + 1]!.x - pts[i]!.x, pts[i + 1]!.y - pts[i]!.y);
+      segLen.push(l);
+      total += l;
+    }
+    const n = Math.max(2, Math.round(total / step));
+    for (let k = 0; k <= n; k++) {
+      const dist = (k / n) * total;
+      let seg = 0;
+      let acc = 0;
+      while (seg < segLen.length - 1 && acc + segLen[seg]! < dist) {
+        acc += segLen[seg]!;
+        seg++;
+      }
+      const lt = segLen[seg] ? (dist - acc) / segLen[seg]! : 0;
+      const p0 = ext[seg]!, p1 = ext[seg + 1]!, p2 = ext[seg + 2]!, p3 = ext[seg + 3]!;
+      const cr = (a: number, b: number, cc: number, d: number) =>
+        0.5 * ((2 * b) + (-a + cc) * lt +
+          (2 * a - 5 * b + 4 * cc - d) * lt * lt +
+          (-a + 3 * b - 3 * cc + d) * lt * lt * lt);
+      out.push({
+        x: cr(p0.x, p1.x, p2.x, p3.x),
+        y: cr(p0.y, p1.y, p2.y, p3.y),
+        t: k / n,
+      });
+    }
+    return out;
+  };
 
-  /* Batang pixel 16-bit bertangga: sel kotak sepanjang
-     kurva yang sama, ukuran outline + isi menyusut ke
-     ujung (bukan garis mulus), seperti rod cokelat di
-     referensi Andrian. */
-  const blankCells = Array.from({ length: 30 }, (_, i) => {
-    const t = i / 29;
-    const p = at(t);
-    return { ...p, t, out: (11 - t * 5.6) * u, fill: (7.6 - t * 4.2) * u };
-  });
-  /* Lengan bentuk tangan terpilih: sel pixel sepanjang
-     kurva bahu -> siku -> genggam, lengan baju biru di
-     paruh pertama, kulit di paruh kedua, outline hitam
-     di belakangnya. Siku bergeser per bentuk (50 bentuk),
-     jadi angkat-turun rod terbaca smooth, tangan tidak
-     pernah lepas dari gagang. */
-  const armCells = shoulder ? Array.from({ length: 11 }, (_, i) => {
-    const t = i / 10;
-    const elbow = {
-      x: (shoulder.x + start.x) / 2 + handForm.elbowX * gripCell,
-      y: (shoulder.y + start.y) / 2 + handForm.elbowY * gripCell,
+  /* Tangan pixel: kepalan kotak 5x5 ber-shading + jempol,
+     alur jari gelap di baris bawah, melingkungi gagang.
+     Garis pembatas tangan-badan (permintaan Andrian
+     2 Jan 2027: "tangan dan badan bedakan dengan garis
+     aja buat pembatas perbedaan"): cincin outline gelap
+     7x7 mengelilingi kepalan, jadi tangan selalu terbaca
+     terpisah jelas dari badan di belakangnya. */
+  const hand = (center: { x: number; y: number }, key: string) => {
+    const s = gripCell * 1.62;
+    const rows = [
+      ".KKK.",
+      "KSSSK",
+      "KSHSK",
+      "KsssK",
+      ".KKK.",
+    ];
+    const tones: Record<string, string> = {
+      K: FISHER_OUTLINE, S: FISHER_SKIN, H: "#ffe9cc", s: FISHER_SKIN_D,
     };
-    return {
-      x: (1 - t) * (1 - t) * shoulder.x + 2 * (1 - t) * t * elbow.x
-        + t * t * start.x,
-      y: (1 - t) * (1 - t) * shoulder.y + 2 * (1 - t) * t * elbow.y
-        + t * t * start.y,
-      sleeve: t < 0.55,
-    };
-  }) : [];
-  const armSize = gripCell * 2.5;
+    const ring = [];
+    for (let r = -3; r <= 3; r++) {
+      for (let col = -3; col <= 3; col++) {
+        if (Math.max(Math.abs(r), Math.abs(col)) !== 3) continue;
+        if (Math.abs(r) === 3 && Math.abs(col) === 3) continue;
+        ring.push(cell(center.x + col * s, center.y + r * s,
+          s * 1.04, FISHER_OUTLINE, `${key}-ring-${r}-${col}`));
+      }
+    }
+    return (
+      <g key={key}>
+        {ring}
+        {cell(center.x - s * 1.7, center.y - s * 1.5, s * 1.15,
+          FISHER_OUTLINE, `${key}-to`)}
+        {cell(center.x - s * 1.7, center.y - s * 1.5, s * 0.8,
+          FISHER_SKIN, `${key}-t`)}
+        {rows.flatMap((row, r) =>
+          [...row].map((ch, col) => ch === "." ? null :
+            cell(center.x + (col - 2) * s, center.y + (r - 2) * s,
+              s * 1.04, tones[ch]!, `${key}-${r}-${col}`)))}
+      </g>
+    );
+  };
+  /* Batang rod: kotak pixel mengikuti kurva kuadratik
+     butt -> ctrl -> tip, meruncing ke ujung, highlight
+     sel kecil di sisi atas, outline gelap di belakang. */
+  const blankPts = sample([butt, c, tip], Math.max(2.4, 3.2 * u));
+  const blankSize = (t: number) => Math.max(2.6, (9.5 - 6 * t) * u);
+  const gripPts = sample([butt, gripEnd], Math.max(2.4, 3 * u));
+  const reelCells = [];
+  {
+    const s = Math.max(2.2, 3.4 * u);
+    for (let r = -3; r <= 3; r++) {
+      for (let col = -3; col <= 3; col++) {
+        const d = Math.hypot(col, r);
+        if (d > 3.4) continue;
+        const fill = d > 2.6 ? FISHER_OUTLINE
+          : d > 1.7 ? art.accent
+          : d > 0.8 ? art.handle : FISHER_OUTLINE;
+        reelCells.push(cell(reel.x + col * s, reel.y + r * s,
+          s * 1.05, fill, `reel-${r}-${col}`));
+      }
+    }
+    reelCells.push(cell(reel.x - s * 1.6, reel.y - s * 1.6, s,
+      "#ffffff", "reel-hi", 0.75));
+  }
   return (
-    <g data-hand-forms="50" data-hand-form={handForm.index}>
-      {armCells.map((cell, i) => (
-        <rect key={`arm-o${i}`} x={cell.x - armSize / 2 - gripCell * 0.45}
-          y={cell.y - armSize / 2 - gripCell * 0.45}
-          width={armSize + gripCell * 0.9}
-          height={armSize + gripCell * 0.9} fill="#141414" />
-      ))}
-      {armCells.map((cell, i) => (
-        <rect key={`arm${i}`} x={cell.x - armSize / 2}
-          y={cell.y - armSize / 2} width={armSize} height={armSize}
-          fill={cell.sleeve ? "#106eeb" : "#ffd5aa"} />
-      ))}
-      {/* Batang melengkung meruncing bertangga pixel:
-          sel outline gelap, sel warna joran, kilau sel
-          kecil di sisi atas. */}
-      {blankCells.map((cell, i) => (
-        <rect key={`o${i}`} x={cell.x - cell.out / 2}
-          y={cell.y - cell.out / 2}
-          width={cell.out} height={cell.out} fill="#141414" />
-      ))}
-      {blankCells.map((cell, i) => (
-        <rect key={`f${i}`} x={cell.x - cell.fill / 2}
-          y={cell.y - cell.fill / 2}
-          width={cell.fill} height={cell.fill} fill={art.blank} />
-      ))}
-      {blankCells.filter((_, i) => i % 2 === 0).map((cell, i) => (
-        <rect key={`h${i}`}
-          x={cell.x + px * cell.fill * 0.22 - 1.1 * u}
-          y={cell.y + py * cell.fill * 0.22 - 1.1 * u}
-          width={2.2 * u} height={2.2 * u}
-          fill="#ffffff" opacity="0.35" />
-      ))}
-      {/* Balutan aksen di sambungan ruas batang. */}
-      {[0.28, 0.52, 0.74].map((t) => {
+    <g data-hand-forms="50" data-hand-form={handForm.index}
+      data-fisher-16bit="pixel-smooth">
+      {/* tanpa lengan: cuman tangan di gagang (di bawah,
+          sesudah batang/gagang/reel) */}
+      {/* batang melengkung meruncing kotak pixel */}
+      {blankPts.map((p, i) =>
+        cell(p.x, p.y, blankSize(p.t) + 2.4 * u, FISHER_OUTLINE, `bo${i}`))}
+      {blankPts.map((p, i) =>
+        cell(p.x, p.y, blankSize(p.t), art.blank, `bb${i}`))}
+      {blankPts.filter((_, i) => i % 2 === 0).map((p, i) =>
+        cell(p.x + px * blankSize(p.t) * 0.22,
+          p.y + py * blankSize(p.t) * 0.22,
+          Math.max(1.4, blankSize(p.t) * 0.34), "#ffffff", `bh${i}`, 0.5))}
+      {/* balutan aksen di sambungan ruas batang */}
+      {[0.3, 0.54, 0.76].map((t) => {
         const p = at(t);
-        return (
-          <line key={`w${t}`}
-            x1={p.x + px * 4.5 * u} y1={p.y + py * 4.5 * u}
-            x2={p.x - px * 4.5 * u} y2={p.y - py * 4.5 * u}
-            stroke={art.accent} strokeWidth={2.6 * u}
-            strokeLinecap="round" />
-        );
+        return cell(p.x, p.y, blankSize(t) + 1.6 * u, art.accent, `w${t}`);
       })}
-      {/* Cincin senar di bawah batang. */}
-      {[0.42, 0.62, 0.82].map((t) => {
+      {/* cincin senar pixel di bawah batang */}
+      {[0.44, 0.64, 0.84].map((t) => {
         const p = at(t);
         const gx = p.x - px * 9 * u, gy = p.y - py * 9 * u;
         return (
           <g key={t}>
-            <line x1={p.x} y1={p.y} x2={gx} y2={gy}
-              stroke="#1b2250" strokeWidth={2.8 * u} strokeLinecap="round" />
-            <circle cx={gx} cy={gy} r={4.2 * u} fill="none"
-              stroke={art.accent} strokeWidth={2.8 * u} />
-            <circle cx={gx} cy={gy} r={1.6 * u} fill="none"
-              stroke="#ffffff" strokeWidth={1.2 * u} opacity="0.8" />
+            {sample([p, { x: gx, y: gy }], 2.6 * u).map((q, i) =>
+              cell(q.x, q.y, 2.6 * u, FISHER_OUTLINE, `g${t}-${i}`))}
+            {Array.from({ length: 8 }, (_, i) => {
+              const a = (i / 8) * Math.PI * 2;
+              return cell(gx + Math.cos(a) * 4.2 * u,
+                gy + Math.sin(a) * 4.2 * u, 2.7 * u, art.accent,
+                `gr${t}-${i}`);
+            })}
           </g>
         );
       })}
-      {/* Ornamen ujung khas joran terpasang. */}
-      <polygon
-        points={`${tip.x},${tip.y - 8 * u} ${tip.x + 5.5 * u},${tip.y} ${tip.x},${tip.y + 8 * u} ${tip.x - 5.5 * u},${tip.y}`}
-        fill={art.accent} stroke="#1b2250" strokeWidth={2.4 * u}
-        strokeLinejoin="round" />
-      {/* Gagang ramping dari tutup ujung sampai depan
-          kepalan utama, balutan cincin aksen di sela
-          kedua kepalan + depan kepalan. */}
-      {Array.from({ length: 9 }, (_, i) => {
-        const t = i / 8;
-        const hx = butt.x + (gripEnd.x - butt.x) * t;
-        const hy = butt.y + (gripEnd.y - butt.y) * t;
-        return (
-          <rect key={`g${i}`} x={hx - 7.5 * u} y={hy - 7.5 * u}
-            width={15 * u} height={15 * u} fill="#141414" />
-        );
-      })}
-      {Array.from({ length: 9 }, (_, i) => {
-        const t = i / 8;
-        const hx = butt.x + (gripEnd.x - butt.x) * t;
-        const hy = butt.y + (gripEnd.y - butt.y) * t;
-        return (
-          <rect key={`gh${i}`} x={hx - 5.6 * u} y={hy - 5.6 * u}
-            width={11.2 * u} height={11.2 * u} fill={art.handle} />
-        );
-      })}
-      {[-36, -9.5, 10, 16, 22].map((s) => (
-        <line key={s}
-          x1={start.x + (ux * s + px * 5) * u}
-          y1={start.y + (uy * s + py * 5) * u}
-          x2={start.x + (ux * s - px * 5) * u}
-          y2={start.y + (uy * s - py * 5) * u}
-          stroke={art.accent} strokeWidth={2.4 * u} strokeLinecap="round" />
-      ))}
-      <circle cx={butt.x} cy={butt.y} r={6 * u} fill={art.accent}
-        stroke="#1b2250" strokeWidth={3 * u} />
-      {/* Reel berspool di bawah batang dekat kepalan + engkol. */}
-      <line x1={reelBase.x} y1={reelBase.y} x2={reel.x} y2={reel.y}
-        stroke="#1b2250" strokeWidth={5 * u} strokeLinecap="round" />
-      <circle cx={reel.x} cy={reel.y} r={12 * u} fill={art.accent}
-        stroke="#1b2250" strokeWidth={3.6 * u} />
-      <circle cx={reel.x} cy={reel.y} r={7 * u} fill={art.handle} />
-      <circle cx={reel.x} cy={reel.y} r={5 * u} fill="none"
-        stroke="#ffffff" strokeWidth={1.4 * u} opacity="0.55" />
-      <path d={`M${reel.x - 11 * u} ${reel.y - 4 * u} Q${reel.x} ${reel.y - 17 * u} ${reel.x + 11 * u} ${reel.y - 4 * u}`}
-        fill="none" stroke="#1b2250" strokeWidth={2.6 * u}
-        strokeLinecap="round" />
-      <circle cx={reel.x} cy={reel.y} r={3.2 * u} fill="#1b2250" />
-      <line x1={reel.x} y1={reel.y}
-        x2={reel.x + 11 * u} y2={reel.y + 9 * u}
-        stroke="#1b2250" strokeWidth={3.6 * u} strokeLinecap="round" />
-      <circle cx={reel.x + 13 * u} cy={reel.y + 11 * u} r={4 * u}
-        fill="#fff3d6" stroke="#1b2250" strokeWidth={2.2 * u} />
-      {/* Tangan nempel gagang: kepalan pixel belakang dulu,
-          utama di start, keduanya melingkungi gagang. */}
-      {fist(rear, FIST_REAR, "kepalan-belakang")}
-      {fist(start, FIST_FRONT, "kepalan-utama")}
+      {/* ornamen ujung khas joran terpasang */}
+      {cell(tip.x, tip.y, 9 * u, FISHER_OUTLINE, "tip-o")}
+      {cell(tip.x, tip.y, 6.4 * u, art.accent, "tip")}
+      {cell(tip.x - 1.4 * u, tip.y - 1.4 * u, 2.2 * u, "#ffffff", "tip-h", 0.8)}
+      {/* gagang kotak pixel dari tutup ujung sampai depan
+          tangan utama, balutan aksen di sela kedua tangan */}
+      {gripPts.map((p, i) =>
+        cell(p.x, p.y, 13.5 * u, FISHER_OUTLINE, `go${i}`))}
+      {gripPts.map((p, i) =>
+        cell(p.x, p.y, 10.5 * u, art.handle, `gb${i}`))}
+      {gripPts.filter((_, i) => i % 2 === 0).map((p, i) =>
+        cell(p.x + px * 2.6 * u, p.y + py * 2.6 * u, 3 * u,
+          "#ffffff", `gh${i}`, 0.35))}
+      {[-38, -10, 12, 20].map((sv) =>
+        cell(start.x + ux * sv * u, start.y + uy * sv * u,
+          12 * u, art.accent, `ring${sv}`))}
+      {cell(butt.x, butt.y, 12 * u, FISHER_OUTLINE, "butt-o")}
+      {cell(butt.x, butt.y, 9 * u, art.accent, "butt")}
+      {/* reel pixel berspool di bawah batang dekat tangan
+          + engkol kotak pixel */}
+      {sample([reelBase, reel], 2.8 * u).map((q, i) =>
+        cell(q.x, q.y, 4.6 * u, FISHER_OUTLINE, `rs${i}`))}
+      {reelCells}
+      {sample([reel, { x: reel.x + 11 * u, y: reel.y + 9 * u }], 2.8 * u)
+        .map((q, i) => cell(q.x, q.y, 3.4 * u, FISHER_OUTLINE, `rc${i}`))}
+      {cell(reel.x + 13 * u, reel.y + 11 * u, 7.6 * u, FISHER_OUTLINE, "rk-o")}
+      {cell(reel.x + 13 * u, reel.y + 11 * u, 5.4 * u, "#fff3d6", "rk")}
+      {/* tangan nempel gagang: tangan belakang dulu, utama
+          di start, keduanya melingkungi gagang */}
+      {hand(rear, "tangan-belakang")}
+      {hand(start, "tangan-utama")}
     </g>
   );
 }
 
 /* Pemancing + pet + rod + senar + pelampung merah-putih.
-   Character/boat/cooler buatan builder sendiri gaya
-   pixel seperti referensi Andrian, sama di 16 zona dan
-   minigame. Kapal skala 0,52 dari kanvas acuan; bahu
-   kanan character (366,770), gagang rod bergerak smooth
-   (388..402, 808..770) mengikuti lift angkat-turun rod
-   dengan 50 bentuk tangan, ujung rod ikut naik-turun
+   Character voxel/blocky referensi Andrian, sama di 16 zona
+   dan minigame. Perahu skala 0,52 dari kanvas acuan;
+   gagang rod
+   bergerak smooth (363..371, 834..808) mengikuti lift
+   angkat-turun rod dengan 50 bentuk tangan, kedua
+   tangan menggenggam gagang, ujung rod ikut naik-turun
    dan melengkung mengikuti tahap lemparan. */
 export function FisherRig({ waiting, castStage, reduced, pet }: {
   waiting: boolean;
@@ -612,9 +587,9 @@ export function FisherRig({ waiting, castStage, reduced, pet }: {
      tiap tahap (ayun/naik = rod terangkat penuh, lempar =
      rod turun ke depan), dan FisherRod memilih bentuk
      tangan ke-round(lift*49) dari 50 HAND_FORMS. Gagang
-     dan ujung rod ikut lift, lengan digambar dari bahu
-     character ke gagang, jadi tangan menempel terus
-     selama rod naik-turun. Reduced motion: langsung
+     dan ujung rod ikut lift, cuman kedua tangan (tanpa
+     lengan) yang menempel terus di gagang selama rod
+     naik-turun. Reduced motion: langsung
      ke target tanpa animasi. */
   const liftTarget = castStage === "ayun" || castStage === "naik" ? 1
     : castStage === "menarik" ? 0.88
@@ -649,29 +624,29 @@ export function FisherRig({ waiting, castStage, reduced, pet }: {
     raf = requestAnimationFrame(step);
     return () => cancelAnimationFrame(raf);
   }, [liftTarget, reduced]);
-  const grip = { x: 382 + lift * 14, y: 826 - lift * 38 };
+  const grip = { x: 363 + lift * 8, y: 834 - lift * 26 };
   const rodTip = {
-    x: 612 - bend * 0.5,
-    y: 772 - lift * 64 + bend * 0.7,
+    x: 606 - bend * 0.5,
+    y: 748 - lift * 58 + bend * 0.7,
   };
   const sag = castStage === "menyambar" || castStage === "menarik" ? 3
     : waiting ? 14 : 42;
   return (
     <g>
-      <ellipse cx="322" cy="930" rx="118" ry="14" fill="rgba(10,16,52,0.45)" />
-      {/* Sampan diam, tidak bergoyang (permintaan Andrian). */}
+      <ellipse cx="340" cy="922" rx="170" ry="15" fill="rgba(10,16,52,0.45)" />
+      {/* Perahu diam, tidak bergoyang (permintaan Andrian). */}
       <g>
       <g transform="translate(320 900) scale(0.52) translate(-320 -900)">
         <FisherBoat castStage={castStage} reduced={reduced} pet={pet} />
       </g>
       </g>
-      {/* Rod pixel nempel tangan character,
-          senar, pelampung 55%/54% */}
+      {/* Rod nempel kedua tangan character, senar,
+          pelampung 55%/54% */}
       <g className={reduced ? undefined
         : castStage === "menyambar" || castStage === "menarik" || castStage === "naik"
           ? "anim-ph-rod-tension" : undefined}>
       <FisherRod start={grip} tip={rodTip}
-        shoulder={{ x: 360, y: 788 }} gripCell={2.7} lift={lift} />
+        gripCell={2.36} lift={lift} />
       <path d={`M${rodTip.x} ${rodTip.y} C ${rodTip.x + 26} ${rodTip.y + sag + 60}, ${BOBBER.x - 8} ${BOBBER.y - 90}, ${BOBBER.x} ${BOBBER.y - 12}`}
         stroke="#ffffff" strokeWidth="3" fill="none" opacity="0.95" />
       </g>

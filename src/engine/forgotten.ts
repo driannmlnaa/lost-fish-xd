@@ -45,6 +45,29 @@ export function questCompleted(
     (s.collection[quest.fishId] ?? 0) > 0;
 }
 
+/* Pemain sudah pernah mencapai zona misi ini (Zona
+   10/12/14/16)? Di menu Misi, sebelum zonanya tercapai
+   gambar + nama ikan/NPC misi ditampilkan sebagai ???
+   saja; sesudah sampai, gambar Forgotten yang benar
+   ditampilkan. Pakai zona tertinggi yang PERNAH dibuka
+   (highestZoneEver, sama kayak highestZoneReached di
+   ux.ts) supaya Pindah Musim tidak menyembunyikannya
+   lagi. */
+export const questZoneReached = (
+  s: GameState, quest: ForgottenQuest,
+): boolean =>
+  Math.max(s.unlockedZoneIds.length, s.highestZoneEver) >=
+    quest.zoneNumber;
+
+/* Terbuka di menu Misi kalau zonanya sudah pernah dicapai
+   ATAU misinya sudah selesai/ikannya sudah punya (klaim
+   tester/redeem bisa memberi ikan sebelum zonanya
+   tercatat tercapai — yang sudah punya tidak disembunyikan
+   jadi ???). Pemain biasa tetap ??? sampai zonanya. */
+export const questRevealed = (
+  s: GameState, quest: ForgottenQuest,
+): boolean => questZoneReached(s, quest) || questCompleted(s, quest);
+
 export function questUnlocked(
   s: GameState, quest: ForgottenQuest,
 ): boolean {

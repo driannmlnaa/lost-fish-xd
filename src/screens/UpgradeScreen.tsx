@@ -8,7 +8,7 @@ import {
   type GeneratorDef, type UpgradeDef,
 } from "../data/gameData";
 import {
-  castMs, clickMult, critChance, critMult, effIncomePerSec,
+  LEVEL_CAP, castMs, clickMult, critChance, critMult, effIncomePerSec,
   generatorEachCps, generatorUnlocked, generatorMilestoneMult,
   generatorNextMilestone, generatorPurchase, generatorSynergyMult,
   offlineRate, pearlMult, prestigeMult, rarityWeights, styleOf,
@@ -129,7 +129,8 @@ function GeneratorCard({ def, controller, first }: {
   const unlocked = useGameSelector((s) => generatorUnlocked(s, def), def.unlockZone <= 1);
   const eta = useEtaText(cost);
   const unlockZoneName = ZONES[def.unlockZone - 1]?.name ?? `Zone ${def.unlockZone}`;
-  const buyAmount = Math.max(1, amount);
+  const maxed = owned >= LEVEL_CAP;
+  const buyAmount = maxed ? 0 : Math.max(1, amount);
   const eachAfter = each *
     (generatorMilestoneMult(owned + buyAmount) / milestoneMult);
   const totalBefore = each * owned;
@@ -168,14 +169,17 @@ function GeneratorCard({ def, controller, first }: {
     );
   }
   return (
-    <div className="min-w-0 max-w-full" data-tutorial={first ? "upgrade-first" : undefined}>
+    <div className="min-w-0 max-w-full" data-tutorial={first ? "upgrade-first" : undefined} data-guide={first ? "upgrade-first" : undefined}>
     <RibbonCard
       icon={<GameIcon name={def.icon} size={26} />}
-      title={`${def.name} [${owned}]`}
+      title={`${def.name} [${owned}/${LEVEL_CAP}]`}
       onInfo={() => setDetail(true)}
-      infoLabel={`${def.name} details, ${owned} owned`}
-      price={<><Coins size={14} /> {fmt(cost, notation)}</>}
-      action={
+      infoLabel={`${def.name} details, ${owned} of ${LEVEL_CAP} owned${maxed ? ", maxed" : ""}`}
+      price={maxed ? "MAX" : <><Coins size={14} /> {fmt(cost, notation)}</>}
+      action={maxed ? (
+        <span className="font-game ph-buy-off grid min-h-10 place-items-center px-2 text-[13px] font-bold"
+          aria-label={`${def.name} is maxed at ${LEVEL_CAP}`}>MAX</span>
+      ) : (
         <button type="button" onClick={() => controller.buyGenerator(def.id)}
           aria-label={amount > 0
             ? `Buy ${amount} ${def.name} for ${fmt(cost, notation)} coins`
@@ -183,7 +187,7 @@ function GeneratorCard({ def, controller, first }: {
           className={`font-game min-h-10 whitespace-nowrap px-2 py-1 text-[13px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
           Buy{buyAmount > 1 ? ` ×${buyAmount}` : ""}
         </button>
-      }>
+      )}>
       <span className="block text-[13px] font-bold leading-tight text-[#1d6fd1]">
         +{fmt(each, notation)}/sec
         {synergyMult > 1 ? ` • +${pctNum((synergyMult - 1) * 100)}% synergy` : ""}
@@ -197,7 +201,8 @@ function GeneratorCard({ def, controller, first }: {
           <p className="text-sm leading-relaxed text-[var(--dim)]">{def.desc}</p>
           <div className="grid gap-1.5 pt-3 text-sm">
             <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
-              <span className="text-[var(--dim)]">Owned</span><b>{owned} units</b>
+              <span className="text-[var(--dim)]">Owned</span>
+              <b>{owned}/{LEVEL_CAP} units{maxed ? " (MAX)" : ""}</b>
             </p>
             <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
               <span className="text-[var(--dim)]">Each</span>
@@ -211,14 +216,20 @@ function GeneratorCard({ def, controller, first }: {
               <span className="text-[var(--dim)]">Milestone</span>
               <b>{mult(milestoneMult)}{nextMilestone ? `, next at ${nextMilestone} units` : ", all reached"}</b>
             </p>
-            {!afford && eta && <p className="text-sm font-semibold text-[#ffc93c]">{eta}.</p>}
+            {!maxed && !afford && eta && <p className="text-sm font-semibold text-[#ffc93c]">{eta}.</p>}
           </div>
-          <button type="button" onClick={() => controller.buyGenerator(def.id)}
-            aria-label={`Buy ${buyAmount} ${def.name} for ${fmt(cost, notation)} coins`}
-            className={`font-game mt-4 min-h-11 w-full rounded-full px-5 py-3 text-lg font-bold ${
-              afford ? "ph-nav-active" : "bg-black/25 text-[var(--dim)]"}`}>
-            Buy {buyAmount} • {fmt(cost, notation)} coins
-          </button>
+          {maxed ? (
+            <p className="font-game mt-4 grid min-h-11 place-items-center rounded-full bg-black/25 px-5 py-3 text-lg font-bold text-[var(--dim)]">
+              MAX {LEVEL_CAP}
+            </p>
+          ) : (
+            <button type="button" onClick={() => controller.buyGenerator(def.id)}
+              aria-label={`Buy ${buyAmount} ${def.name} for ${fmt(cost, notation)} coins`}
+              className={`font-game mt-4 min-h-11 w-full rounded-full px-5 py-3 text-lg font-bold ${
+                afford ? "ph-nav-active" : "bg-black/25 text-[var(--dim)]"}`}>
+              Buy {buyAmount} • {fmt(cost, notation)} coins
+            </button>
+          )}
         </BottomSheet>
       )}
     </div>
@@ -231,8 +242,9 @@ function upgradeEffect(s: GameState, def: UpgradeDef, amount = 1): {
   label: string; before: string; after: string;
 } {
   const level = up(s, def.id);
+  const amt = Math.min(Math.max(1, amount), Math.max(0, LEVEL_CAP - level));
   const next: GameState = {
-    ...s, upgrades: { ...s.upgrades, [def.id]: level + Math.max(1, amount) },
+    ...s, upgrades: { ...s.upgrades, [def.id]: level + amt },
   };
   const pct = (x: number) => `${(x * 100).toFixed(1)}%`;
   switch (def.id) {
@@ -263,7 +275,7 @@ function upgradeEffect(s: GameState, def: UpgradeDef, amount = 1): {
     case "lampu":
       return { label: "Offline", before: pct(offlineRate(s)), after: pct(offlineRate(next)) };
     default:
-      return { label: "Level", before: `Lv${level}`, after: `Lv${level + Math.max(1, amount)}` };
+      return { label: "Level", before: `Lv${level}`, after: `Lv${level + amt}` };
   }
 }
 
@@ -272,8 +284,10 @@ function upgradeEffect(s: GameState, def: UpgradeDef, amount = 1): {
    sebelum -> sesudah tetap di tombol info. */
 function upgradeShort(s: GameState, def: UpgradeDef, amount = 1): string {
   const level = up(s, def.id);
+  if (level >= LEVEL_CAP) return "MAX level";
+  const amt = Math.min(Math.max(1, amount), LEVEL_CAP - level);
   const next: GameState = {
-    ...s, upgrades: { ...s.upgrades, [def.id]: level + Math.max(1, amount) },
+    ...s, upgrades: { ...s.upgrades, [def.id]: level + amt },
   };
   switch (def.id) {
     case "joran":
@@ -300,7 +314,7 @@ function upgradeShort(s: GameState, def: UpgradeDef, amount = 1): string {
     case "lampu":
       return addBuff(offlineRate(next) - offlineRate(s), "offline");
     default:
-      return `+${Math.max(1, amount)} level`;
+      return `+${amt} level`;
   }
 }
 
@@ -314,7 +328,8 @@ function UpgradeCard({ def, controller }: { def: UpgradeDef; controller: GameCon
     (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).cost, def.cost);
   const afford = useGameSelector(
     (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).afford, false);
-  const buyAmount = Math.max(1, amount);
+  const maxed = level >= LEVEL_CAP;
+  const buyAmount = maxed ? 0 : Math.max(1, amount);
   const effectKey = useGameSelector((s) => {
     const amt = upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).amount;
     const e = upgradeEffect(s, def, amt);
@@ -326,41 +341,52 @@ function UpgradeCard({ def, controller }: { def: UpgradeDef; controller: GameCon
     <div className="min-w-0 max-w-full">
     <RibbonCard
       icon={<GameIcon name={def.icon} size={26} />}
-      title={`${def.name} [${level}]`}
+      title={`${def.name} [${level}/${LEVEL_CAP}]`}
       onInfo={() => setDetail(true)}
-      infoLabel={`${def.name} details, level ${level}`}
-      price={<><Coins size={14} /> {fmt(cost, notation)}</>}
-      action={
+      infoLabel={`${def.name} details, level ${level} of ${LEVEL_CAP}${maxed ? ", maxed" : ""}`}
+      price={maxed ? "MAX" : <><Coins size={14} /> {fmt(cost, notation)}</>}
+      action={maxed ? (
+        <span className="font-game ph-buy-off grid min-h-10 place-items-center px-2 text-[13px] font-bold"
+          aria-label={`${def.name} is maxed at level ${LEVEL_CAP}`}>MAX</span>
+      ) : (
         <button type="button" onClick={() => controller.buyUpgrade(def.id)}
           aria-label={`Raise ${def.name} by ${buyAmount} levels to level ${level + buyAmount} for ${fmt(cost, notation)} coins`}
           className={`font-game min-h-10 whitespace-nowrap px-1 py-1 text-[13px] font-bold ${afford ? "ph-buy-green" : "ph-buy-off"}`}>
           {buyAmount > 1 ? `Level ×${buyAmount}` : "Level Up"}
         </button>
-      }>
+      )}>
       <span className="block text-[13px] font-bold leading-tight text-[#1d6fd1]">
         {short}
       </span>
     </RibbonCard>
       {detail && (
-        <BottomSheet title={`${def.name} Lv${level}`} onClose={() => setDetail(false)}>
+        <BottomSheet title={`${def.name} Lv${level}/${LEVEL_CAP}`} onClose={() => setDetail(false)}>
           <p className="text-sm leading-relaxed text-[var(--dim)]">{def.desc}</p>
           <div className="grid gap-1.5 pt-3 text-sm">
             <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
               <span className="text-[var(--dim)]">{label}</span>
-              <b>{before} → {after}</b>
+              <b>{maxed ? before : `${before} → ${after}`}</b>
             </p>
             <p className="flex justify-between gap-2 rounded-2xl bg-black/25 px-3 py-2">
-              <span className="text-[var(--dim)]">Price for {buyAmount} levels</span>
-              <b>{fmt(cost, notation)} coins</b>
+              <span className="text-[var(--dim)]">
+                {maxed ? "Level" : `Price for ${buyAmount} levels`}
+              </span>
+              <b>{maxed ? `MAX ${LEVEL_CAP}` : `${fmt(cost, notation)} coins`}</b>
             </p>
-            {!afford && eta && <p className="text-sm font-semibold text-[#ffc93c]">{eta}.</p>}
+            {!maxed && !afford && eta && <p className="text-sm font-semibold text-[#ffc93c]">{eta}.</p>}
           </div>
-          <button type="button" onClick={() => controller.buyUpgrade(def.id)}
-            aria-label={`Raise ${def.name} by ${buyAmount} levels to level ${level + buyAmount} for ${fmt(cost, notation)} coins`}
-            className={`font-game mt-4 min-h-11 w-full rounded-full px-5 py-3 text-lg font-bold ${
-              afford ? "ph-nav-active" : "bg-black/25 text-[var(--dim)]"}`}>
-            Level up to Lv{level + buyAmount} • {fmt(cost, notation)} coins
-          </button>
+          {maxed ? (
+            <p className="font-game mt-4 grid min-h-11 place-items-center rounded-full bg-black/25 px-5 py-3 text-lg font-bold text-[var(--dim)]">
+              MAX Lv{LEVEL_CAP}
+            </p>
+          ) : (
+            <button type="button" onClick={() => controller.buyUpgrade(def.id)}
+              aria-label={`Raise ${def.name} by ${buyAmount} levels to level ${level + buyAmount} for ${fmt(cost, notation)} coins`}
+              className={`font-game mt-4 min-h-11 w-full rounded-full px-5 py-3 text-lg font-bold ${
+                afford ? "ph-nav-active" : "bg-black/25 text-[var(--dim)]"}`}>
+              Level up to Lv{level + buyAmount} • {fmt(cost, notation)} coins
+            </button>
+          )}
         </BottomSheet>
       )}
     </div>
@@ -887,7 +913,8 @@ export function KruScreen({ controller }: { controller: GameController }) {
       const [owned = "0", cost = "0", afford = "0", unlocked = "0"] =
         (genKey.split("|")[index] ?? "").split(":");
       return {
-        def, index, owned: Number(owned), cost: Number(cost),
+        def, index, owned: Number(owned),
+        cost: Number(owned) >= LEVEL_CAP ? Infinity : Number(cost),
         afford: afford === "1", unlocked: unlocked === "1",
       };
     });
@@ -977,8 +1004,8 @@ export function KruScreen({ controller }: { controller: GameController }) {
   );
 }
 
-/* Menu Talenta tersendiri: enam upgrade level tanpa
-   batas (Joran Sakti, Umpan Wangi, Reel Kilat, Tas
+/* Menu Talenta tersendiri: enam upgrade level mentok
+   500 (Joran Sakti, Umpan Wangi, Reel Kilat, Tas
    Pendingin, Magnet Koin, Lampu Dermaga). Skill bukan di
    sini lagi (permintaan Andrian 1 Jan 2027): menu Skill
    sendiri di header, sejajar Mission/Boss/Event. */
@@ -988,7 +1015,7 @@ export function TalentaScreen({ controller }: { controller: GameController }) {
   const upKey = useGameSelector((s) => UPGRADES.map((u) => {
     const level = up(s, u.id);
     const cost = upgradeCost(u.cost, u.growth, level);
-    return `${level}:${cost}:${s.coins >= cost ? 1 : 0}`;
+    return `${level}:${cost}:${level < LEVEL_CAP && s.coins >= cost ? 1 : 0}`;
   }).join("|"), "");
 
   const upgrades = useMemo(() => {
@@ -996,7 +1023,8 @@ export function TalentaScreen({ controller }: { controller: GameController }) {
       const [level = "0", cost = "0", afford = "0"] =
         (upKey.split("|")[index] ?? "").split(":");
       return {
-        def, index, level: Number(level), cost: Number(cost),
+        def, index, level: Number(level),
+        cost: Number(level) >= LEVEL_CAP ? Infinity : Number(cost),
         afford: afford === "1",
       };
     });
@@ -1021,7 +1049,7 @@ export function TalentaScreen({ controller }: { controller: GameController }) {
       <div className="mx-auto w-full min-w-0 max-w-full">
         {/* Isi Talenta di dalam card besar, sama seperti Item. */}
         <section className="mt-2 ph-panel rounded-3xl p-2.5 ring-1 ring-[var(--border)]"
-          aria-label="Endless talents">
+          aria-label="Talents, max level 500">
         {/* Urutan sama seperti Kru: deskripsi singkat,
             pilihan x1/x10/x100/Max, baru daftar kartu. */}
         <div className="pb-2">
