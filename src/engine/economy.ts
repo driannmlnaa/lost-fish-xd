@@ -13,7 +13,7 @@ import {
 } from "../data/gameData";
 import { skillById, skillPrereq, type SkillDef } from "../data/skills";
 import {
-  GEAR_OPTIONS, combineModifiers, gearById, gearOptionsForSlot,
+  GEAR_OPTIONS, combineModifiers, gearById, gearCost, gearOptionsForSlot,
   type GearOption, type GearSlotId, type Modifiers,
 } from "../data/gear";
 import {
@@ -579,23 +579,41 @@ export function visibleGearOptions(
   return options.filter((o) => shown(o) || o === next);
 }
 
-/* Badge menu Kru/Talenta terpisah: Kru = pembantu terjangkau,
-   Talenta = upgrade level terjangkau. Hanya opsi yang
-   tampil yang dihitung, supaya badge tidak menyala karena
-   opsi yang masih tersembunyi. */
+/* Badge alert Crew/Talent mengikuti mode beli menu itu
+   sendiri (koreksi Andrian 2 Jan 2027): mode beli tiap
+   menu terpisah — x100 di Crew hanya x100 di Crew, Talent
+   tidak ikut x100 — dan alert tiap menu dihitung dari
+   mode menu itu: Talent mode x100 yang semua tombolnya
+   abu/tidak terjangkau = alert Talent hilang, walau x1-nya
+   terjangkau dan walau alert Crew tetap menyala karena
+   mode Crew sendiri terjangkau. Hanya opsi yang tampil
+   yang dihitung, supaya badge tidak menyala karena opsi
+   yang masih tersembunyi. */
 export function anyGeneratorAffordable(s: GameState, amt: BuyAmt): boolean {
   return visibleGenerators(s).some((g) => generatorUnlocked(s, g) &&
     generatorPurchase(g, s.generators[g.id] ?? 0, s.coins, amt).afford);
 }
 
-export function anyUpgradeAffordable(s: GameState): boolean {
+export function anyUpgradeAffordable(s: GameState, amt: BuyAmt): boolean {
   return visibleUpgrades(s).some((u) =>
-    up(s, u.id) < LEVEL_CAP &&
-    s.coins >= upgradeCost(u.cost, u.growth, up(s, u.id)));
+    upgradePurchase(u, up(s, u.id), s.coins, amt).afford);
 }
 
-export function anyAffordable(s: GameState, amt: BuyAmt): boolean {
-  return anyGeneratorAffordable(s, amt) || anyUpgradeAffordable(s);
+/* Badge Rod/Item dan tab slot Item satu syarat: peralatan
+   yang tampil di slot itu, belum dimiliki, zonanya sudah
+   terbuka, dan harganya terjangkau sekarang. */
+export function anyGearAffordable(s: GameState, slot: GearSlotId): boolean {
+  return visibleGearOptions(s, slot).some((o) =>
+    !s.gear.owned.includes(o.id) &&
+    unlockedCount(s) >= o.unlockZone &&
+    gearCost(o) > 0 && s.coins >= gearCost(o));
+}
+
+export function anyAffordable(
+  s: GameState, crewAmt: BuyAmt, talentAmt: BuyAmt,
+): boolean {
+  return anyGeneratorAffordable(s, crewAmt) ||
+    anyUpgradeAffordable(s, talentAmt);
 }
 
 export const genTotal = (s: GameState): number =>

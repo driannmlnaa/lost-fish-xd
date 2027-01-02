@@ -5,7 +5,9 @@ import {
 } from "../data/balance";
 import { petRoleParams } from "../data/systems";
 import { systemsAfterPrestige } from "./systemEconomy";
-import { skillById, type SkillLayer } from "../data/skills";
+import { SKILLS, skillById, type SkillLayer } from "../data/skills";
+import { ACHIEVEMENTS } from "../data/achievements";
+import { EXPEDITION_FISH } from "../data/expedition";
 import { REEL_CONFIG } from "../data/reel";
 import { redeemCodeByHash, type RedeemEffect } from "../data/redeem";
 import {
@@ -29,7 +31,9 @@ import {
   reelSkipMult, reelWinMult, respecRefund, skillSpent, skillStatus,
   tickGain, unlockedCount, up, upgradePurchase,
 } from "./economy";
-import { forgottenQuestById } from "../data/forgottenQuests";
+import {
+  FORGOTTEN_QUESTS, forgottenQuestById,
+} from "../data/forgottenQuests";
 import {
   completeForgottenQuest, forgottenAfterTravel, resetForgottenQuest,
   trackForgottenCatch, trackPerfectReel,
@@ -877,12 +881,11 @@ export function claimAllAchievements(
 
 /* Code redeem dari Pengaturan: menerima HASH code (teks
    code tidak pernah disimpan/ditampilkan). Code salah
-   ditolak tanpa mengubah state. Code hadiah tidak bisa
-   diklaim dua kali (jejak hash di redeemedCodes save);
+   ditolak tanpa mengubah state. Semua code hanya bisa
+   diklaim sekali per save (jejak hash di redeemedCodes
+   save), kecuali code endgame pemilik yang berulang;
    hadiah koin = maks(lantai, menit cps penghasilan
    otomatis sekarang).
-   Code tester index bisa dipakai berulang dan tidak
-   dicatat di redeemedCodes:
    - index-empty mengosongkan collection jadi 0 spesies,
      tetapi menggabungkan jumlah tangkapan sekarang ke
      indexTesterBackup (nilai terbesar menang) supaya tidak
@@ -891,7 +894,19 @@ export function claimAllAchievements(
      Lost) minimal ×1, memulihkan jumlah terbesar dari
      collection sekarang/cadangan tester, lalu menghapus
      cadangan. Rekor berat/panjang/mutasi tidak dihapus
-     dan tidak dikarang untuk ikan yang baru dibuka tester. */
+     dan tidak dikarang untuk ikan yang baru dibuka tester.
+   - endgame (pemilik, satu-satunya yang berulang): save
+     tamat — semua zona, index penuh, Forgotten selesai +
+     semua syarat klaim umpan khususnya terisi penuh
+     (tinggal klaim ke NPC, dan klaim ulang code mengisi
+     lagi syarat/ikan serahan yang terkonsumsi atau
+     ter-reset gagal minigame), crew/talent mentok, joran
+     akhir, mata uang besar (endgameState di bawah).
+   - forgotten-full (pemilik, sekali per save): keempat
+     misi Forgotten langsung selesai penuh saja — status
+     selesai, semua baris syarat penuh, ikan Forgotten di
+     index + backpack — tanpa menyentuh progres lain
+     (forgottenFullState di bawah). */
 export type RedeemResult = {
   state: GameState;
   ok: boolean;
@@ -902,6 +917,425 @@ export type RedeemResult = {
   collectionCount: number;
   collectionTotal: number;
 };
+
+/* Save tamat/endgame dari code redeem pemilik: merge-max
+   di semua bidang progres, jadi tidak pernah menurunkan
+   save yang sudah lebih tinggi, dan pengaturan pemain
+   (suara, efek, notasi, umpan, gaya musim, pilihan gear
+   selain joran, capstone yang sudah dipilih) dipertahankan.
+   Isinya: 16 zona terbuka + zona aktif 16, index 130/130
+   (jumlah lama/cadangan tester dipertahankan), 4 misi
+   Forgotten selesai DAN semua syarat klaim umpan khusus
+   keempat misi terisi penuh (counter syarat di targetnya,
+   ikan serahan + ikan pegangan ada di backpack dalam
+   jumlah cukup buat klaim keempatnya berurutan, umpan
+   yang sedang terpasang dilepas) — pemain tinggal klaim
+   ke NPC di tab Forgotten menu Misi, lalu lemparan manual
+   penentu di zona misi; gagal/reset atau ikan serahan
+   terkonsumsi tinggal klaim code ini lagi buat mengisi
+   ulang semuanya. Semua crew + talenta mentok 500,
+   semua gear dimiliki + joran tingkat akhir terpasang,
+   skill kedua lapis tingkat 1-3 penuh + satu capstone
+   (capstone lama dipertahankan; belum ada = Koleksi Hidup
+   / Inti Samudra), pet mentok 30, akuarium/masak/pasar
+   mentok, bos 16 zona menang, cerita + achievement semua
+   terklaim, jurnal ekspedisi penuh, statistik pencapaian
+   dinaikkan ke target achievement tertinggi, dan lantai
+   mata uang koin/permata dari def + 100 mutiara (pengali
+   mutiara 1,25^100 tetap jauh dari overflow bersama
+   pengali permata 1e12) — uangnya jauh di atas harga semua
+   item yang masih bisa dibeli. Ikan Lost ke atas (rarity
+   Lost zona 10-16 + 4 Forgotten) juga masuk backpack
+   sebagai spesimen fisik favorit, ditambah ikan syarat
+   Forgotten lain (Void Eel serahan Misi 1, Reflection
+   Goddess pegangan Misi 3) dan salinan ikan serahan
+   secukupnya buat klaim 4 misi berurutan (Aetherial
+   Relic x3, Chrono Leviathan x2, Solaris Sovereign x1).
+   Isi backpack lama tidak dihapus; klaim ulang hanya
+   menambah salinan yang kurang dari jumlah itu (yang
+   sudah ada di backpack/akuarium dihitung), lengkap
+   dengan rekor ukuran spesimennya. */
+const ENDGAME_PEARLS = 100;
+
+/* Target counter syarat klaim umpan khusus 4 misi
+   Forgotten (persis target questRequirements di
+   engine/forgotten.ts; syarat codex/ikan Lost/ikan
+   serahan-pegangannya dipenuhi index + backpack di
+   endgameState/forgottenFullState). Kedua code itu
+   mengisi counter ke target ini (merge-max, tidak
+   menurunkan yang sudah lebih tinggi), jadi keempat
+   misi langsung siap klaim ke NPC.
+   Galaxy + Prismatic Mirror masing-masing 500 supaya
+   jumlahnya persis total mutasi Misi 3 (1.000). */
+const FORGOTTEN_FULL_COUNTERS: Record<string, number> = {
+  "forgotten-1:zoneStreak": 500,
+  "forgotten-1:abyssalQuartz": 1,
+  "forgotten-1:luckStreak": 10,
+  "forgotten-2:mist": 250,
+  "forgotten-2:temporalBrass": 1,
+  "forgotten-2:finalRodStreak": 100,
+  "forgotten-3:mutatedTotal": 1000,
+  "forgotten-3:galaxy": 500,
+  "forgotten-3:prismaticMirror": 500,
+  "forgotten-3:perfectStreak": 3,
+  "forgotten-4:luckCatches": 2500,
+  "forgotten-4:eventHorizon": 1,
+  "forgotten-4:pity": 100,
+};
+
+/* Spesimen backpack yang dijamin code redeem: jumlah
+   salinan per spesies di backpack (spesimen akuarium
+   tidak dihitung, karena klaim umpan mengonsumsi dari
+   backpack). Hanya salinan yang kurang yang ditambah;
+   isi lama tidak pernah dihapus dan tidak diduplikat
+   melebihi jumlah itu. Ukuran deterministik dari
+   rollSize (roll besar tetap), nilai dasar = basis
+   rarity x pengali zona asalnya, rekor ukuran spesimen
+   ikut dicatat. */
+type BackpackWant = {
+  fish: (typeof ALL_FISH)[number];
+  zoneId: string;
+  zoneMult: number;
+  copies: number;
+};
+
+function withBackpackSpecimens(
+  s: GameState, wants: readonly BackpackWant[], uidPrefix: string,
+): { inventory: Specimen[]; records: Record<string, FishRecord> } {
+  const inventory: Specimen[] = [...s.systems.inventory];
+  const records: Record<string, FishRecord> = { ...s.records };
+  const usedUids = new Set(inventory.map((x) => x.uid));
+  for (const { fish, zoneId, zoneMult, copies } of wants) {
+    const held = inventory.filter((x) => x.fishId === fish.id).length;
+    for (let copy = held; copy < copies; copy++) {
+      let roll = 0;
+      const size = rollSize(
+        rarityIndex(fish.rarityId), fish.sizeFactor, null,
+        () => (roll++ === 0 ? 0.5 : 0));
+      let uid = `${uidPrefix}-${fish.id}`;
+      for (let n = 2; usedUids.has(uid); n++) {
+        uid = `${uidPrefix}-${fish.id}-${n}`;
+      }
+      usedUids.add(uid);
+      inventory.push({
+        uid,
+        fishId: fish.id,
+        rarityId: fish.rarityId,
+        mutationId: null,
+        zoneId,
+        weightKg: size.weightKg,
+        lengthCm: size.lengthCm,
+        baseValue: (V1.rarities[rarityIndex(fish.rarityId)]?.base ?? 0) * zoneMult,
+        caughtAt: s.clockMs || s.lastSeen,
+        favorite: true,
+        record: false,
+        source: "redeem",
+      });
+    }
+    const specimen = inventory.find((x) => x.fishId === fish.id)
+      ?? s.systems.aquarium.displays.find((x) => x.fishId === fish.id);
+    if (specimen) {
+      const prev = records[fish.id];
+      records[fish.id] = {
+        bestWeightKg: Math.max(prev?.bestWeightKg ?? 0, specimen.weightKg),
+        bestLengthCm: Math.max(prev?.bestLengthCm ?? 0, specimen.lengthCm),
+        bestMutationId: prev?.bestMutationId ?? null,
+        mutations: prev?.mutations ?? {},
+      };
+    }
+  }
+  return { inventory, records };
+}
+
+/* Salinan ikan serahan sebanyak kemunculannya di rantai
+   misi (Aetherial Relic x3 buat Misi 2+3+4, Chrono
+   Leviathan x2 buat Misi 3+4, sisanya x1) supaya keempat
+   klaim NPC bisa berurutan tanpa menangkap ulang. */
+function surrenderCopies(): Map<string, number> {
+  const copies = new Map<string, number>();
+  for (const quest of FORGOTTEN_QUESTS) {
+    for (const fishId of quest.surrenderFishIds) {
+      copies.set(fishId, (copies.get(fishId) ?? 0) + 1);
+    }
+  }
+  return copies;
+}
+
+/* Ikan backpack syarat Forgotten di luar ikan Forgotten
+   itu sendiri: Void Eel + Obsidian Leviathan serahan
+   Misi 1, Reflection Goddess + Prism Leviathan pegangan
+   Misi 3, Singularity Whale pegangan Misi 4. */
+const FORGOTTEN_REQUIREMENT_FISH: readonly string[] = [
+  "kosmik-danau-obsidian", "forgotten-danau-obsidian",
+  "reflection-goddess", "forgotten-samudra-cermin",
+  "forgotten-inti-samudra-semesta",
+];
+
+function forgottenBackpackWants(): BackpackWant[] {
+  const surrender = surrenderCopies();
+  const copiesFor = (fishId: string): number =>
+    Math.max(1, surrender.get(fishId) ?? 0);
+  return [
+    ...SECRET_FISH.map((fish) => {
+      const quest = FORGOTTEN_QUESTS.find((q) => q.fishId === fish.id);
+      const zone = quest ? zoneById(quest.zoneId) : ZONES[ZONES.length - 1]!;
+      return {
+        fish, zoneId: zone.id, zoneMult: zone.mult,
+        copies: copiesFor(fish.id),
+      };
+    }),
+    ...FORGOTTEN_REQUIREMENT_FISH.flatMap((fishId) => {
+      const fish = ALL_FISH.find((f) => f.id === fishId);
+      const zone = ZONES.find((z) => z.fish.some((f) => f.id === fishId));
+      return fish && zone
+        ? [{
+          fish, zoneId: zone.id, zoneMult: zone.mult,
+          copies: copiesFor(fish.id),
+        }]
+        : [];
+    }),
+  ];
+}
+
+/* Counter syarat Forgotten diisi penuh ke targetnya
+   (merge-max); counter lain yang sudah ada dipertahankan. */
+function fullForgottenCounters(s: GameState): Record<string, number> {
+  const counters: Record<string, number> = {
+    ...s.secret.forgotten.counters,
+  };
+  for (const [key, target] of Object.entries(FORGOTTEN_FULL_COUNTERS)) {
+    counters[key] = Math.max(target, counters[key] ?? 0);
+  }
+  return counters;
+}
+
+function endgameSkills(
+  existing: string[], layer: SkillLayer, capstoneId: string,
+): string[] {
+  const owned = new Set(existing);
+  for (const skill of SKILLS) {
+    if (skill.layer === layer && skill.tier < 4) owned.add(skill.id);
+  }
+  const hasCapstone = SKILLS.some(
+    (skill) => skill.layer === layer && skill.tier === 4 && owned.has(skill.id));
+  if (!hasCapstone) owned.add(capstoneId);
+  return [...owned];
+}
+
+function endgameState(
+  s: GameState, coinFloor: number, gemFloor: number,
+): GameState {
+  const collection: Record<string, number> = {};
+  for (const fish of ALL_FISH) {
+    collection[fish.id] = Math.max(
+      1,
+      Math.floor(s.collection[fish.id] ?? 0),
+      Math.floor(s.indexTesterBackup?.[fish.id] ?? 0),
+    );
+  }
+  const generators: Record<string, number> = { ...s.generators };
+  for (const gen of GENERATORS) {
+    generators[gen.id] = Math.max(LIVE.levelCap, generators[gen.id] ?? 0);
+  }
+  const upgrades: Record<string, number> = { ...s.upgrades };
+  for (const upg of UPGRADES) {
+    upgrades[upg.id] = Math.max(LIVE.levelCap, upgrades[upg.id] ?? 0);
+  }
+  const finalRod = GEAR_OPTIONS
+    .filter((g) => g.slot === "joran")
+    .reduce((best, g) => (g.tier > best.tier ? g : best));
+  const bossWins: Record<string, number> = { ...s.boss.wins };
+  for (const zone of ZONES) {
+    bossWins[zone.id] = Math.max(1, bossWins[zone.id] ?? 0);
+  }
+  const perfectWins = Math.max(16, s.boss.perfectWins);
+  const petOwned = { ...s.systems.pet.owned };
+  for (const roleId of Object.keys(G8.pet.roles) as (keyof typeof G8.pet.roles)[]) {
+    const prev = petOwned[roleId];
+    petOwned[roleId] = {
+      level: Math.max(G8.pet.maxLevel, prev?.level ?? 0),
+      xp: Math.max(G8.pet.xpPerLevel * G8.pet.maxLevel, prev?.xp ?? 0),
+      catches: prev?.catches ?? 0,
+      goldenHelps: prev?.goldenHelps ?? 0,
+    };
+  }
+  const expeditionFish = { ...s.expedition.fish };
+  for (const fish of EXPEDITION_FISH) {
+    const prev = expeditionFish[fish.id];
+    expeditionFish[fish.id] = {
+      count: Math.max(1, prev?.count ?? 0),
+      bestWeightKg: prev?.bestWeightKg ?? 0,
+    };
+  }
+  const completedRuns = Math.max(10, s.expedition.completedRuns);
+  const pearls = Math.max(ENDGAME_PEARLS, s.pearls);
+  /* Backpack: spesimen fisik tiap ikan Lost (rarity
+     tertinggi, zona 10-16) + tiap ikan Forgotten + ikan
+     syarat Forgotten lain (forgottenBackpackWants;
+     sebagian sudah termasuk ikan Lost, jadi digabung per
+     spesies dengan salinan terbanyak). Ikan serahan
+     disediakan sebanyak kemunculannya di rantai misi
+     supaya keempat klaim NPC bisa berurutan tanpa
+     menangkap ulang. Klaim ulang code hanya menambah
+     salinan yang kurang (mis. sesudah terkonsumsi
+     klaim/gagal minigame). */
+  const lostIdx = rarityIndex("iconic");
+  const wantByFish = new Map<string, BackpackWant>();
+  for (const want of [
+    ...ZONES.flatMap((zone) => zone.fish
+      .filter((fish) => rarityIndex(fish.rarityId) >= lostIdx)
+      .map((fish) => ({
+        fish, zoneId: zone.id, zoneMult: zone.mult, copies: 1,
+      }))),
+    ...forgottenBackpackWants(),
+  ]) {
+    const prev = wantByFish.get(want.fish.id);
+    if (!prev || want.copies > prev.copies) {
+      wantByFish.set(want.fish.id, want);
+    }
+  }
+  const { inventory, records } = withBackpackSpecimens(
+    s, [...wantByFish.values()], "endgame");
+  /* Umpan khusus yang sedang terpasang dilepas di secret
+     di bawah, jadi sesudah klaim code ini pemain selalu
+     bisa langsung klaim umpan berikutnya ke NPC. */
+  const forgottenCounters = fullForgottenCounters(s);
+  return {
+    ...s,
+    coins: Math.max(coinFloor, s.coins),
+    gems: Math.max(gemFloor, s.gems),
+    runEarned: Math.max(coinFloor, s.runEarned),
+    lifetimeEarned: Math.max(coinFloor, s.lifetimeEarned),
+    catches: Math.max(50_000, s.catches),
+    casts: Math.max(60_000, s.casts),
+    crits: Math.max(1_000, s.crits),
+    goldenCaught: Math.max(50, s.goldenCaught),
+    reelWins: Math.max(100, s.reelWins),
+    perfectReels: Math.max(25, s.perfectReels),
+    mutationsCaught: Math.max(100, s.mutationsCaught),
+    ilahiCaught: Math.max(10, s.ilahiCaught),
+    kosmikCaught: Math.max(10, s.kosmikCaught),
+    zoneId: ZONES[ZONES.length - 1]!.id,
+    unlockedZoneIds: ZONES.map((z) => z.id),
+    highestZoneEver: Math.max(ZONES.length, s.highestZoneEver),
+    prestigeCount: Math.max(10, s.prestigeCount),
+    pelayaranCount: Math.max(2, s.pelayaranCount),
+    generators,
+    generatorsBought: Math.max(
+      GENERATORS.length * LIVE.levelCap, s.generatorsBought),
+    upgrades,
+    collection,
+    records,
+    indexTesterBackup: null,
+    claimed: [...new Set([...s.claimed, ...ACHIEVEMENTS.map((a) => a.id)])],
+    tutorialStep: 99,
+    pearls,
+    pearlsTotal: Math.max(pearls, s.pearlsTotal),
+    musimSkills: endgameSkills(s.musimSkills, "musim", "koleksi-hidup"),
+    pelayaranSkills: endgameSkills(
+      s.pelayaranSkills, "pelayaran", "inti-samudra"),
+    gear: {
+      owned: [...new Set([
+        ...s.gear.owned, ...GEAR_OPTIONS.map((g) => g.id),
+      ])],
+      equipped: { ...s.gear.equipped, joran: finalRod.id },
+    },
+    boss: {
+      ...s.boss,
+      wins: bossWins,
+      attempts: Math.max(16, perfectWins, s.boss.attempts),
+      perfectWins,
+    },
+    expedition: {
+      ...s.expedition,
+      totalRuns: Math.max(completedRuns, s.expedition.totalRuns),
+      completedRuns,
+      fish: expeditionFish,
+      active: null,
+    },
+    secret: {
+      auroraEpic: s.secret.auroraEpic,
+      ready: [],
+      forgotten: {
+        completed: FORGOTTEN_QUESTS.map((q) => q.id),
+        baitQuestId: null,
+        counters: forgottenCounters,
+      },
+    },
+    storyRead: ZONES.map((z) => z.id),
+    eventChoices: Math.max(5, s.eventChoices),
+    dailyMissionsClaimed: Math.max(20, s.dailyMissionsClaimed),
+    systems: {
+      ...s.systems,
+      inventory,
+      pet: {
+        ...s.systems.pet,
+        owned: petOwned,
+        activeId: s.systems.pet.activeId ?? "kucing",
+      },
+      aquarium: {
+        ...s.systems.aquarium,
+        level: Math.max(G8.aquarium.maxLevel, s.systems.aquarium.level),
+      },
+      cooking: {
+        ...s.systems.cooking,
+        level: Math.max(G8.cooking.maxLevel, s.systems.cooking.level),
+      },
+      market: {
+        ...s.systems.market,
+        level: Math.max(G8.market.maxLevel, s.systems.market.level),
+      },
+    },
+  };
+}
+
+/* 4 misi Forgotten langsung selesai penuh dari code
+   redeem pemilik (sekali per save): merge-max hanya di
+   bidang misi itu, progres lain (zona, mata uang,
+   crew/talent, gear, pengaturan) tidak disentuh.
+   Keempat misi berstatus selesai DAN semua baris
+   syaratnya penuh: counter syarat di targetnya, codex
+   syaratnya terbuka di index (Zona 12 buat Misi 2 dan
+   Zona 1-15 buat Misi 4, termasuk ikan Lost Zona 10-15),
+   ikan serahan + pegangan ada di backpack dalam jumlah
+   cukup buat klaim keempatnya berurutan, umpan yang
+   sedang terpasang dilepas. Keempat ikan Forgotten
+   masuk index + backpack sebagai spesimen favorit,
+   lengkap dengan rekor ukurannya. Ikan Zona 16 di luar
+   syarat misi tidak dibuka. Jumlah tangkapan lama/
+   cadangan tester yang lebih besar dipertahankan dan
+   cadangan tester tidak dihapus. */
+function forgottenFullState(s: GameState): GameState {
+  const collection: Record<string, number> = { ...s.collection };
+  const codexFish = [
+    ...ZONES.slice(0, 15).flatMap((zone) => zone.fish),
+    ...SECRET_FISH,
+  ];
+  for (const fish of codexFish) {
+    collection[fish.id] = Math.max(
+      1,
+      Math.floor(collection[fish.id] ?? 0),
+      Math.floor(s.indexTesterBackup?.[fish.id] ?? 0),
+    );
+  }
+  const { inventory, records } = withBackpackSpecimens(
+    s, forgottenBackpackWants(), "forgotten-full");
+  return {
+    ...s,
+    collection,
+    records,
+    secret: {
+      auroraEpic: s.secret.auroraEpic,
+      ready: [],
+      forgotten: {
+        completed: FORGOTTEN_QUESTS.map((q) => q.id),
+        baitQuestId: null,
+        counters: fullForgottenCounters(s),
+      },
+    },
+    systems: { ...s.systems, inventory },
+  };
+}
 
 export function redeemCode(s: GameState, hash: string): RedeemResult {
   const def = redeemCodeByHash(hash);
@@ -935,6 +1369,7 @@ export function redeemCode(s: GameState, hash: string): RedeemResult {
         ...s,
         collection: {},
         indexTesterBackup: backup,
+        redeemedCodes: [...s.redeemedCodes, def.hash],
       },
     };
   }
@@ -959,6 +1394,33 @@ export function redeemCode(s: GameState, hash: string): RedeemResult {
            sudah terbuka di index, jadi penjaminnya tidak
            perlu memaksa tangkapan duplikat berikutnya. */
         secret: { ...s.secret, ready: [] },
+        redeemedCodes: [...s.redeemedCodes, def.hash],
+      },
+    };
+  }
+
+  if (def.effect === "endgame") {
+    const state = endgameState(s, def.minCoins, def.gems);
+    return {
+      ok: true, reason: "ok", effect: def.effect,
+      coins: Math.max(0, state.coins - s.coins),
+      gems: Math.max(0, state.gems - s.gems),
+      collectionCount: ALL_FISH.length,
+      collectionTotal: ALL_FISH.length,
+      state,
+    };
+  }
+
+  if (def.effect === "forgotten-full") {
+    const state = forgottenFullState(s);
+    return {
+      ok: true, reason: "ok", effect: def.effect, coins: 0, gems: 0,
+      collectionCount: ALL_FISH
+        .filter((fish) => (state.collection[fish.id] ?? 0) > 0).length,
+      collectionTotal: ALL_FISH.length,
+      state: {
+        ...state,
+        redeemedCodes: [...s.redeemedCodes, def.hash],
       },
     };
   }

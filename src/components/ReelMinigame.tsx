@@ -7,6 +7,7 @@ import { getGameState, useGameSelector } from "../hooks/useGameStore";
 import type { Sfx } from "../hooks/useSound";
 import { G6 } from "../data/balance";
 import type { FishShapeId, MutationId } from "../data/gameData";
+import { FORGOTTEN_PNG } from "../data/forgottenArt";
 import { REEL_PATTERNS, type ReelPatternId } from "../data/reel";
 import {
   initialReelState, stepReel, type ReelState,
@@ -419,8 +420,19 @@ export function ReelMinigame({
               </>
             )}
             <div style={{ transform: `rotate(${fishRotate}deg)` }}>
-              <FishShape color={fishColor} size={64 + rarity * 8} flip shape={fishShape}
-                mutation={mutationId} speciesId={fishId} animated={!reducedMotion} />
+              {/* Forgotten: PNG asli kiriman Andrian, bukan
+                  sprite generik FishShape. */}
+              {forgotten && fishId && FORGOTTEN_PNG[fishId] ? (
+                <img src={FORGOTTEN_PNG[fishId]} alt="" aria-hidden="true"
+                  width={512} height={512} decoding="async" draggable={false}
+                  className="select-none object-contain drop-shadow-[0_4px_6px_rgba(0,0,0,0.55)]"
+                  style={{
+                    width: 64 + rarity * 8, height: 64 + rarity * 8,
+                  }} />
+              ) : (
+                <FishShape color={fishColor} size={64 + rarity * 8} flip shape={fishShape}
+                  mutation={mutationId} speciesId={fishId} animated={!reducedMotion} />
+              )}
             </div>
           </div>
           <span className="font-game absolute right-2 top-2 rounded-full border-2 border-[#12163d] px-2.5 py-1 text-xs font-bold text-white shadow-[0_3px_0_rgba(9,11,38,0.55)]" style={{ background: phaseChip.bg }}>

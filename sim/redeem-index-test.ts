@@ -1,4 +1,5 @@
-/* Tes code tester index kosong/full: bisa dipakai berulang,
+/* Tes code tester index kosong/full: sekali pakai per
+   save (satu-satunya code berulang adalah endgame),
    tanda $ adalah pembeda code, index benar-benar 0 lalu
    penuh semua spesies, jumlah tangkapan lama dipulihkan,
    rekor tidak dihapus/dikarang, dan save lama tetap termigrasi.
@@ -28,10 +29,17 @@ function check(label: string, ok: boolean, detail = "") {
 const emptyDef = REDEEM_CODES.find((c) => c.effect === "index-empty");
 const fullDef = REDEEM_CODES.find((c) => c.effect === "index-full");
 const coinDef = REDEEM_CODES.find((c) => c.effect === "coins");
-check("def tester index kosong ada + berulang",
-  !!emptyDef && emptyDef.repeatable && emptyDef.minCoins === 0 && emptyDef.gems === 0);
-check("def tester index full ada + berulang",
-  !!fullDef && fullDef.repeatable && fullDef.minCoins === 0 && fullDef.gems === 0);
+const endgameDef = REDEEM_CODES.find((c) => c.effect === "endgame");
+check("def tester index kosong ada + sekali per save",
+  !!emptyDef && !emptyDef.repeatable && emptyDef.minCoins === 0 && emptyDef.gems === 0);
+check("def tester index full ada + sekali per save",
+  !!fullDef && !fullDef.repeatable && fullDef.minCoins === 0 && fullDef.gems === 0);
+check("hanya code endgame yang berulang, code lain sekali per save",
+  REDEEM_CODES.filter((c) => c.repeatable).length === 1 &&
+  !!endgameDef && endgameDef.repeatable);
+check("code hadiah lama yang dihapus tidak ada lagi di daftar",
+  !REDEEM_CODES.some((c) => c.minCoins === 1_000_000) &&
+  !REDEEM_CODES.some((c) => c.minCoins === 50e15));
 check("hash semua code unik",
   new Set(REDEEM_CODES.map((c) => c.hash)).size === REDEEM_CODES.length);
 check("normalisasi mempertahankan $ dan membuang spasi/strip",
@@ -72,21 +80,25 @@ check("index kosong berhasil 0/total",
 check("index kosong menyimpan jumlah lama di cadangan tester",
   emptied.state.indexTesterBackup?.[first.id] === 42 &&
   emptied.state.indexTesterBackup?.[secretFish.id] === 3);
-check("index kosong tidak mengubah koin/permata/rekor/jejak klaim",
+check("index kosong tidak mengubah koin/permata/rekor, jejak klaim dicatat",
   emptied.state.coins === base.coins &&
   emptied.state.gems === base.gems &&
   emptied.state.records[first.id] === record &&
-  !emptied.state.redeemedCodes.includes(emptyDef.hash));
+  emptied.state.redeemedCodes.includes(emptyDef.hash));
+const emptiedTwice = redeemCode(emptied.state, emptyDef.hash);
+check("index kosong kedua kali di save yang sama ditolak",
+  !emptiedTwice.ok && emptiedTwice.reason === "sudah" &&
+  emptiedTwice.state === emptied.state);
 
-/* Sesudah kosong pemain menangkap lagi, lalu mengosongkan
-   kedua kali: cadangan harus menggabungkan nilai terbesar,
-   bukan menimpa jumlah lama dengan tangkapan baru yang kecil. */
+/* Cadangan tester yang sudah ada digabung nilai terbesar,
+   bukan ditimpa jumlah tangkapan sekarang yang kecil. */
 const caughtAgain: GameState = {
-  ...emptied.state,
+  ...base,
   collection: { [first.id]: 1, [second.id]: 2 },
+  indexTesterBackup: { [first.id]: 42, [secretFish.id]: 3 },
 };
 const emptiedAgain = redeemCode(caughtAgain, emptyDef.hash);
-check("index kosong bisa dipakai berulang + cadangan merge terbesar",
+check("index kosong menggabungkan cadangan merge terbesar",
   emptiedAgain.ok &&
   Object.keys(emptiedAgain.state.collection).length === 0 &&
   emptiedAgain.state.indexTesterBackup?.[first.id] === 42 &&
@@ -109,39 +121,28 @@ check("index full tidak mengarang rekor + membersihkan penjamin rahasia",
   filled.state.records[first.id] === record &&
   Object.keys(filled.state.records).length === 1 &&
   filled.state.secret.ready.length === 0 &&
-  !filled.state.redeemedCodes.includes(fullDef.hash));
+  filled.state.redeemedCodes.includes(fullDef.hash));
 
-const filledAgain = redeemCode(filled.state, fullDef.hash);
-check("index full bisa dipakai berulang tanpa menurunkan jumlah",
-  filledAgain.ok &&
-  filledAgain.state.collection[first.id] === 42 &&
-  collectionCount(filledAgain.state) === ALL_FISH.length);
+const filledTwice = redeemCode(filled.state, fullDef.hash);
+check("index full kedua kali di save yang sama ditolak",
+  !filledTwice.ok && filledTwice.reason === "sudah" &&
+  filledTwice.state === filled.state &&
+  filled.state.collection[first.id] === 42 &&
+  collectionCount(filled.state) === ALL_FISH.length);
 
-const emptiedFromFull = redeemCode(filledAgain.state, emptyDef.hash);
+/* Di save lain yang belum memakai kedua code index:
+   kosong lalu full tetap memulihkan jumlah lama. */
+const emptiedFromFull = redeemCode(base, emptyDef.hash);
 const refilled = redeemCode(emptiedFromFull.state, fullDef.hash);
-check("kosong sesudah full lalu full lagi tetap memulihkan jumlah",
+check("kosong lalu full di save yang sama tetap memulihkan jumlah",
   emptiedFromFull.ok && refilled.ok &&
   refilled.state.collection[first.id] === 42 &&
   ALL_FISH.every((fish) => (refilled.state.collection[fish.id] ?? 0) >= 1));
 
 const coinOnce = redeemCode(base, coinDef.hash);
 const coinTwice = redeemCode(coinOnce.state, coinDef.hash);
-check("code hadiah lama tetap sekali klaim",
+check("code koin tetap sekali klaim",
   coinOnce.ok && !coinTwice.ok && coinTwice.reason === "sudah");
-/* Code hadiah tetap baru (hash saja, teksnya tidak ditulis
-   di tes): 50 Qa koin + 25 permata, sekali per save. */
-const fixedDef = REDEEM_CODES.find(
-  (c) => c.effect === "coins" && c.minCoins === 50e15);
-const fixedOnce = fixedDef ? redeemCode(base, fixedDef.hash) : null;
-const fixedTwice = fixedDef && fixedOnce
-  ? redeemCode(fixedOnce.state, fixedDef.hash) : null;
-check("code hadiah tetap 50 Qa + 25 permata sekali per save",
-  !!fixedDef && fixedDef.gems === 25 && !fixedDef.repeatable &&
-  !!fixedOnce?.ok && fixedOnce.coins === 50e15 &&
-  fixedOnce.gems === 25 &&
-  fixedOnce.state.coins === base.coins + 50e15 &&
-  fixedOnce.state.gems === base.gems + 25 &&
-  !!fixedTwice && !fixedTwice.ok && fixedTwice.reason === "sudah");
 
 const oldSave = { ...freshState(1000) } as Record<string, unknown>;
 delete oldSave.indexTesterBackup;
@@ -150,21 +151,27 @@ check("save lama tanpa cadangan index tester default null",
   migratedOld.ok && migratedOld.state.indexTesterBackup === null);
 
 const parsedEmpty = parseSaveText(serializeSave(emptiedAgain.state, 3000), 3000);
-check("cadangan index tester bertahan serialize/parse save",
+check("cadangan index tester + jejak klaim bertahan serialize/parse save",
   parsedEmpty.ok &&
   Object.keys(parsedEmpty.state.collection).length === 0 &&
-  parsedEmpty.state.indexTesterBackup?.[first.id] === 42);
+  parsedEmpty.state.indexTesterBackup?.[first.id] === 42 &&
+  parsedEmpty.state.redeemedCodes.includes(emptyDef.hash));
 
 const cleaned = migrateSave({
   ...freshState(1000),
   indexTesterBackup: { [first.id]: 5, "ikan-gaib": 9, [second.id]: 0 },
-  redeemedCodes: [emptyDef.hash, fullDef.hash],
+  redeemedCodes: [
+    emptyDef.hash, fullDef.hash,
+    ...(endgameDef ? [endgameDef.hash] : []), "hash-gaib",
+  ],
 }, 2000);
-check("migrasi membersihkan cadangan tak dikenal/nol + jejak tester",
+check("migrasi membersihkan cadangan tak dikenal/nol, jejak sekali-pakai dipertahankan",
   cleaned.ok &&
   cleaned.state.indexTesterBackup?.[first.id] === 5 &&
   cleaned.state.indexTesterBackup?.[second.id] === undefined &&
-  cleaned.state.redeemedCodes.length === 0);
+  cleaned.state.redeemedCodes.length === 2 &&
+  cleaned.state.redeemedCodes.includes(emptyDef.hash) &&
+  cleaned.state.redeemedCodes.includes(fullDef.hash));
 
 const invalid = migrateSave({
   ...freshState(1000),

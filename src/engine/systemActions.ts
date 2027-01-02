@@ -9,7 +9,7 @@ import {
   marketIndexFor, marketSlotAt, marketTurnoverCapFor, type PetRoleId,
 } from "../data/balance";
 import {
-  ZONES, fishById, mutationById, rarityById, rarityIndex, zoneById,
+  ZONES, fishById, fishRarityName, mutationById, rarityIndex, zoneById,
 } from "../data/gameData";
 import {
   AQUARIUM_DECOR_MAX, RECIPES, aquariumDecorById, aquariumThemeById,
@@ -1136,7 +1136,7 @@ export function sellSpecimen(
         specimensSold: s.systems.stats.specimensSold + 1,
       },
     },
-  }, `${fishById(specimen.fishId)?.name ?? "Fish"} sold at the market (${rarityById(specimen.rarityId).name} index ${quote.index.toFixed(2)}).`);
+  }, `${fishById(specimen.fishId)?.name ?? "Fish"} sold at the market (${fishRarityName(specimen.fishId, specimen.rarityId)} index ${quote.index.toFixed(2)}).`);
 }
 
 export const specimenMarketValue = (

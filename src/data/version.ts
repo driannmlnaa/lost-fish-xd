@@ -11,32 +11,27 @@
    dengan tag Release GitHub dan paketnya. */
 export const GAME_VERSION = "1.1.1";
 
-/* Catatan pembaruan yang diumumkan banner di awal game:
-   banner kecil tampil sekali per versi catatan ini, tombol
-   Selengkapnya membuka daftar lengkapnya. Versi catatan
-   adalah versi update yang diumumkan (1.1.1), sama dengan
-   GAME_VERSION sejak Release-nya terbit. Untuk pengumuman
-   sesudahnya naikkan versi catatan + ganti daftarnya supaya
-   banner tampil lagi. */
+/* Catatan pembaruan: banner kecil di awal game tampil
+   sekali per versi catatan ini, dan daftar yang sama
+   selalu bisa dibuka lagi di Settings bagian What's New
+   (permintaan Andrian 2 Jan 2027). Versi catatan adalah
+   versi update yang diumumkan (1.1.1), sama dengan
+   GAME_VERSION sejak Release-nya terbit. Isinya daftar
+   perbaikan 1.1.1 terbaru. Untuk pengumuman sesudahnya
+   naikkan versi catatan + ganti daftarnya supaya banner
+   tampil lagi. */
 export const WHATS_NEW = {
   version: "1.1.1",
-  title: "Faster, More Fun",
+  title: "Latest Fixes",
   items: [
-    "16 new rods to choose from and use",
-    "The character rod matches the rod you equip",
-    "Rod and gear prices are better balanced",
-    "The zone map can be dragged left and right",
-    "Season and Voyage skills are easier to reach",
-    "A gift code field was added",
-    "Smoother background music",
+    "Notifications are tidier and no longer block the buttons underneath",
+    "Capstone skills that lock other branches now ask for confirmation first",
+    "Update check fixed, with an export-save warning before updating",
+    "Aquarium tidied up, and Equip Best now follows the rarity filter",
+    "Coin balance always shows in full",
+    "Unavailable buttons are greyed out",
+    "The active menu button is yellow with a black outline",
     "Display optimization",
-    "Shorter buff descriptions",
-    "Fish list rebuilt in English: 126 zone fish with exact 1-in odds per fish",
-    "Rarity order: Common, Rare, Epic, Legendary, Mythic, Secret, Divine, Lost",
-    "Secret, Divine and Lost fish live in Zone 10-16",
-    "4 Forgotten fish outside the RNG pool: guaranteed cast in Zone 10, 12, 14 and 16",
-    "Every fish redrawn, prettier and shinier",
-    "Everything is now in English",
   ],
 } as const;
 

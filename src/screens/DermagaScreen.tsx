@@ -12,7 +12,10 @@ import { FORGOTTEN_PNG } from "../data/forgottenArt";
 import { effIncomePerSec } from "../engine/economy";
 import { etaText } from "../engine/ux";
 import { G8, aquariumSlotsFor } from "../data/balance";
-import { fishById, mutationById, rarityById, rarityIndex } from "../data/gameData";
+import {
+  fishById, fishRarityLabel, fishRarityOrder, isForgottenFishId,
+  mutationById, rarityById, rarityIndex,
+} from "../data/gameData";
 import {
   AQUARIUM_DECOR, AQUARIUM_DECOR_MAX, AQUARIUM_THEMES, RECIPES,
   SYSTEM_UNLOCKS, aquariumThemeById, type SystemId,
@@ -85,17 +88,19 @@ function SpecimenRow({
   actions: { label: string; aria: string; onClick: () => void; danger?: boolean }[];
 }) {
   const [detail, setDetail] = useState(false);
-  const fish = fishById(specimen.fishId);
   const rarity = rarityById(specimen.rarityId);
+  /* Forgotten: PNG asli + label Forgotten saja, frame
+     hitam-abu — bukan sprite generik/rarity dasarnya. */
+  const forgotten = isForgottenFishId(specimen.fishId);
+  const rarityLabel = fishRarityLabel(specimen.fishId, specimen.rarityId);
+  const rarityColor = forgotten ? "#52525b" : rarity.color;
   return (
-    <div className={`${rarityFrameClass(specimen.rarityId)} ph-panel-soft rounded-2xl px-2.5 py-2`}
-      style={{ "--rarity-color": rarity.color } as CSSProperties}>
+    <div className={`${forgotten ? "forgotten-frame" : rarityFrameClass(specimen.rarityId)} ph-panel-soft rounded-2xl px-2.5 py-2`}
+      style={{ "--rarity-color": forgotten ? "#a1a1aa" : rarity.color } as CSSProperties}>
       <button type="button" onClick={() => setDetail(true)}
-        aria-label={`Specimen details: ${specimenLabel(specimen)}, ${rarity.symbol} ${rarity.name}`}
+        aria-label={`Specimen details: ${specimenLabel(specimen)}, ${rarityLabel}`}
         className="flex w-full items-center gap-2 text-left">
-        <FishShape color={fish?.color ?? "#ffc93c"} size={44}
-          shape={fish?.shape ?? "standar"} mutation={specimen.mutationId}
-          speciesId={specimen.fishId} />
+        <SpecimenArt specimen={specimen} size={44} />
         <span className="min-w-0 flex-1">
           <span className="block text-sm font-bold leading-tight">
             {specimenLabel(specimen)}
@@ -107,7 +112,7 @@ function SpecimenRow({
               itu tetap ada di detail ketuk. Sisa info penting:
               nama, favorit/rekor, rarity, mutasi. */}
           <span className="block text-[11px] leading-snug text-[var(--dim)]">
-            <span style={{ color: rarity.color }}>{rarity.symbol} {rarity.name}</span>
+            <span style={{ color: rarityColor }}>{rarityLabel}</span>
             {specimen.mutationId &&
               ` • ${mutationById(specimen.mutationId).symbol} ${mutationById(specimen.mutationId).name}`}
           </span>
@@ -128,11 +133,9 @@ function SpecimenRow({
       {detail && (
         <BottomSheet title={specimenLabel(specimen)} onClose={() => setDetail(false)}>
           <div className="flex flex-col items-center text-center">
-            <FishShape color={fish?.color ?? "#ffc93c"} size={110}
-              shape={fish?.shape ?? "standar"} mutation={specimen.mutationId}
-              speciesId={specimen.fishId} />
-            <p className="font-game pt-1 text-lg font-bold" style={{ color: rarity.color }}>
-              {rarity.symbol} {rarity.name}
+            <SpecimenArt specimen={specimen} size={forgotten ? 150 : 110} />
+            <p className="font-game pt-1 text-lg font-bold" style={{ color: rarityColor }}>
+              {rarityLabel}
               {specimen.mutationId
                 ? ` • ${mutationById(specimen.mutationId).symbol} ${mutationById(specimen.mutationId).name} mutation ×${mutationById(specimen.mutationId).valueMult}`
                 : ""}
@@ -197,7 +200,9 @@ const backpackGroupKey = (specimen: Specimen): string =>
 /* Gambar spesimen: 4 Forgotten memakai PNG kiriman Andrian
    yang sama dengan Fish Index/menu Misi, sisanya sprite
    pixel FishShape. */
-function SpecimenArt({ specimen, size }: { specimen: Specimen; size: number }) {
+function SpecimenArt({ specimen, size, animated }: {
+  specimen: Specimen; size: number; animated?: boolean;
+}) {
   const png = FORGOTTEN_PNG[specimen.fishId];
   if (png) {
     return (
@@ -211,7 +216,7 @@ function SpecimenArt({ specimen, size }: { specimen: Specimen; size: number }) {
   return (
     <FishShape color={fish?.color ?? "#ffc93c"} size={size}
       shape={fish?.shape ?? "standar"} mutation={specimen.mutationId}
-      speciesId={specimen.fishId} />
+      speciesId={specimen.fishId} animated={animated} />
   );
 }
 
@@ -220,22 +225,29 @@ function BackpackTile({ group, onOpen }: {
 }) {
   const best = group.specimens[0]!;
   const rarity = rarityById(best.rarityId);
+  /* Forgotten: tile hitam-abu + ◆ Forgotten, bukan warna/
+     simbol rarity dasarnya. Gambarnya PNG asli
+     (SpecimenArt). */
+  const forgotten = isForgottenFishId(best.fishId);
   const count = group.specimens.length;
   const hasFavorite = group.specimens.some((x) => x.favorite);
   const hasRecord = group.specimens.some((x) => x.record);
   const name = specimenLabel(best);
   return (
     <button type="button" onClick={onOpen}
-      aria-label={`${name}, ${rarity.symbol} ${rarity.name}${best.mutationId ? `, ${mutationById(best.mutationId).name} mutation` : ""}, ${count} in backpack. Open details`}
+      aria-label={`${name}, ${fishRarityLabel(best.fishId, best.rarityId)}${best.mutationId ? `, ${mutationById(best.mutationId).name} mutation` : ""}, ${count} in backpack. Open details`}
       title={name}
       className="ph-btn relative aspect-square min-w-0 overflow-hidden rounded-[10px] text-left"
-      style={{
+      style={forgotten ? {
+        background: "linear-gradient(165deg, #3f3f46 0%, #27272a 55%, #131315 100%)",
+        boxShadow: "inset 0 0 0 1.5px #d4d4d8b3, inset 0 -10px 14px rgba(0,0,0,0.35)",
+      } : {
         background: `linear-gradient(165deg, ${rarity.color}59 0%, #14404f 55%, #0b2a38 100%)`,
         boxShadow: `inset 0 0 0 1.5px ${rarity.color}b3, inset 0 -10px 14px rgba(0,0,0,0.35)`,
       }}>
       <span className="absolute left-1 top-0.5 flex items-center gap-0.5 text-[10px] font-black leading-none"
-        style={{ color: rarity.color }} aria-hidden="true">
-        {rarity.symbol}
+        style={{ color: forgotten ? "#e4e4e7" : rarity.color }} aria-hidden="true">
+        {forgotten ? "◆" : rarity.symbol}
         {hasFavorite && <span className="text-[#ff5d8f]">♥</span>}
         {hasRecord && <span className="text-[#ffc93c]">★</span>}
       </span>
@@ -331,10 +343,9 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
   const confirmProtected = (
     specimen: Specimen, verb: "jual" | "lepas", run: () => void,
   ) => {
-    const rarity = rarityById(specimen.rarityId);
     setPendingConfirm({
       title: `${verb === "jual" ? "Sell" : "Release"} ${specimenLabel(specimen)}?`,
-      body: `This is a ${rarity.symbol} ${rarity.name} specimen` +
+      body: `This is a ${fishRarityLabel(specimen.fishId, specimen.rarityId)} specimen` +
         `${specimen.favorite ? ", one of your favorites" : ""}` +
         `${specimen.record ? " and its species record" : ""} ` +
         `(${specimen.weightKg.toFixed(1)} kg). ` +
@@ -596,8 +607,8 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 basketSort === "nilai"
                   ? bestValue(b) - bestValue(a)
                   : basketSort === "rarity"
-                    ? rarityIndex(b.specimens[0]!.rarityId) -
-                        rarityIndex(a.specimens[0]!.rarityId) ||
+                    ? fishRarityOrder(b.specimens[0]!.fishId, b.specimens[0]!.rarityId) -
+                        fishRarityOrder(a.specimens[0]!.fishId, a.specimens[0]!.rarityId) ||
                       bestValue(b) - bestValue(a)
                     : basketSort === "berat"
                       ? bestWeight(b) - bestWeight(a)
@@ -721,7 +732,6 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 The tank is empty.
               </p>
             ) : systems.aquarium.displays.map((specimen, i) => {
-              const fish = fishById(specimen.fishId);
               const layout = systems.aquarium.layout?.[specimen.uid] ?? {
                 lane: (["atas", "tengah", "bawah"] as const)[i % 3] ?? "tengah",
                 flip: false,
@@ -740,7 +750,10 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
               const laneIndex = Math.max(0,
                 lanePeers.findIndex(({ d }) => d.uid === specimen.uid));
               const leftPct = ((laneIndex + 0.5) / lanePeers.length) * 100;
-              const fishSize = specimen.mutationId === "raksasa" ? 64 : 36;
+              /* Forgotten PNG persegi (ikan + halo): sedikit
+                 lebih besar supaya ikannya kebaca di tank. */
+              const fishSize = specimen.mutationId === "raksasa" ? 64
+                : isForgottenFishId(specimen.fishId) ? 52 : 36;
               return (
                 <div key={specimen.uid} className="absolute"
                   style={{
@@ -754,12 +767,10 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                       transform: layout.flip ? "scaleX(-1)" : undefined,
                     }}>
                     {/* Ukuran otomatis: semua mini, mutasi
-                        Giant saja yang besar. */}
-                    <FishShape color={fish?.color ?? "#ffc93c"}
-                      size={fishSize}
-                      shape={fish?.shape ?? "standar"}
-                      mutation={specimen.mutationId} speciesId={specimen.fishId}
-                      animated />
+                        Giant saja yang besar. Forgotten PNG
+                        aslinya (SpecimenArt), bukan sprite
+                        generik. */}
+                    <SpecimenArt specimen={specimen} size={fishSize} animated />
                   </div>
                 </div>
               );
@@ -1184,9 +1195,14 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
               : specimenLabel(best)}
             onClose={() => setOpenGroupKey(null)}>
             <div className="flex flex-col items-center text-center">
-              <SpecimenArt specimen={best} size={110} />
-              <p className="font-game pt-1 text-lg font-bold" style={{ color: rarity.color }}>
-                {rarity.symbol} {rarity.name}
+              <SpecimenArt specimen={best}
+                size={isForgottenFishId(best.fishId) ? 150 : 110} />
+              <p className="font-game pt-1 text-lg font-bold"
+                style={{
+                  color: isForgottenFishId(best.fishId)
+                    ? "#52525b" : rarity.color,
+                }}>
+                {fishRarityLabel(best.fishId, best.rarityId)}
                 {best.mutationId
                   ? ` • ${mutationById(best.mutationId).symbol} ${mutationById(best.mutationId).name} mutation ×${mutationById(best.mutationId).valueMult}`
                   : ""}

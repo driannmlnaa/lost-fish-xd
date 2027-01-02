@@ -548,6 +548,27 @@ export const FISH_IDS: ReadonlySet<string> = new Set(ALL_FISH.map((f) => f.id));
 export const fishById = (id: string): FishSpecies | undefined =>
   ALL_FISH.find((f) => f.id === id);
 
+/* 4 ikan Forgotten: rarity tampilannya Forgotten saja di
+   semua permukaan (backpack/detail/popup/index/minigame),
+   bukan rarity dasar internalnya (Divine/Mythic/Secret —
+   rarityId lama itu hanya buat hitungan ekonomi/save dan
+   tidak pernah ditampilkan buat ikan ini). Gambarnya PNG
+   asli di data/forgottenArt, bukan sprite generik.
+   Urutan rarity tampil: Forgotten di atas Lost. */
+export const isForgottenFishId = (fishId: string): boolean =>
+  SECRET_FISH.some((f) => f.id === fishId);
+export const FORGOTTEN_RARITY_LABEL = "◆ Forgotten";
+export const fishRarityLabel = (fishId: string, rarityId: RarityId): string =>
+  isForgottenFishId(fishId)
+    ? FORGOTTEN_RARITY_LABEL
+    : `${rarityById(rarityId).symbol} ${rarityById(rarityId).name}`;
+export const fishRarityName = (fishId: string, rarityId: RarityId): string =>
+  isForgottenFishId(fishId) ? "Forgotten" : rarityById(rarityId).name;
+/* Indeks urutan rarity buat sortir/filter tampilan:
+   Forgotten satu tingkat di atas Lost. */
+export const fishRarityOrder = (fishId: string, rarityId: RarityId): number =>
+  isForgottenFishId(fishId) ? RARITIES.length : rarityIndex(rarityId);
+
 /* Pemetaan save lama: kunci koleksi "indeksZona-indeksRarity" dan
    field zone/unlocked berbasis indeks dipetakan ke ID tetap di sini.
    Format lama hanya mengenal 8 zona dan 5 rarity pertama, jadi

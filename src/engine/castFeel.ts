@@ -49,6 +49,10 @@ export type RevealInfo = {
   key: number; fishId: string; name: string; color: string;
   shape: FishShapeId; rarityId: RarityId; mutationId: MutationId | null;
   value: number; weightKg: number; lengthCm: number;
+  /* Menang minigame Misi Forgotten: popup-nya menampilkan
+     ikan Forgotten itu sendiri (PNG aslinya, tile hitam-abu),
+     bukan popup rarity biasa. */
+  forgottenQuestId?: string | null;
 };
 
 export type CastStageId =

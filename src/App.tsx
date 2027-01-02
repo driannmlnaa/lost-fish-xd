@@ -19,6 +19,7 @@ const BOOT_LOGO_SRC =
 import { SaveAlert } from "./components/Hud";
 import {
   NotationNoticeModal, NoticeStack, SaveConflictModal, WhatsNewBanner,
+  WhatsNewPopup,
 } from "./components/Modals";
 import {
   GuideRunner, GuidesMenu, guideTopicById,
@@ -98,9 +99,9 @@ function ReelOverlays({ controller }: { controller: GameController }) {
         sizeText={`${pending.weightKg.toFixed(1)} kg • ${Math.round(pending.lengthCm)} cm`}
         rarity={quest ? 7 + quest.order : rarityIndex(pending.rarityId)}
         rarityName={quest
-          ? `${rarity.symbol} FORGOTTEN ${quest.order}`
+          ? `◆ FORGOTTEN ${quest.order}`
           : `${rarity.symbol} ${rarity.name}`}
-        rarityColor={rarity.color}
+        rarityColor={quest ? "#e4e4e7" : rarity.color}
         forgotten={!!quest}
         initialPattern={quest ? "pengecoh"
           : patternForFish(zoneIndexById(pending.zoneId), rarityIndex(pending.rarityId), slotIndex)}
@@ -598,6 +599,7 @@ function FxShell({ controller }: { controller: GameController }) {
      tutorialStep tersimpan; selesai/ditutup = 99. */
   const tutorialStep = useGameSelector((s) => s.tutorialStep, 99);
   const [guidesOpen, setGuidesOpen] = useState(false);
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false);
   const [guide, setGuide] = useState<
     { topic: string; step: number; auto: boolean } | null>(null);
   useEffect(() => {
@@ -671,7 +673,8 @@ function FxShell({ controller }: { controller: GameController }) {
               (termasuk safe-area) terbuka/tertutup, jadi
               sheet tidak pernah berubah tinggi. */}
           <TabBar tab={panelTab}
-            buyAmt={controller.buyAmt}
+            crewBuyAmt={controller.crewBuyAmt}
+            talentBuyAmt={controller.talentBuyAmt}
             onSelect={(id) => controller.setTab(
               id === panelTab && !popupTab ? "mancing" : id)}
             onLocked={controller.showNotice} />
@@ -738,6 +741,7 @@ function FxShell({ controller }: { controller: GameController }) {
       {settingsOpen && (
         <SettingsScreen controller={controller} onClose={closeSettings}
           onOpenGuides={() => { closeSettings(); setGuidesOpen(true); }}
+          onOpenWhatsNew={() => { closeSettings(); setWhatsNewOpen(true); }}
           onCheckUpdate={updateCheck.checkManually}
           updateChecking={updateCheck.checking}
           updateMessage={updateCheck.message} />
@@ -747,8 +751,11 @@ function FxShell({ controller }: { controller: GameController }) {
           update={updateCheck.update}
           onClose={updateCheck.dismissUpdate} />
       )}
+      {whatsNewOpen && (
+        <WhatsNewPopup onClose={() => setWhatsNewOpen(false)} />
+      )}
       <WhatsNewBanner controller={controller}
-        hidden={settingsOpen || !!popupTab || mapOpen || panelOpen ||
+        hidden={settingsOpen || whatsNewOpen || !!popupTab || mapOpen || panelOpen ||
           controller.staleSession || !!controller.pendingReel ||
           !!controller.pendingBoss || controller.practiceOpen ||
           !!updateCheck.update || guidesOpen || !!guide} />

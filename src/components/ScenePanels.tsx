@@ -9,6 +9,7 @@ import { scenePanelUnlock, type ScenePanelId } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 import { PopupCard } from "./PopupCard";
+import { AlertBadge } from "./AlertBadge";
 import { BossCard, EventPanel, WeatherStrip } from "./WorldSections";
 
 /* Ikon adegan (Giliran B): cuaca, event, bos, dan pasar tidak
@@ -43,11 +44,11 @@ function usePanelBadge(id: ScenePanelId): number {
       return bossStatus(s, s.zoneId, dailyKeyAt(s.clockMs)).canFight ? 1 : 0;
     }
     if (id === "pasar") {
-      const buffs = s.systems.cooking.buffs
-        .filter((b) => b.until > s.clockMs).length;
-      const dishReady = s.systems.cooking.queue &&
+      /* Sama aturan badge lain: hanya aksi siap sekarang
+         (hidangan matang), buff yang sedang berjalan bukan
+         alert. */
+      return s.systems.cooking.queue &&
         s.clockMs >= s.systems.cooking.queue.readyAt ? 1 : 0;
-      return buffs + dishReady;
     }
     return 0;
   }, 0);
@@ -88,11 +89,7 @@ function PanelIcon({ id, label, Icon, open, onToggle }: {
         <ChevronDown size={12} aria-hidden="true"
           className={`shrink-0 transition-transform ${open ? "rotate-180" : ""}`} />
       </span>
-      {badge > 0 && (
-        <span className="ph-badge absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
-          !
-        </span>
-      )}
+      {badge > 0 && <AlertBadge />}
     </button>
   );
 }

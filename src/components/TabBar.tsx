@@ -6,10 +6,13 @@ import {
 import type { ComponentType } from "react";
 import { G8, aquariumSlotsFor } from "../data/balance";
 import { systemUnlocked } from "../engine/systemEconomy";
+import { facilityCost } from "../engine/systemActions";
 import {
-  anyGeneratorAffordable, anyUpgradeAffordable, nextZone,
+  anyGearAffordable, anyGeneratorAffordable, anyUpgradeAffordable,
+  nextZone,
 } from "../engine/economy";
-import { GEAR_OPTIONS, gearCost } from "../data/gear";
+import { GEAR_SLOTS } from "../data/gear";
+import { AlertBadge } from "./AlertBadge";
 import {
   tabUnlock, type MainTab, type ScreenId,
 } from "../engine/ux";
@@ -45,9 +48,7 @@ const TABS: { id: MainTab; label: string; Icon: ComponentType<PixelIconProps> }[
 /* Badge tiap tab berlangganan boolean/jumlahnya sendiri, jadi tick
    koin tidak me-render ulang seluruh tab bar — hanya badge yang
    nilainya benar-benar berubah. */
-function TabBadge({ tab, buyAmt }: {
-  tab: MainTab; buyAmt: BuyAmt;
-}) {
+function TabBadge({ tab, buyAmt }: { tab: MainTab; buyAmt: BuyAmt }) {
   const badge = useGameSelector((s) => {
     if (!tabUnlock(s, tab).unlocked) return 0;
     if (tab === "peta") {
@@ -55,42 +56,49 @@ function TabBadge({ tab, buyAmt }: {
       return next && s.coins >= next.cost ? 1 : 0;
     }
     if (tab === "kru") return anyGeneratorAffordable(s, buyAmt) ? 1 : 0;
-    if (tab === "talenta") return anyUpgradeAffordable(s) ? 1 : 0;
-    if (tab === "joran" || tab === "item") {
-      /* Badge Joran hanya joran terjangkau; badge Item hanya
-         peralatan selain joran (jorannya pindah menu sendiri). */
-      return GEAR_OPTIONS.some((o) =>
-        (tab === "joran") === (o.slot === "joran") &&
-        !s.gear.owned.includes(o.id) &&
-        s.unlockedZoneIds.length >= o.unlockZone &&
-        gearCost(o) > 0 && s.coins >= gearCost(o)) ? 1 : 0;
+    /* Alert mengikuti mode beli menu itu sendiri
+       (koreksi Andrian 2 Jan 2027): buyAmt di sini adalah
+       mode Crew untuk tab Crew dan mode Talent untuk tab
+       Talent — terpisah, jadi x100 di Crew hanya x100 di
+       Crew dan tidak mengubah/menghilangkan alert Talent.
+       Talent x100 yang tidak ada tombolnya terjangkau =
+       alert Talent hilang. */
+    if (tab === "talenta") return anyUpgradeAffordable(s, buyAmt) ? 1 : 0;
+    if (tab === "joran") return anyGearAffordable(s, "joran") ? 1 : 0;
+    if (tab === "item") {
+      /* Badge Item hanya peralatan selain joran yang tampil
+         di slotnya, sama syaratnya dengan badge tab slot. */
+      return GEAR_SLOTS.some((slot) => slot.id !== "joran" &&
+        anyGearAffordable(s, slot.id)) ? 1 : 0;
     }
     if (tab === "dermaga") {
-      /* Badge: hidangan matang, slot akuarium kosong yang bisa
-         diisi, atau fasilitas baru yang terjangkau. */
-      let count = 0;
+      /* Badge Dock hanya aksi yang memang bisa dilakukan di
+         Dock sekarang: hidangan matang siap dipakai, slot
+         akuarium kosong yang bisa diisi, atau fasilitas
+         (Aquarium/Kitchen/Market) yang bisa dibangun/dinaikkan
+         levelnya dengan koin sekarang. Adopsi/level pet
+         alertnya di tombol Pet, bukan Dock. */
       if (s.systems.cooking.queue &&
-          s.clockMs >= s.systems.cooking.queue.readyAt) count += 1;
+          s.clockMs >= s.systems.cooking.queue.readyAt) return 1;
       const slots = aquariumSlotsFor(s.systems.aquarium.level);
       if (slots > s.systems.aquarium.displays.length &&
-          s.systems.inventory.length > 0) count += 1;
-      if (systemUnlocked(s, "akuarium") && s.systems.aquarium.level === 0 &&
-          s.coins >= G8.aquarium.baseCost) count += 1;
-      /* Badge adopsi hanya bila belum punya pet sama sekali:
-         unequip sengaja tidak memunculkan badge lagi. */
-      if (systemUnlocked(s, "pet") && !s.systems.pet.activeId &&
-          Object.keys(s.systems.pet.owned).length === 0 &&
-          s.coins >= G8.pet.baseCost) count += 1;
-      return count;
+          s.systems.inventory.length > 0) return 1;
+      const facilities = [
+        ["aquarium", "akuarium"],
+        ["cooking", "masak"],
+        ["market", "pasar"],
+      ] as const;
+      return facilities.some(([kind, systemId]) =>
+        systemUnlocked(s, systemId) &&
+        s.systems[kind].level < G8[kind].maxLevel &&
+        s.coins >= facilityCost(kind, s.systems[kind].level)) ? 1 : 0;
     }
     return 0;
   }, 0);
   if (!badge) return null;
-  /* Badge alert selalu tanda seru (perlu upgrade = "!"),
-     bukan angka, di pojok ikon besar menu. */
-  return (
-    <span className="ph-badge absolute -right-1 -top-5 z-20 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">!</span>
-  );
+  /* Badge alert bersama: ukuran + posisi sama semua menu,
+     di pojok kanan atas ikon besar menu bawah. */
+  return <AlertBadge />;
 }
 
 function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
@@ -136,9 +144,9 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
           <Lock size={14} aria-hidden="true"
             className="absolute -bottom-1 -right-2 rounded-full bg-[#12163d] p-0.5 text-[#ffd23c]" />
         )}
+        <TabBadge tab={id} buyAmt={buyAmt} />
       </span>
       <span className="font-game relative z-10 leading-tight">{label}</span>
-      <TabBadge tab={id} buyAmt={buyAmt} />
     </button>
   );
 }
@@ -160,9 +168,10 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
    ikon besar tetap tampil dan ruang ikon pt-7 tetap —
    tinggi menu tidak berubah saat panel membuka/menutup,
    jadi tidak ada lompatan layout. */
-export function TabBar({ tab, buyAmt, onSelect, onLocked }: {
+export function TabBar({ tab, crewBuyAmt, talentBuyAmt, onSelect, onLocked }: {
   tab: ScreenId;
-  buyAmt: BuyAmt;
+  crewBuyAmt: BuyAmt;
+  talentBuyAmt: BuyAmt;
   onSelect: (tab: MainTab) => void;
   onLocked: (reason: string) => void;
 }) {
@@ -172,7 +181,9 @@ export function TabBar({ tab, buyAmt, onSelect, onLocked }: {
       <div className="relative z-10 grid w-full min-w-0 grid-cols-5 items-stretch gap-1.5">
         {TABS.map(({ id, label, Icon }) => (
           <TabButton key={id} id={id} label={label} Icon={Icon}
-            active={tab === id} buyAmt={buyAmt}
+            active={tab === id}
+            buyAmt={id === "kru" ? crewBuyAmt
+              : id === "talenta" ? talentBuyAmt : 1}
             onSelect={onSelect} onLocked={onLocked} />
         ))}
       </div>

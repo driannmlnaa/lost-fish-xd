@@ -25,8 +25,10 @@ import { BottomSheet, ConfirmDialog } from "./Ui";
    dihubungkan garis prasyarat, bisa digeser (pan) dan zoom
    (cubit/tombol/roda mouse), ketuk node membuka detail
    efek/biaya/syarat + tombol ambil. Mekanik, biaya, syarat,
-   dan efek tidak berubah — hanya tampilannya. Respec 80%
-   tetap ada dengan konfirmasi. */
+   dan efek tidak berubah — hanya tampilannya. Tombol
+   Reset (dulu berlabel Respec 80%) tetap ada: dipencet
+   muncul konfirmasi bahwa gems yang sudah dibelanjakan
+   hanya di-refund 80%. */
 
 const SKILL_ICONS: Record<string, string> = {
   "tangan-ringan": "hand",
@@ -265,13 +267,19 @@ export function SkillTreeMap({ layer, controller, embedded = false,
       ? "flex h-full min-h-0 flex-col"
       : embedded ? "" : "pt-5"}
       aria-label={layer === "musim" ? "Season skill tree" : "Voyage skill tree"}>
-      <div className="flex flex-wrap items-center gap-2 pb-1">
+      {/* Toolbar satu baris sejajar: saldo kiri, Reset kanan,
+          keduanya h-11 persis sama tinggi (dulu saldo py-1.5
+          vs Reset min-h-11 beda tinggi dan Reset terdampar
+          di tengah karena jalur cadangan buat X absolut —
+          X sekarang sebaris judul di PopupCard, jadi baris
+          ini bebas selebar isi). */}
+      <div className="flex flex-wrap items-center gap-2 pb-2">
         <h3 className={`font-game flex items-center gap-2 text-lg font-bold ${embedded ? "sr-only" : ""}`}>
           {layer === "musim"
             ? <><Gem size={19} className="text-[#0284c7]" /> Season Skill Tree</>
             : <><Sparkles size={19} className="text-[#c026d3]" /> Voyage Skill Tree</>}
         </h3>
-        <span className="ph-panel-soft ph-btn font-game flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-base font-bold ring-1 ring-[var(--border)]"
+        <span className="ph-panel-soft ph-btn font-game flex h-11 shrink-0 items-center gap-1.5 rounded-full px-4 text-base font-bold ring-1 ring-[var(--border)]"
           role="status"
           aria-label={`Balance ${fmt(balance)} ${currency}`}>
           {layer === "musim"
@@ -281,9 +289,9 @@ export function SkillTreeMap({ layer, controller, embedded = false,
         </span>
         {spent > 0 && (
           <button type="button" onClick={() => setConfirmRespec(true)}
-            aria-label={`Respec ${layer === "musim" ? "Season" : "Voyage"} skills, get back ${respecRefund(spent)} of ${spent} ${currency}`}
-            className="font-game ml-auto flex min-h-11 items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-3.5 py-1.5 text-sm font-bold ring-1 ring-[var(--border)]">
-            <RotateCcw size={15} /> Respec 80%
+            aria-label={`Reset ${layer === "musim" ? "Season" : "Voyage"} skills`}
+            className="font-game ml-auto flex h-11 shrink-0 items-center gap-1.5 ph-panel-soft ph-btn rounded-full px-4 text-[15px] font-bold ring-1 ring-[var(--border)]">
+            <RotateCcw size={16} aria-hidden="true" /> Reset
           </button>
         )}
       </div>
@@ -297,9 +305,12 @@ export function SkillTreeMap({ layer, controller, embedded = false,
       )}
 
       <div ref={viewportRef}
-        className={`skill-map-viewport relative overflow-hidden rounded-3xl border-2 border-[#7ea6e8] shadow-[inset_0_2px_0_#ffffff,0_4px_0_rgba(70,83,138,0.25)] ${fullscreen ? "min-h-0 flex-1" : embedded ? "h-[min(380px,50dvh)]" : "h-[min(420px,62dvh)] md:h-[460px]"}`}
+        className={`skill-map-viewport relative overflow-hidden rounded-3xl border-2 border-[#a9bde9] ${fullscreen ? "min-h-0 flex-1" : embedded ? "h-[min(380px,50dvh)]" : "h-[min(420px,62dvh)] md:h-[460px]"}`}
         style={{
-          background: "linear-gradient(180deg,#fffdf4 0%,#fff6e3 70%,#ffefcf 100%)",
+          /* Putih hangat rata: kolom cabang di dalamnya yang
+             memberi warna, bukan gradasi krem dobel dengan
+             card popup (itu yang bikin pastelnya kotor). */
+          background: "#fffdf7",
           cursor: fullscreen ? "default" : undefined,
         }}
         role="application"
@@ -321,20 +332,29 @@ export function SkillTreeMap({ layer, controller, embedded = false,
           }}>
           <svg width={SKILL_MAP.width} height={SKILL_MAP.height}
             className="absolute left-0 top-0" aria-hidden="true">
-            {/* Jalur cabang */}
+            {/* Jalur cabang: tiga panel sama persis ukuran/
+                jaraknya, tint sangat tipis + garis tepi warna
+                cabang, kepala cabang berupa pill solid warna
+                cabang teks putih — satu sistem, bukan strip
+                pastel pudar beda-beda. */}
             {branches.map((branch, i) => (
               <g key={branch.id}>
-                <rect x={6 + i * 144} y={8} width={132} height={SKILL_MAP.height - 16}
-                  rx={24} fill={colors[i]} opacity={0.1} />
+                <rect x={8 + i * 144} y={10} width={128}
+                  height={SKILL_MAP.height - 20}
+                  rx={20} fill={colors[i]} fillOpacity={0.06}
+                  stroke={colors[i]} strokeOpacity={0.35}
+                  strokeWidth={1.5} />
+                <rect x={72 + i * 144 - 56} y={20} width={112}
+                  height={27} rx={13.5} fill={colors[i]} />
                 {/* Nama cabang panjang (Homeward Current,
                     Eternal Automation) dipadatkan ke lebar
-                    kolomnya, tidak kepotong tepi/bertumpuk
+                    pill-nya, tidak kepotong tepi/bertumpuk
                     kolom sebelah di HP. */}
-                <text x={72 + i * 144} y={34} textAnchor="middle"
-                  fill={colors[i]} fontSize={16} fontWeight={700}
+                <text x={72 + i * 144} y={38.5} textAnchor="middle"
+                  fill="#ffffff" fontSize={15} fontWeight={700}
                   fontFamily="Fredoka, system-ui, sans-serif"
-                  {...(branch.name.length > 12
-                    ? { textLength: 124, lengthAdjust: "spacingAndGlyphs" as const }
+                  {...(branch.name.length > 11
+                    ? { textLength: 102, lengthAdjust: "spacingAndGlyphs" as const }
                     : {})}>
                   {branch.name}
                 </text>
@@ -350,25 +370,32 @@ export function SkillTreeMap({ layer, controller, embedded = false,
               const toStatus = statuses.get(def.id);
               const active = fromStatus === "owned" && toStatus === "owned";
               const ready = fromStatus === "owned" && toStatus !== "owned";
-              /* Garis tidak menembus label (Giliran A): mulai
-                 di bawah label node asal (lingkaran + nama +
-                 biaya) dan berhenti di tepi lingkaran tujuan. */
+              const col = Math.max(0,
+                branches.findIndex((br) => br.id === def.branch));
+              const branchColor = colors[col] ?? "#0284c7";
+              /* Garis lurus vertikal (grid tanpa zigzag), tidak
+                 menembus label: mulai di bawah label node asal
+                 (lingkaran + label 46 + jarak 6) dan berhenti
+                 di tepi lingkaran tujuan. Warna selalu warna
+                 cabang: solid = tersambung, titik-titik =
+                 node berikut siap diambil, pucat = terkunci.
+                 (Dulu hijau/oranye/biru campur, terlihat aneh.) */
               const dx = b.x - a.x;
               const dy = b.y - a.y;
               const len = Math.hypot(dx, dy) || 1;
-              const startOff = a.r + 44;
-              const endOff = b.r + 5;
+              const startOff = a.r + 54;
+              const endOff = b.r + 6;
               return (
                 <line key={`line-${def.id}`}
                   x1={a.x + (dx / len) * startOff}
                   y1={a.y + (dy / len) * startOff}
                   x2={b.x - (dx / len) * endOff}
                   y2={b.y - (dy / len) * endOff}
-                  stroke={active ? "#16a34a" : ready ? "#f59e0b" : "#b9c6ee"}
-                  strokeWidth={active || ready ? 6 : 4}
+                  stroke={active || ready ? branchColor : "#c7d2f2"}
+                  strokeWidth={active || ready ? 6 : 5}
                   strokeLinecap="round"
-                  strokeDasharray={ready ? "2 10" : undefined}
-                  opacity={active ? 0.9 : ready ? 0.95 : 0.8} />
+                  strokeDasharray={ready ? "0.1 11" : undefined}
+                  opacity={active ? 0.85 : ready ? 0.8 : 1} />
               );
             })}
             {/* Capstone saling mengunci: garis putus-putus merah */}
@@ -382,11 +409,11 @@ export function SkillTreeMap({ layer, controller, embedded = false,
               return (
                 <g key={`cap-${cap.id}`}>
                   <line x1={a.x} y1={a.y} x2={b.x} y2={b.y}
-                    stroke="#ef4444" strokeWidth={locked ? 4 : 3}
-                    strokeDasharray="8 8" opacity={locked ? 0.85 : 0.4} />
-                  <circle cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} r={13}
-                    fill="#fff1f2" stroke="#fca5a5" strokeWidth={2}
-                    opacity={locked ? 1 : 0.7} />
+                    stroke="#e11d48" strokeWidth={locked ? 4 : 3}
+                    strokeDasharray="7 7" opacity={locked ? 0.7 : 0.35} />
+                  <circle cx={(a.x + b.x) / 2} cy={(a.y + b.y) / 2} r={12}
+                    fill="#ffffff" stroke="#f3b3c2" strokeWidth={2}
+                    opacity={locked ? 1 : 0.75} />
                   <g transform={`translate(${(a.x + b.x) / 2 - 6} ${(a.y + b.y) / 2 - 6})`}
                     stroke="#dc2626" strokeWidth={1.8} fill="none"
                     strokeLinecap="round" opacity={locked ? 1 : 0.55}>
@@ -416,9 +443,15 @@ export function SkillTreeMap({ layer, controller, embedded = false,
                 className="absolute flex flex-col items-center"
                 style={{
                   left: pos.x, top: pos.y,
-                  width: 120,
+                  width: 124,
                   transform: `translate(-50%, ${-pos.r}px)`,
                 }}>
+                {/* Satu bahasa status di semua cabang: owned =
+                    solid warna cabang, available = putih cincin
+                    tebal warna cabang + denyut, belum cukup
+                    saldo = putih cincin tipis warna cabang,
+                    terkunci = pucat slate. (Dulu available
+                    selalu oranye, tidak nyambung cabangnya.) */}
                 <span
                   className={`relative grid place-items-center rounded-full ${
                     available ? "anim-skill-available" : ""}`}
@@ -426,31 +459,27 @@ export function SkillTreeMap({ layer, controller, embedded = false,
                     width: pos.r * 2, height: pos.r * 2,
                     background: owned
                       ? color
-                      : available
-                        ? "#fffbeb"
-                        : lockedCap
-                          ? "#fff1f2"
-                          : status === "locked-prereq"
-                            ? "#eef2ff"
-                            : "#ffffff",
+                      : lockedCap
+                        ? "#fff1f2"
+                        : status === "locked-prereq"
+                          ? "#edf1fc"
+                          : "#ffffff",
                     color: owned
                       ? "#ffffff"
-                      : available
-                        ? "#d97706"
-                        : lockedCap
-                          ? "#dc2626"
-                          : status === "locked-prereq"
-                            ? "#7c89b8"
-                            : color,
+                      : lockedCap
+                        ? "#dc2626"
+                        : status === "locked-prereq"
+                          ? "#8494c4"
+                          : color,
                     boxShadow: owned
-                      ? `0 0 0 3px #ffffff, 0 0 0 5px ${color}, 0 4px 0 rgba(70,83,138,0.25)`
+                      ? `0 0 0 3px #ffffff, 0 0 0 5px ${color}, 0 4px 0 rgba(70,83,138,0.22)`
                       : available
-                        ? "0 0 0 3px #f59e0b, 0 4px 0 rgba(70,83,138,0.25)"
+                        ? `0 0 0 3.5px ${color}, 0 0 0 7px ${color}2e, 0 4px 0 rgba(70,83,138,0.22)`
                         : lockedCap
-                          ? "0 0 0 3px #fca5a5, 0 4px 0 rgba(70,83,138,0.2)"
+                          ? "0 0 0 3px #f3b3c2, 0 4px 0 rgba(70,83,138,0.18)"
                           : status === "locked-prereq"
-                            ? "0 0 0 2px #b9c6ee, 0 4px 0 rgba(70,83,138,0.18)"
-                            : `0 0 0 2.5px ${color}, 0 4px 0 rgba(70,83,138,0.25)`,
+                            ? "0 0 0 2px #c7d2f2, 0 4px 0 rgba(70,83,138,0.15)"
+                            : `0 0 0 2.5px ${color}, 0 4px 0 rgba(70,83,138,0.22)`,
                     border: lockedCap ? "2px dashed #f87171" : undefined,
                   }}>
                   <GameIcon name={SKILL_ICONS[def.id] ?? "sparkles"}
@@ -467,16 +496,27 @@ export function SkillTreeMap({ layer, controller, embedded = false,
                     </span>
                   )}
                 </span>
-                <span className="mt-1.5 flex min-h-[42px] w-full flex-col items-center justify-center rounded-xl px-1 py-0.5"
+                {/* Label semua node sama persis: lebar 124,
+                    tinggi 46, nama satu baris (nama panjang
+                    sedikit dikecilkan, tidak membungkus beda
+                    tinggi), baris bawah status/biaya. */}
+                <span className="mt-1.5 flex h-[46px] w-full flex-col items-center justify-center gap-0.5 rounded-[14px] px-1"
                   style={{
-                    background: "rgba(255,255,255,0.94)",
-                    boxShadow: "inset 0 0 0 1.5px #dbe4fb, 0 2px 0 rgba(70,83,138,0.18)",
+                    background: "rgba(255,255,255,0.96)",
+                    boxShadow: `inset 0 0 0 1.5px ${owned || available ? `${color}66` : "#d7e0f7"}, 0 2px 0 rgba(70,83,138,0.16)`,
                   }}>
-                  <span className={`font-game text-center text-[15px] font-bold leading-tight ${
-                    available ? "text-[#b45309]" : "text-[#1b2250]"}`}>
+                  <span className="font-game whitespace-nowrap text-center font-bold leading-none text-[#1b2250]"
+                    style={{ fontSize: def.name.length > 14 ? 13.5 : 15 }}>
                     {def.name}
                   </span>
-                  <span className="text-[13px] font-bold leading-tight text-[#46538a]">
+                  <span className="text-[13px] font-bold leading-none"
+                    style={{
+                      color: owned ? "#15803d"
+                        : available ? color
+                        : lockedCap ? "#dc2626"
+                        : status === "unaffordable" ? "#b45309"
+                        : "#8494c4",
+                    }}>
                     {owned ? "Owned"
                       : lockedCap ? "LOCKED"
                       : `${def.cost} ${currency}`}
@@ -504,7 +544,13 @@ export function SkillTreeMap({ layer, controller, embedded = false,
           title={`${selected.name}${selected.tier === 4 ? " • Capstone" : ""}`}
           onClose={() => { setSelectedId(null); setConfirmCapstone(false); }}>
           <div className="flex items-start gap-3">
-            <span className="grid h-16 w-16 shrink-0 place-items-center ph-panel-soft ph-btn rounded-full text-[#d97706] ring-2 ring-[#f59e0b]/70">
+            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-full bg-white"
+              style={{
+                color: colors[Math.max(0,
+                  branches.findIndex((b) => b.id === selected.branch))] ?? "#0284c7",
+                boxShadow: `0 0 0 3px ${colors[Math.max(0,
+                  branches.findIndex((b) => b.id === selected.branch))] ?? "#0284c7"}, 0 4px 0 rgba(70,83,138,0.22)`,
+              }}>
               <GameIcon name={SKILL_ICONS[selected.id] ?? "sparkles"} size={32} />
             </span>
             <div className="min-w-0 flex-1">
@@ -579,7 +625,7 @@ export function SkillTreeMap({ layer, controller, embedded = false,
               <p className="pt-2">
                 Cost: <b className="text-[var(--text)]">
                   {selected.cost} {currency}
-                </b>. You can undo this later only by respeccing
+                </b>. You can undo this later only by resetting
                 (80% refund).
               </p>
               <p className="pt-2">Are you sure?</p>
@@ -598,18 +644,20 @@ export function SkillTreeMap({ layer, controller, embedded = false,
 
       {confirmRespec && spent > 0 && (
         <ConfirmDialog
-          title={`Respec ${layer === "musim" ? "Season" : "Voyage"} skills?`}
+          title={`Reset ${layer === "musim" ? "Season" : "Voyage"} skills?`}
           body={(
             <>
               <p>{ownedCount} skills will be released.</p>
               <p className="pt-2">
-                <b className="text-[var(--text)]">Refunded:</b> {respecRefund(spent)} of {spent} {currency} (80%).
-                {" "}<b className="text-[var(--text)]">Lost:</b> {spent - respecRefund(spent)} {currency} (20%).
+                The {currency} you spent on these skills are
+                only refunded <b className="text-[var(--text)]">80%</b>:
+                {" "}{respecRefund(spent)} of {spent} {currency} back,
+                {" "}{spent - respecRefund(spent)} {currency} lost.
               </p>
               <p className="pt-2">All other progress stays.</p>
             </>
           )}
-          confirmLabel="Yes, respec at 80%"
+          confirmLabel="Yes, reset"
           onCancel={() => setConfirmRespec(false)}
           onConfirm={() => {
             setConfirmRespec(false);

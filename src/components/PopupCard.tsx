@@ -76,16 +76,23 @@ export function PopupCard({ title, onClose, children, headerExtra,
       <div className={`anim-fade-in ph-popup-shell fixed inset-0 ${zClass} bg-black/65`}
         role="dialog" aria-modal="true" aria-label={title}>
         <div className="ph-settings-card relative flex h-full w-full min-w-0 flex-col overflow-hidden">
-          <button type="button" onClick={onClose}
-            aria-label={`Close ${title}`}
-            className="ph-settings-close absolute right-3 z-30 grid h-12 w-12 place-items-center rounded-full"
-            style={{ top: "10px" }}>
-            <X size={26} strokeWidth={3.5} />
-          </button>
-          <h2 className="font-game mx-auto w-full min-w-0 max-w-[760px] shrink-0 break-words px-16 pb-1 text-center text-[22px] font-bold leading-tight"
-            style={{ paddingTop: "16px" }}>
-            {title}
-          </h2>
+          {/* Header satu baris sejajar (rapi 2 Jan 2027,
+              screenshot Season Skills): spacer kiri selebar X,
+              judul tepat tengah, X di aliran baris yang sama
+              (bukan absolut melayang) — ketiganya satu garis
+              tengah vertikal, tidak ada yang menabrak isi di
+              bawahnya. */}
+          <div className="mx-auto flex w-full min-w-0 max-w-[760px] shrink-0 items-center gap-2 px-3 pb-1 pt-3">
+            <span className="h-12 w-12 shrink-0" aria-hidden="true" />
+            <h2 className="font-game min-w-0 flex-1 break-words text-center text-[22px] font-bold leading-tight">
+              {title}
+            </h2>
+            <button type="button" onClick={onClose}
+              aria-label={`Close ${title}`}
+              className="ph-settings-close z-30 grid h-12 w-12 shrink-0 place-items-center rounded-full">
+              <X size={26} strokeWidth={3.5} />
+            </button>
+          </div>
           {headerExtra && (
             <div className="mx-auto w-full min-w-0 max-w-[760px] shrink-0 overflow-x-hidden px-3">
               {headerExtra}

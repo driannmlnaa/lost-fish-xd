@@ -5,8 +5,9 @@ import { ZoneMiniScene, hasZoneMini } from "../components/ZoneMiniScene";
 import { BottomSheet, EmptyState, FilterChips } from "../components/Ui";
 import { rarityFrameClass } from "../data/art";
 import {
-  ALL_FISH, MUTATIONS, RARITIES, SECRET_FISH, ZONES, rarityById,
-  rarityIndex, type FishSpecies, type RarityId, type Zone,
+  ALL_FISH, MUTATIONS, RARITIES, SECRET_FISH, ZONES,
+  fishRarityLabel, fishRarityOrder, isForgottenFishId, rarityById,
+  type FishSpecies, type RarityId, type Zone,
 } from "../data/gameData";
 import { FISH_STORIES } from "../data/fishStories";
 import { collectionCount } from "../engine/economy";
@@ -123,8 +124,8 @@ function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) 
     <>
     <button type="button" onClick={() => setDetail(true)}
       aria-label={caught
-        ? `Details for ${fish.name}${forgotten ? ", Forgotten fish" : ""}, ${rarity.symbol} ${rarity.name}, caught ${count} times`
-        : `${forgotten ? "Forgotten fish" : "Fish"} not caught yet, ${rarity.symbol} ${rarity.name}`}
+        ? `Details for ${fish.name}, ${fishRarityLabel(fish.id, fish.rarityId)}, caught ${count} times`
+        : `${forgotten ? "Forgotten fish" : "Fish"} not caught yet, ${fishRarityLabel(fish.id, fish.rarityId)}`}
       className={`${forgotten ? "forgotten-frame" : fish.rarityId === "iconic" ? rarityFrameClass(fish.rarityId) : ""} ph-fish-card relative flex h-full min-h-11 w-full flex-col items-center border-2 px-1.5 pb-2.5 pt-2 text-center transition hover:brightness-[1.08]`}
       style={{
         "--rarity-color": rarity.color,
@@ -244,8 +245,12 @@ function FishCard({ fish, zoneName }: { fish: FishSpecies; zoneName?: string }) 
                   )}
                 </div>
                 <p className="font-game pt-1 text-lg font-bold text-white drop-shadow">
-                  <span style={{ color: RARITY_CARD[fish.rarityId].accent }}>{rarity.symbol} {rarity.name}</span>
-                  {fish.sixth ? " • Zone signature" : ""}{fish.secret ? <span className="text-[#d1d5db]"> • FORGOTTEN</span> : ""}
+                  {/* Forgotten rarity-nya Forgotten saja,
+                      tanpa Mythic/Secret/Divine dasarnya. */}
+                  {forgotten
+                    ? <span className="text-[#e4e4e7]">◆ FORGOTTEN</span>
+                    : <span style={{ color: RARITY_CARD[fish.rarityId].accent }}>{rarity.symbol} {rarity.name}</span>}
+                  {fish.sixth ? " • Zone signature" : ""}
                 </p>
                 {zoneName && (
                   <p className="text-sm font-semibold text-white/85">
@@ -454,15 +459,15 @@ function RarityMutationLegend() {
             {r.zoneGate > 1 ? ` • from Zone ${r.zoneGate}` : ""}
           </span>
         ))}
-        {/* Forgotten bukan rarity: kategori 4 ikan hitam-abu
-            bersyarat berlapis, di bawah bagian ini. */}
+        {/* Forgotten rarity tertinggi tersendiri: 4 ikan
+            hitam-abu misi NPC, di atas Lost. */}
         <span className="rounded-full border px-2.5 py-0.5 text-[11px] font-bold"
           style={{
             background: "linear-gradient(180deg, #3f3f46 0%, #27272a 55%, #131315 100%)",
             color: "#f4f4f5",
             borderColor: "#a1a1aa",
           }}>
-          Forgotten • 4 mission fish
+          ◆ Forgotten • 4 mission fish
         </span>
       </div>
       <details className="pt-1.5">
@@ -522,7 +527,7 @@ function RarityMutationLegend() {
   );
 }
 
-type CollectionFilter = "semua" | "dapat" | "belum" | RarityId;
+type CollectionFilter = "semua" | "dapat" | "belum" | "forgotten" | RarityId;
 type CollectionSort = "zona" | "rarity" | "tertangkap" | "rekor";
 
 export function CollectionScreen() {
@@ -560,10 +565,14 @@ export function CollectionScreen() {
       filter === "semua" ? true
       : filter === "dapat" ? r.caught > 0
       : filter === "belum" ? r.caught === 0
-      : r.fish.rarityId === filter);
+      /* Forgotten hanya di filter Forgotten, tidak ikut
+         filter rarity dasarnya (Mythic/Secret/Divine). */
+      : filter === "forgotten" ? isForgottenFishId(r.fish.id)
+      : !isForgottenFishId(r.fish.id) && r.fish.rarityId === filter);
     return [...list].sort((a, b) =>
       sort === "rarity"
-        ? rarityIndex(b.fish.rarityId) - rarityIndex(a.fish.rarityId) || a.index - b.index
+        ? fishRarityOrder(b.fish.id, b.fish.rarityId) -
+            fishRarityOrder(a.fish.id, a.fish.rarityId) || a.index - b.index
         : sort === "tertangkap" ? b.caught - a.caught || a.index - b.index
         : sort === "rekor" ? b.weight - a.weight || a.index - b.index
         : a.index - b.index);
@@ -596,6 +605,7 @@ export function CollectionScreen() {
                 value: r.id as CollectionFilter,
                 text: `${r.symbol} ${r.name}`,
               })),
+              { value: "forgotten" as CollectionFilter, text: "◆ Forgotten" },
             ]} />
           <FilterChips label="Sort collection" value={sort} onPick={setSort}
             options={[

@@ -3,6 +3,7 @@ import {
   CalendarDays, Check, Gem, Sparkles, Star, Trophy,
 } from "lucide-react";
 import { ForgottenQuests } from "../components/ForgottenQuests";
+import { AlertBadge } from "../components/AlertBadge";
 import {
   AutomationPanel, PelayaranCard,
 } from "../components/SeasonSections";
@@ -515,12 +516,7 @@ export function MissionsScreen({ controller }: { controller: GameController }) {
                     : "ph-panel-soft ring-[var(--border)]"}`}>
                 <Icon size={19} aria-hidden="true" />
                 {label}
-                {badge > 0 && (
-                  <span aria-hidden="true"
-                    className="ph-badge font-game absolute -right-1 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
-                    !
-                  </span>
-                )}
+                {badge > 0 && <AlertBadge />}
               </button>
             );
           })}

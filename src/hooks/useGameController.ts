@@ -195,7 +195,11 @@ export function useGameController() {
     setDermagaSection((prev) => ({ section, seq: prev.seq + 1 }));
     setTab("dermaga");
   }, [setTab]);
-  const [buyAmt, setBuyAmt] = useState<BuyAmt>(1);
+  /* Mode beli tiap menu berdiri sendiri (koreksi Andrian
+     2 Jan 2027): x100 di Crew hanya x100 di Crew, Talent
+     tidak ikut berubah, dan sebaliknya. */
+  const [crewBuyAmt, setCrewBuyAmt] = useState<BuyAmt>(1);
+  const [talentBuyAmt, setTalentBuyAmt] = useState<BuyAmt>(1);
   const [waiting, setWaiting] = useState(false);
   const [casting, setCasting] = useState(false);
   /* Presentasi satu lemparan (Giliran E): tahap aktif untuk
@@ -929,20 +933,30 @@ export function useGameController() {
       sfx.catchJingle(idx, data.crit);
       if (!stored && value > 0) flyCoins();
       /* Pengungkapan dramatis hanya rarity tertinggi
-         (Ilahi/Kosmik) dan hanya tangkapan manual: auto-cast
-         tidak pernah memunculkannya. Bisa diketuk tutup,
-         hilang sendiri, tombol lempar tetap bebas. */
-      if (idx >= 5) {
+         (Secret/Divine/Lost) dan hanya tangkapan manual:
+         auto-cast tidak pernah memunculkannya. Bisa diketuk
+         tutup, hilang sendiri, tombol lempar tetap bebas.
+         Menang minigame Forgotten SELALU memunculkan popup
+         ikan Forgotten-nya, apa pun rarity dasar ikannya —
+         Chrono Leviathan + Solaris Sovereign rarity-nya
+         Mythic (di bawah ambang rarity tertinggi), jadi
+         tanpa jalur ini kemenangan Misi II/III tidak ada
+         popup besarnya sama sekali. Popup Forgotten tampil
+         lebih lama (momen puncak misi) sebelum hilang
+         sendiri; ketuk tetap menutupnya kapan pun. */
+      if (idx >= 5 || data.forgottenQuestId) {
         const key = Date.now();
         setReveal({
           key, fishId: data.fishId, name: data.name, color: data.color,
           shape: data.shape, rarityId: data.rarityId,
           mutationId: data.mutationId, value,
           weightKg: data.weightKg, lengthCm: data.lengthCm,
+          forgottenQuestId: data.forgottenQuestId ?? null,
         });
         sfx.reveal();
         window.setTimeout(
-          () => setReveal((r) => (r && r.key === key ? null : r)), 2800);
+          () => setReveal((r) => (r && r.key === key ? null : r)),
+          data.forgottenQuestId ? 4500 : 2800);
       }
     }
     window.setTimeout(
@@ -1309,7 +1323,7 @@ export function useGameController() {
   const buyGeneratorAction = useCallback((id: string) => {
     const s = getGameState();
     if (!s) return;
-    const result = buyGenerator(s, id, buyAmt);
+    const result = buyGenerator(s, id, crewBuyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
       showNotice((s.generators[id] ?? 0) >= LEVEL_CAP
@@ -1322,12 +1336,12 @@ export function useGameController() {
     beep(1175, 0.14, 0.07, "triangle");
     showNotice(`${result.name} +${result.amount} joined!`, "upgrade");
     scheduleSave();
-  }, [beep, buyAmt, scheduleSave, showNotice]);
+  }, [beep, crewBuyAmt, scheduleSave, showNotice]);
 
   const buyUpgradeAction = useCallback((id: string) => {
     const s = getGameState();
     if (!s) return;
-    const result = buyUpgrade(s, id, buyAmt);
+    const result = buyUpgrade(s, id, talentBuyAmt);
     if (!result.afford) {
       beep(180, 0.15, 0, "square");
       showNotice(result.level >= LEVEL_CAP
@@ -1340,7 +1354,7 @@ export function useGameController() {
     beep(1319, 0.16, 0.07, "triangle");
     showNotice(`${result.name} reached level ${result.level}${result.level >= LEVEL_CAP ? " (MAX)" : ""}!`, "upgrade");
     scheduleSave();
-  }, [beep, buyAmt, scheduleSave, showNotice]);
+  }, [beep, talentBuyAmt, scheduleSave, showNotice]);
 
   const tapZoneAction = useCallback((zoneId: string) => {
     const s = getGameState();
@@ -1742,8 +1756,8 @@ export function useGameController() {
 
   /* Code redeem Pengaturan: teks code langsung di-hash
      (tidak disimpan/ditampilkan), hasil dikembalikan ke UI
-     buat pesan rapi di bawah kolom. Code hadiah sekali
-     klaim; code tester index berulang buat kosong/full. */
+     buat pesan rapi di bawah kolom. Semua code sekali
+     klaim per save, kecuali code endgame yang berulang. */
   const redeemCodeAction = useCallback(async (input: string):
     Promise<{ ok: boolean; message: string }> => {
     const s = getGameState();
@@ -1781,6 +1795,18 @@ export function useGameController() {
       return {
         ok: true,
         message: `Index filled: ${result.collectionCount}/${result.collectionTotal} fish. All images and previews are open.`,
+      };
+    }
+    if (result.effect === "endgame") {
+      return {
+        ok: true,
+        message: `Endgame save unlocked: all 16 zones open, ${result.collectionCount}/${result.collectionTotal} fish, crew and talents maxed, and every Forgotten requirement is full — claim the special bait from the NPCs in Missions.`,
+      };
+    }
+    if (result.effect === "forgotten-full") {
+      return {
+        ok: true,
+        message: "All 4 Forgotten missions completed: every requirement is full and the Forgotten fish are in your backpack. See them in Missions, Forgotten tab.",
       };
     }
     const parts: string[] = [];
@@ -1858,8 +1884,9 @@ export function useGameController() {
   const lastAutoCastRef = useRef(0);
   const lastAutoBuyRef = useRef(0);
   const autoPrestigeBusyRef = useRef(false);
-  const buyAmtRef = useRef<BuyAmt>(1);
-  buyAmtRef.current = buyAmt;
+  /* Auto-beli kru mengikuti mode beli Crew saja. */
+  const crewBuyAmtRef = useRef<BuyAmt>(1);
+  crewBuyAmtRef.current = crewBuyAmt;
 
   useEffect(() => {
     if (!ready) return;
@@ -1964,10 +1991,10 @@ export function useGameController() {
         now - lastAutoBuyRef.current >= autoBuyIntervalMs(s)
       ) {
         lastAutoBuyRef.current = now;
-        const choice = autoBuyChoice(s, buyAmtRef.current);
+        const choice = autoBuyChoice(s, crewBuyAmtRef.current);
         if (choice) {
           const bought = choice.kind === "generator"
-            ? buyGenerator(s, choice.id, buyAmtRef.current)
+            ? buyGenerator(s, choice.id, crewBuyAmtRef.current)
             : buyUpgrade(s, choice.id);
           if (bought.afford) {
             const text = choice.kind === "generator"
@@ -2320,7 +2347,7 @@ export function useGameController() {
     loadSlow: loadFailures >= 2 && !load.data,
     retryLoad: () => void load.refetch(),
     tab, setTab, goBack, dermagaSection, openDermaga, claimForgottenBait: claimForgottenBaitAction,
-    buyAmt, setBuyAmt,
+    crewBuyAmt, setCrewBuyAmt, talentBuyAmt, setTalentBuyAmt,
     waiting, casting, castFx, castStageLabel, aiming, aimStartedAt, bitePrompt,
     lastCatch, floaters, golden,
     pendingReel, pendingBoss, practiceOpen,

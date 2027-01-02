@@ -5,7 +5,7 @@ import {
 import { createPortal } from "react-dom";
 import { ChevronDown, CircleHelp, Cloud, Info, Lock, PawPrint, X } from "lucide-react";
 import { BAITS, baitById } from "../data/baits";
-import { G6, G7, GF } from "../data/balance";
+import { G6, G7, G8, GF } from "../data/balance";
 import {
   ZONES, mutationById, rarityById, zoneById, type Zone,
 } from "../data/gameData";
@@ -18,12 +18,18 @@ import {
 import { fmt } from "../engine/format";
 import { aimMarkerXPct, aimTargetXPct } from "../engine/skillCast";
 import { SKILLS } from "../data/skills";
+import { FORGOTTEN_PNG } from "../data/forgottenArt";
+import { forgottenQuestById } from "../data/forgottenQuests";
 import {
   pelayaranTreeUnlocked, tabUnlock, type ScenePanelId,
 } from "../engine/ux";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
-import { petById, type PetRoleId } from "../data/systems";
+import { PETS, petById, type PetRoleId } from "../data/systems";
+import {
+  petAdoptCost, petLevelUpCost, systemUnlocked,
+} from "../engine/systemEconomy";
+import { AlertBadge } from "./AlertBadge";
 import { FishShape } from "./FishShape";
 import {
   IconCastRod, IconCoin, IconGem, IconMenuCollection,
@@ -584,9 +590,7 @@ function MissionButton({ controller, wide = false }: { controller: GameControlle
         {"Mission"}
       </span>
       {claimable > 0 && (
-        <span className="ph-badge font-game absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full px-0.5 text-[10px] font-bold">
-          !
-        </span>
+        <AlertBadge />
       )}
     </button>
   );
@@ -620,9 +624,7 @@ function SkillButton({ controller, wide = false }: { controller: GameController;
         {"Skill"}
       </span>
       {ready > 0 && (
-        <span className="ph-badge font-game absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full px-0.5 text-[10px] font-bold">
-          !
-        </span>
+        <AlertBadge />
       )}
     </button>
   );
@@ -655,9 +657,7 @@ function TopIcon({ label, Icon, badge, dim, onClick, ariaLabel, wide = false, gu
         {label}
       </span>
       {!!badge && badge > 0 && (
-        <span className="ph-badge font-game absolute right-1 top-1 grid h-4 min-w-4 place-items-center rounded-full px-0.5 text-[10px] font-bold">
-          !
-        </span>
+        <AlertBadge />
       )}
     </button>
   );
@@ -797,6 +797,17 @@ function SidePanelIcons({ controller, onOpenPanel, onOpenGuides }: {
         name: petById(s.systems.pet.activeId).name,
       }
     : null, null);
+  /* Alert Pet sama aturan menu lain: hanya bila ada pet yang
+     bisa diadopsi atau dinaikkan levelnya dengan koin
+     sekarang (dulu alert adopsi nempel di Dock). */
+  const petAlert = useGameSelector((s) =>
+    systemUnlocked(s, "pet") && PETS.some((def) => {
+      const progress = s.systems.pet.owned[def.id];
+      return progress
+        ? progress.level < G8.pet.maxLevel &&
+          s.coins >= petLevelUpCost(s, def.id)
+        : s.coins >= petAdoptCost(s);
+    }), false);
   /* Dijangkar dari bawah, bukan persen dari atas: tombol
      Koleksi (paling bawah) selalu utuh terlihat di atas
      chip Umpan (bottom 160 + tinggi 44 + jeda 8 = 212),
@@ -832,11 +843,12 @@ function SidePanelIcons({ controller, onOpenPanel, onOpenGuides }: {
               paw bila belum ada pet. */}
           <button type="button" data-guide="pet"
             onClick={() => controller.setTab("pet")}
-            aria-label={activePet
+            aria-label={(activePet
               ? `Open Pet, active pet ${activePet.name} level ${activePet.level}`
-              : "Open Pet"}
+              : "Open Pet") +
+              (petAlert ? ", a pet upgrade is affordable now" : "")}
             title={"Pet"}
-            className="ph-panel-soft ph-btn relative h-9 w-9 overflow-hidden opacity-95">
+            className="ph-panel-soft ph-btn relative h-9 w-9 opacity-95">
             <span className="absolute inset-0 grid place-items-center"
               data-pet-icon-centered="true">
               {activePet
@@ -844,6 +856,7 @@ function SidePanelIcons({ controller, onOpenPanel, onOpenGuides }: {
                     size={26} label="" centered />
                 : <PawPrint size={18} aria-hidden="true" />}
             </span>
+            {petAlert && <AlertBadge />}
           </button>
       <button type="button"
         onClick={() => (locked
@@ -1185,6 +1198,16 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
   }, [compact]);
   const last = controller.lastCatch;
   const reveal = controller.reveal;
+  /* Popup kemenangan Forgotten: ikan Forgotten-nya sendiri
+     (PNG asli di tile hitam-abu), bukan sprite generik +
+     label rarity dasarnya. */
+  const revealForgottenPng = reveal
+    ? FORGOTTEN_PNG[reveal.fishId] : undefined;
+  const revealQuest = reveal?.forgottenQuestId
+    ? forgottenQuestById(reveal.forgottenQuestId) : undefined;
+  /* Semua ikan Forgotten pakai popup hitam-abu PNG asli +
+     label Forgotten, bukan popup rarity dasarnya. */
+  const revealForgotten = !!revealForgottenPng;
   return (
     <div className="relative h-full overflow-hidden bg-gradient-to-b from-[#1b2a7a] via-[#024c96] to-[#012a5e]">
       {/* Gameplay tidak pernah resize/menyusut saat panel
@@ -1335,14 +1358,29 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
               card — tanpa animasi lompat keluar. */}
           <div className="ph-notice ph-notice-catch pointer-events-none flex max-w-[210px] flex-col items-center overflow-hidden rounded-2xl px-3 py-1.5">
             <div className="flex h-[42px] items-center overflow-hidden">
-              <FishShape color={last.color} size={42} shape={last.shape}
-                mutation={last.mutationId} speciesId={last.fishId}
-                animated={!reduced} />
+              {/* Ikan Forgotten tampil sebagai PNG aslinya,
+                  sama dengan popup kemenangan + Index/Misi,
+                  bukan sprite generik FishShape. */}
+              {FORGOTTEN_PNG[last.fishId] ? (
+                <img src={FORGOTTEN_PNG[last.fishId]} alt=""
+                  aria-hidden="true" width={512} height={512}
+                  decoding="async" draggable={false}
+                  className="h-[42px] w-[42px] select-none object-contain drop-shadow-[0_2px_3px_rgba(0,0,0,0.55)]" />
+              ) : (
+                <FishShape color={last.color} size={42} shape={last.shape}
+                  mutation={last.mutationId} speciesId={last.fishId}
+                  animated={!reduced} />
+              )}
             </div>
             <div className="font-game max-w-full truncate text-sm font-bold leading-tight">{last.name}</div>
             <div className="rounded-full bg-[#12163d]/55 px-2 py-px text-[10px] font-bold"
-              style={{ color: rarityById(last.rarityId).color }}>
-              {rarityById(last.rarityId).symbol} {rarityById(last.rarityId).name}
+              style={{
+                color: FORGOTTEN_PNG[last.fishId]
+                  ? "#e4e4e7" : rarityById(last.rarityId).color,
+              }}>
+              {FORGOTTEN_PNG[last.fishId]
+                ? "◆ FORGOTTEN"
+                : `${rarityById(last.rarityId).symbol} ${rarityById(last.rarityId).name}`}
               {last.isNew ? " • NEW!" : ""}{last.crit ? " • CRITICAL!" : ""}
             </div>
             {last.mutationId && (
@@ -1433,8 +1471,55 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
       )}
       {reveal && (
         <button key={reveal.key} type="button" onClick={controller.dismissReveal}
-          aria-label={`${reveal.name}, rarity ${rarityById(reveal.rarityId).name}. Tap to close the reveal.`}
-          className={`${compact ? "fixed inset-0 z-50" : "absolute inset-0 z-30"} grid cursor-pointer place-items-center bg-[#0b0620]/72`}>
+          aria-label={revealForgotten
+            ? `${reveal.name}, Forgotten fish caught${revealQuest ? ", quest complete" : ""}, in your backpack. Tap to close.`
+            : `${reveal.name}, rarity ${rarityById(reveal.rarityId).name}. Tap to close the reveal.`}
+          className={`${compact ? "fixed inset-0 z-50" : "absolute inset-0 z-30"} grid cursor-pointer place-items-center ${revealForgotten ? "bg-black/80" : "bg-[#0b0620]/72"} px-4`}>
+          {revealForgotten ? (
+            /* Menang minigame Forgotten: popup yang keluar
+               ikan Forgotten-nya — PNG asli kiriman Andrian
+               besar di tile hitam-abu (sama kayak card Index
+               + tab Misi, jangan biru), label nomor misinya,
+               dan keterangan quest selesai masuk backpack.
+               Bukan +koin: ikan Forgotten disimpan ke
+               backpack, koinnya memang tidak diberikan. */
+            <span className="anim-pop-in relative flex w-full max-w-[360px] flex-col items-center overflow-hidden rounded-[28px] bg-[linear-gradient(180deg,#3f3f46_0%,#27272a_42%,#131315_100%)] px-6 pb-5 pt-4 text-center ring-2 ring-[#d4d4d8]">
+              <span className="anim-reveal-rays pointer-events-none absolute left-1/2 top-[46%] h-64 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-60"
+                style={{
+                  background: "repeating-conic-gradient(from 0deg, #d4d4d855 0deg 9deg, transparent 9deg 22deg)",
+                  maskImage: "radial-gradient(circle, black 0%, transparent 68%)",
+                  WebkitMaskImage: "radial-gradient(circle, black 0%, transparent 68%)",
+                }} aria-hidden="true" />
+              <span className="font-game relative text-sm font-bold tracking-[0.3em] text-[#e4e4e7]">
+                ◆ FORGOTTEN{revealQuest
+                  ? ` ${["I", "II", "III", "IV"][revealQuest.order - 1]}` : ""} ◆
+              </span>
+              <span className="anim-reveal-pop relative block py-1">
+                <img src={revealForgottenPng} alt={reveal.name}
+                  width={512} height={512} decoding="async"
+                  draggable={false}
+                  className="h-[min(54vw,238px)] w-[min(54vw,238px)] select-none object-contain drop-shadow-[0_6px_10px_rgba(0,0,0,0.65)]" />
+              </span>
+              <span className="font-game relative text-[28px] font-bold leading-tight text-[#f4f4f5]"
+                style={{ textShadow: "0 2px 0 rgba(0,0,0,0.9)" }}>
+                {reveal.name}
+              </span>
+              {reveal.mutationId && (
+                <span className="font-game relative mt-1.5 rounded-full bg-[#ffd700]/25 px-3 py-0.5 text-sm font-bold text-[#ffe082] ring-1 ring-[#ffd700]/70">
+                  {mutationById(reveal.mutationId).symbol} {"Mutation"} {mutationById(reveal.mutationId).name}
+                </span>
+              )}
+              <span className="relative pt-1.5 text-sm font-semibold text-white/85">
+                {reveal.weightKg.toFixed(1)} kg • {Math.round(reveal.lengthCm)} cm
+              </span>
+              <span className="font-game relative mt-2.5 rounded-full bg-white/10 px-4 py-1.5 text-base font-bold text-[#f4f4f5] ring-1 ring-[#d4d4d8]/70">
+                {revealQuest ? "Quest complete • " : ""}In your backpack
+              </span>
+              <span className="relative pt-2.5 text-xs font-semibold text-white/60">
+                Tap to keep fishing
+              </span>
+            </span>
+          ) : (
           <span className="relative flex flex-col items-center px-6 text-center">
             <span className="anim-reveal-rays pointer-events-none absolute left-1/2 top-1/2 h-60 w-60 -translate-x-1/2 -translate-y-1/2 rounded-full opacity-70"
               style={{
@@ -1471,6 +1556,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
               Tap to keep fishing
             </span>
           </span>
+          )}
         </button>
       )}
     </div>

@@ -6,6 +6,7 @@ import {
 import { claimableAchievements, cpsOf } from "../engine/economy";
 import { missionProgress } from "../engine/actions";
 import { fmt } from "../engine/format";
+import { AlertBadge } from "./AlertBadge";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
@@ -168,11 +169,7 @@ function HudNavButtons({ controller }: { controller: GameController }) {
           onMisi ? "ph-nav-active" : "anyaman"}`}>
         <IconQuest className="h-6 w-6" />
         <span className={onMisi ? "" : "ph-text-sm font-game"}>Mission</span>
-        {claimable > 0 && (
-          <span className="ph-badge absolute -right-1 -top-1 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold">
-            !
-          </span>
-        )}
+        {claimable > 0 && <AlertBadge />}
       </button>
       <button type="button"
         aria-label="Open Settings & Save"

@@ -153,16 +153,20 @@ export const autoIncomePerSec = (s: GameState): number => cpsOf(s);
    ±0,85 di 390px, label 15px tampil ±13px. */
 export const SKILL_MAP = { width: 432, height: 680 } as const;
 
-/* Posisi node: 3 kolom cabang rapi, 4 tingkat ke bawah,
-   zigzag sangat kecil, capstone tepat di tengah kolom dan
-   sedikit lebih besar. Deterministik dari cabang+tingkat. */
+/* Posisi node: grid lurus 3 kolom x 4 tingkat — semua node
+   satu tingkat sejajar persis, semua node satu cabang satu
+   garis vertikal (zigzag lama bikin pohon terlihat miring/
+   aneh di screenshot 2 Jan 2027, dihapus). Capstone tepat
+   di tengah kolom dan sedikit lebih besar. Deterministik
+   dari cabang+tingkat. Jarak tingkat 160: lingkaran (64/72)
+   + label 46 + celah garis penghubung, label capstone
+   terbawah berakhir di 574+36+6+46=662, di dalam peta 680. */
 export function skillNodePos(def: SkillDef): { x: number; y: number; r: number } {
   const branches = SKILL_BRANCHES.filter((b) => b.layer === def.layer);
   const col = Math.max(0, branches.findIndex((b) => b.id === def.branch));
   const colX = [72, 216, 360][col] ?? 216;
-  const zigzag = [-8, 8, -6, 0][def.tier - 1] ?? 0;
-  const y = [96, 258, 420, 582][def.tier - 1] ?? 96;
-  return { x: colX + zigzag, y, r: def.tier === 4 ? 36 : 32 };
+  const y = [94, 254, 414, 574][def.tier - 1] ?? 94;
+  return { x: colX, y, r: def.tier === 4 ? 36 : 32 };
 }
 
 export const SKILL_SCALE_MIN = 0.55;

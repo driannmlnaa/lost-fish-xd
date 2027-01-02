@@ -19,7 +19,7 @@ import { useGameSelector } from "../hooks/useGameStore";
    tanpa kehilangan progres. Mekanisme save, revisi, dan
    kelas cadangan tidak berubah. */
 
-import { GAME_VERSION } from "../data/version";
+import { GAME_VERSION, WHATS_NEW } from "../data/version";
 
 function Ribbon({ children }: { children: ReactNode }) {
   return (
@@ -309,11 +309,12 @@ function ResetRow({ controller }: { controller: GameController }) {
 }
 
 export function SettingsScreen({ controller, onClose,
-  onOpenGuides,
+  onOpenGuides, onOpenWhatsNew,
   onCheckUpdate, updateChecking = false, updateMessage = null }: {
   controller: GameController;
   onClose?: () => void;
   onOpenGuides?: () => void;
+  onOpenWhatsNew?: () => void;
   onCheckUpdate?: () => void;
   updateChecking?: boolean;
   updateMessage?: string | null;
@@ -616,6 +617,26 @@ export function SettingsScreen({ controller, onClose,
               aria-label={"Check for game updates now"}
               className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold">
               {updateChecking ? "Checking\u2026" : "Check Update"}
+            </button>
+          </div>
+
+          {/* What's New dibuat tombol (permintaan Andrian
+              2 Jan 2027): daftar update TIDAK tampil langsung
+              di Settings. Dipencet, popup Settings tertutup
+              dan popup What's New muncul (App yang mengatur,
+              isi sama persis banner pembaruan awal game). */}
+          <div className="flex items-center gap-2 pt-4">
+            <span className="min-w-0 flex-1">
+              <span className="font-game block text-base font-bold leading-tight">{"What's New"}</span>
+              <span className="block text-xs text-[var(--dim)]">
+                Version {WHATS_NEW.version} • {WHATS_NEW.title}
+              </span>
+            </span>
+            <button type="button" onClick={onOpenWhatsNew}
+              disabled={!onOpenWhatsNew}
+              aria-label={"Open What's New popup with the update list"}
+              className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold">
+              {"What's New"}
             </button>
           </div>
 

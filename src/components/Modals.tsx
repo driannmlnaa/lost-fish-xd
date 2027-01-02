@@ -136,6 +136,50 @@ export function NotationNoticeModal({ controller }: { controller: GameController
    menghalangi tombol di bawahnya) — hanya tombol Details
    dan X yang menangkap ketukan, karena banner ini tidak
    hilang sendiri dan memang perlu jalan menutupnya. */
+/* Popup What's New: daftar update versi ini (WHATS_NEW).
+   Dibuka dari tombol Details banner awal game dan dari
+   tombol What's New di Settings — dari Settings, popup
+   Settings ditutup dulu baru popup ini muncul (permintaan
+   Andrian 2 Jan 2027: bukan daftar langsung tampil di
+   Settings). */
+export function WhatsNewPopup({ title = "What's New", onClose }: {
+  title?: string;
+  onClose: () => void;
+}) {
+  return (
+    <PopupCard title={title} scroll onClose={onClose}>
+      <p className="flex justify-center pb-2">
+        <span className="font-game whitespace-nowrap rounded-full bg-[#f5b921] px-3 py-1 text-sm font-bold text-[#5b3a00] ring-1 ring-[#b87700]">
+          Version {WHATS_NEW.version}
+        </span>
+      </p>
+      <p className="font-game pb-3 text-center text-lg font-bold leading-tight">
+        {WHATS_NEW.title}
+      </p>
+      <ol className="flex flex-col gap-2"
+        aria-label={`What's new in Lost Fish version ${WHATS_NEW.version}`}>
+        {WHATS_NEW.items.map((item, i) => (
+          <li key={item}
+            className="ph-panel-soft flex items-start gap-2.5 rounded-2xl px-3 py-2.5">
+            <span aria-hidden="true"
+              className="font-game mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f5b921] text-[13px] font-bold text-[#5b3a00] ring-1 ring-[#b87700]">
+              {i + 1}
+            </span>
+            <span className="min-w-0 text-[15px] font-semibold leading-snug">
+              {item}
+            </span>
+          </li>
+        ))}
+      </ol>
+      <button type="button" onClick={onClose}
+        aria-label="Got it, close the update list"
+        className="btn-sambal font-game mt-4 min-h-12 w-full whitespace-nowrap rounded-full px-6 text-base font-bold">
+        Got it
+      </button>
+    </PopupCard>
+  );
+}
+
 export function WhatsNewBanner({ controller, hidden = false }: {
   controller: GameController;
   hidden?: boolean;
@@ -150,36 +194,7 @@ export function WhatsNewBanner({ controller, hidden = false }: {
   };
   if (detailOpen) {
     return (
-      <PopupCard title="Lost Fish Update" scroll
-        onClose={closeDetail}>
-        <p className="flex justify-center pb-2">
-          <span className="font-game whitespace-nowrap rounded-full bg-[#f5b921] px-3 py-1 text-sm font-bold text-[#5b3a00] ring-1 ring-[#b87700]">
-            Version {WHATS_NEW.version}
-          </span>
-        </p>
-        <p className="font-game pb-3 text-center text-lg font-bold leading-tight">
-          {WHATS_NEW.title}
-        </p>
-        <ol className="flex flex-col gap-2">
-          {WHATS_NEW.items.map((item, i) => (
-            <li key={item}
-              className="ph-panel-soft flex items-start gap-2.5 rounded-2xl px-3 py-2.5">
-              <span aria-hidden="true"
-                className="font-game mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#f5b921] text-[13px] font-bold text-[#5b3a00] ring-1 ring-[#b87700]">
-                {i + 1}
-              </span>
-              <span className="min-w-0 text-[15px] font-semibold leading-snug">
-                {item}
-              </span>
-            </li>
-          ))}
-        </ol>
-        <button type="button" onClick={closeDetail}
-          aria-label="Got it, close the update list"
-          className="btn-sambal font-game mt-4 min-h-12 w-full whitespace-nowrap rounded-full px-6 text-base font-bold">
-          Got it
-        </button>
-      </PopupCard>
+      <WhatsNewPopup title="Lost Fish Update" onClose={closeDetail} />
     );
   }
   if (hidden || tutorialStep < 99 || seenVersion === WHATS_NEW.version) {

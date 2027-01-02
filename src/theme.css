@@ -3,8 +3,7 @@
    diunduh, bikin loading screen nge-lag/black screen di HP
    saat jaringan lambat. Fallback system-ui tampil duluan. */
 @import "tailwindcss";
-/* Safe-area bawah (adaptasi standalone): pb-safe yang sama
-   seperti SDK live, dihitung dari inset perangkat. */
+/* Safe-area bawah (adaptasi standalone) */
 @utility pb-safe {
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
@@ -914,11 +913,49 @@ button:active:not(:disabled) {
 .ph-text-sm {
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
 }
+/* Badge alert "!" semua menu sama persis (2 Jan 2027):
+   20x20px, huruf 12px, menempel pojok kanan atas tombol
+   menu (-4px/-4px) — header, menu bawah (di pojok ikon
+   besarnya), tab Item/Misi, panel adegan, Pet. Ukuran dan
+   posisi hanya dari kelas ini; pemanggil tidak menambah
+   kelas ukuran/posisi sendiri lagi.
+   Gambarnya merah-putih saja (permintaan Andrian): lingkaran
+   merah polos, tanda "!" putih, ring putih — tanpa gradasi,
+   tanpa bayangan/glow, dan tanpa efek hover sama sekali
+   (pointer-events none + tidak ada transition/transform;
+   aturan :hover di bawah mengunci tampilannya tetap sama). */
 .ph-badge {
-  background: radial-gradient(circle at 35% 30%, #ff7a7a, #e81f2e 70%);
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+  pointer-events: none;
+  background: #e81f2e;
   border: 2px solid #fff;
-  box-shadow: 0 2px 5px rgba(9, 11, 38, 0.5);
+  box-shadow: none;
   color: #fff;
+  transition: none;
+  transform: none;
+  animation: none;
+}
+/* Tanda "!" tetap putih di menu aktif kuning sekalipun
+   (.ph-menu-tile-active .font-game mewarnai label navy;
+   badge bukan label) dan tidak berubah saat hover. */
+button .ph-badge.font-game,
+button:hover .ph-badge.font-game,
+.ph-badge:hover {
+  background: #e81f2e;
+  color: #fff;
+  box-shadow: none;
+  transform: none;
 }
 
 /* ============================================================

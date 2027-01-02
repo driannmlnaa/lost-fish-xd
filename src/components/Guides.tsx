@@ -158,7 +158,7 @@ export const GUIDE_TOPICS: readonly GuideTopic[] = [
         "Talents are permanent upgrades that level up, boosting coin value, luck, idle income and more.", "talenta"),
       {
         title: "Inside Talent",
-        body: "Each talent card shows its level and next bonus. The red ! badge on the Talent button means an upgrade is affordable right now.",
+        body: "Each talent card shows its level and next bonus. Crew and Talent each keep their own ×1 / ×10 / ×100 / Max switch, so changing one never changes the other. The red ! badge follows that menu's own selected amount: if nothing is affordable at that amount, the badge disappears.",
       },
     ],
   },

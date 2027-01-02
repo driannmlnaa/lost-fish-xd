@@ -860,9 +860,10 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
   /* Jejak code redeem terklaim: save lama tidak punya
      (default kosong dari freshState); ID tak dikenal dibuang
      supaya code yang dihapus dari daftar tidak mengunci apa
-     pun, duplikat disatukan. Code tester berulang tidak
+     pun, duplikat disatukan. Code endgame berulang tidak
      pernah dicatat di sini, jadi hash-nya ikut dibuang bila
-     somehow ada di save. */
+     somehow ada di save; semua code lain sekali per save
+     dan jejaknya dipertahankan. */
   if ("redeemedCodes" in o) {
     if (!Array.isArray(o.redeemedCodes) ||
         o.redeemedCodes.some((x) => typeof x !== "string")) {

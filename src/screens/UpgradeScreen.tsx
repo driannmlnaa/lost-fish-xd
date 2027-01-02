@@ -3,12 +3,14 @@ import { Coins, Lock } from "lucide-react";
 import { GameIcon } from "../components/GameIcon";
 import { RodImage, rodImageFor } from "../components/RodIcon";
 import { BottomSheet, EmptyState, FilterChips } from "../components/Ui";
+import { AlertBadge } from "../components/AlertBadge";
 import {
   GENERATORS, UPGRADES, ZONES, rarityById,
   type GeneratorDef, type UpgradeDef,
 } from "../data/gameData";
 import {
-  LEVEL_CAP, castMs, clickMult, critChance, critMult, effIncomePerSec,
+  LEVEL_CAP, anyGearAffordable, castMs, clickMult, critChance, critMult,
+  effIncomePerSec,
   generatorEachCps, generatorUnlocked, generatorMilestoneMult,
   generatorNextMilestone, generatorPurchase, generatorSynergyMult,
   offlineRate, pearlMult, prestigeMult, rarityWeights, styleOf,
@@ -24,7 +26,7 @@ import { fmt } from "../engine/format";
 import {
   durationText, timeToAffordSec,
 } from "../engine/ux";
-import type { GameState } from "../engine/types";
+import type { BuyAmt, GameState } from "../engine/types";
 import type { GameController } from "../hooks/useGameController";
 import { useGameSelector } from "../hooks/useGameStore";
 
@@ -90,19 +92,22 @@ function RibbonCard({ icon, title, onInfo, infoLabel, price, action, children, l
 }
 
 /* Pemilih jumlah beli x1/x10/x100/Max: kecil, kotak
-   membulat (bukan bulat besar), sama di Kru dan Talenta. */
-function BuyAmtSelector({ controller, label }: {
-  controller: GameController; label: string;
+   membulat (bukan bulat besar). Tiap menu punya mode
+   belinya sendiri (koreksi Andrian 2 Jan 2027): mengubah
+   x100 di Crew hanya mengubah Crew, Talent tetap mode
+   pilihannya sendiri, dan sebaliknya. */
+function BuyAmtSelector({ value, onChange, label }: {
+  value: BuyAmt; onChange: (amt: BuyAmt) => void; label: string;
 }) {
   return (
     <div className="ph-panel-soft ml-auto flex w-fit gap-1 rounded-xl p-1 ring-1 ring-[var(--border)]"
       role="group" aria-label={label}>
       {([1, 10, 100, "max"] as const).map((n) => (
-        <button key={String(n)} type="button" onClick={() => controller.setBuyAmt(n)}
-          aria-pressed={controller.buyAmt === n}
+        <button key={String(n)} type="button" onClick={() => onChange(n)}
+          aria-pressed={value === n}
           aria-label={n === "max" ? "Buy as many as possible" : `Buy ${n} at once`}
           style={{ minHeight: 0, height: 28 }}
-          className={`font-game whitespace-nowrap rounded-lg px-2.5 text-[12px] font-bold leading-none ${controller.buyAmt === n ? "ph-nav-active" : "text-[var(--dim)]"}`}>
+          className={`font-game whitespace-nowrap rounded-lg px-2.5 text-[12px] font-bold leading-none ${value === n ? "ph-nav-active" : "text-[var(--dim)]"}`}>
           {n === "max" ? "Max" : `×${n}`}
         </button>
       ))}
@@ -117,11 +122,11 @@ function GeneratorCard({ def, controller, first }: {
   const notation = useGameSelector((s) => s.notation, "suffix");
   const owned = useGameSelector((s) => s.generators[def.id] ?? 0, 0);
   const amount = useGameSelector(
-    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.buyAmt).amount, 0);
+    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.crewBuyAmt).amount, 0);
   const cost = useGameSelector(
-    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.buyAmt).cost, def.cost);
+    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.crewBuyAmt).cost, def.cost);
   const afford = useGameSelector(
-    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.buyAmt).afford, false);
+    (s) => generatorPurchase(def, s.generators[def.id] ?? 0, s.coins, controller.crewBuyAmt).afford, false);
   const each = useGameSelector((s) => generatorEachCps(s, def), def.cps);
   const milestoneMult = generatorMilestoneMult(owned);
   const nextMilestone = generatorNextMilestone(owned);
@@ -323,15 +328,15 @@ function UpgradeCard({ def, controller }: { def: UpgradeDef; controller: GameCon
   const notation = useGameSelector((s) => s.notation, "suffix");
   const level = useGameSelector((s) => up(s, def.id), 0);
   const amount = useGameSelector(
-    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).amount, 1);
+    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.talentBuyAmt).amount, 1);
   const cost = useGameSelector(
-    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).cost, def.cost);
+    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.talentBuyAmt).cost, def.cost);
   const afford = useGameSelector(
-    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).afford, false);
+    (s) => upgradePurchase(def, up(s, def.id), s.coins, controller.talentBuyAmt).afford, false);
   const maxed = level >= LEVEL_CAP;
   const buyAmount = maxed ? 0 : Math.max(1, amount);
   const effectKey = useGameSelector((s) => {
-    const amt = upgradePurchase(def, up(s, def.id), s.coins, controller.buyAmt).amount;
+    const amt = upgradePurchase(def, up(s, def.id), s.coins, controller.talentBuyAmt).amount;
     const e = upgradeEffect(s, def, amt);
     return `${e.label}|${e.before}|${e.after}|${upgradeShort(s, def, amt)}`;
   }, "");
@@ -576,10 +581,7 @@ function GearSection({ controller }: { controller: GameController }) {
   const visibleKey = useGameSelector((s) => ITEM_SLOTS.map((x) =>
     visibleGearOptions(s, x.id).map((o) => o.id).join(",")).join("|"), "");
   const alertKey = useGameSelector((s) => ITEM_SLOTS.map((x) =>
-    visibleGearOptions(s, x.id).some((o) =>
-      !s.gear.owned.includes(o.id) &&
-      s.unlockedZoneIds.length >= o.unlockZone &&
-      gearCost(o) > 0 && s.coins >= gearCost(o)) ? "1" : "0").join(""), "");
+    anyGearAffordable(s, x.id) ? "1" : "0").join(""), "");
   const visibleIds = new Set(
     (visibleKey.split("|")[ITEM_SLOTS.indexOf(slot)] ?? "")
       .split(",").filter(Boolean));
@@ -601,10 +603,7 @@ function GearSection({ controller }: { controller: GameController }) {
                 : "ph-panel-soft ring-[var(--border)]"}`}>
             <GameIcon name={x.icon} size={20} />
             <span className="text-center">{x.name}</span>
-            {alertKey[i] === "1" && (
-              <span className="ph-badge font-game absolute -right-1 -top-1.5 grid h-5 min-w-5 place-items-center rounded-full px-1 text-[12px] font-bold"
-                aria-hidden="true">!</span>
-            )}
+            {alertKey[i] === "1" && <AlertBadge />}
           </button>
         ))}
       </div>
@@ -951,7 +950,7 @@ export function KruScreen({ controller }: { controller: GameController }) {
         {/* Urutan isi panel: deskripsi singkat, pilihan
             x1/x10/x100/Max, baru daftar kartu. */}
         <div className="pb-2">
-          <BuyAmtSelector controller={controller} label="Crew buy amount" />
+          <BuyAmtSelector value={controller.crewBuyAmt} onChange={controller.setCrewBuyAmt} label="Crew buy amount" />
         </div>
         {generators.length === 0 ? (
           <EmptyState title="No crew match this filter"
@@ -1053,7 +1052,7 @@ export function TalentaScreen({ controller }: { controller: GameController }) {
         {/* Urutan sama seperti Kru: deskripsi singkat,
             pilihan x1/x10/x100/Max, baru daftar kartu. */}
         <div className="pb-2">
-          <BuyAmtSelector controller={controller} label="Talent level-up amount" />
+          <BuyAmtSelector value={controller.talentBuyAmt} onChange={controller.setTalentBuyAmt} label="Talent level-up amount" />
         </div>
         {upgrades.length === 0 ? (
           <EmptyState title="No affordable talents yet"
