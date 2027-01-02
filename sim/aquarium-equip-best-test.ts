@@ -2,11 +2,14 @@
    dipilih dari display+backpack menurut bonus akuarium
    asli, yang kalah tukar kembali (tidak hilang), favorit/
    rekor boleh tampil, sudah-optimal dilaporkan.
+   Filter rarity backpack = batas bawah (2 Jan 2027):
+   Keep chosen hanya Epic ke atas (Common bermutasi/rekor
+   tidak mengisi slot), Keep common = Common ke atas.
    Jalankan: bun sim/aquarium-equip-best-test.ts */
 import { freshState } from "../src/engine/save";
 import { equipBestAquarium } from "../src/engine/systemActions";
 import { aquariumBonus } from "../src/engine/systemEconomy";
-import type { GameState, Specimen } from "../src/engine/types";
+import type { BasketMode, GameState, Specimen } from "../src/engine/types";
 
 let passed = 0;
 let failed = 0;
@@ -35,12 +38,14 @@ const spec = (partial: Partial<Specimen> & { uid: string }): Specimen => ({
 
 function stateWith(
   displays: Specimen[], inventory: Specimen[], level = 1,
+  basketMode?: BasketMode,
 ): GameState {
   const s = freshState(0);
   return {
     ...s,
     systems: {
       ...s.systems,
+      ...(basketMode ? { basketMode } : {}),
       inventory,
       aquarium: { ...s.systems.aquarium, level, displays, layout: {} },
     },
@@ -111,6 +116,70 @@ check("tanpa spesimen gagal jelas",
   check("slot kosong terisi dari backpack",
     result.ok && result.state.systems.aquarium.displays.length === 2 &&
     result.state.systems.inventory.length === 0);
+}
+
+/* Filter Keep chosen (Epic+): Common bermutasi/rekor dan
+   Rare tidak mengisi slot, display Common lama kembali ke
+   backpack, slot sisa dibiarkan kosong. */
+{
+  const result = equipBestAquarium(stateWith(
+    [
+      spec({ uid: "c1", mutationId: "albino" }),
+      spec({ uid: "c2", record: true, favorite: true }),
+      spec({ uid: "e1", rarityId: "epik", fishId: "hantu-danau",
+        zoneId: "danau-kabut" }),
+    ],
+    [
+      spec({ uid: "r1", rarityId: "langka", fishId: "lele-sungai",
+        zoneId: "sungai-desa" }),
+      spec({ uid: "l1", rarityId: "legendaris", fishId: "putri-karang",
+        zoneId: "pantai-karang" }),
+      spec({ uid: "c3", mutationId: "emas" }),
+    ],
+    3, "pilihan",
+  ));
+  const ids = result.state.systems.aquarium.displays.map((d) => d.uid);
+  check("filter Epic+: hanya Epic ke atas yang tampil",
+    result.ok && ids.length === 2 &&
+    ids.includes("e1") && ids.includes("l1"));
+  check("filter Epic+: Common/Rare kembali ke backpack, tidak hilang",
+    ["c1", "c2", "r1", "c3"].every((uid) =>
+      result.state.systems.inventory.some((d) => d.uid === uid)) &&
+    result.state.systems.aquarium.displays.length +
+      result.state.systems.inventory.length === 6);
+  check("filter Epic+: teks hasil menyebut filternya",
+    result.text.includes("Epic+"));
+}
+
+/* Filter Keep chosen tanpa Epic+ sama sekali: gagal jelas,
+   display Common yang ada tidak disentuh. */
+{
+  const before = stateWith(
+    [spec({ uid: "c1", mutationId: "albino" })],
+    [spec({ uid: "r1", rarityId: "langka", fishId: "lele-sungai",
+      zoneId: "sungai-desa" })],
+    3, "pilihan",
+  );
+  const result = equipBestAquarium(before);
+  check("filter Epic+ tanpa kandidat gagal menyebut filter",
+    !result.ok && result.reason.includes("Epic+") &&
+    result.state.systems.aquarium.displays.length === 1);
+}
+
+/* Filter Keep common = batas bawah Common: Common ke atas
+   semua boleh, Epic/Legendary tidak tersingkir. */
+{
+  const result = equipBestAquarium(stateWith([], [
+    spec({ uid: "c1" }),
+    spec({ uid: "e1", rarityId: "epik", fishId: "hantu-danau",
+      zoneId: "danau-kabut" }),
+    spec({ uid: "l1", rarityId: "legendaris", fishId: "putri-karang",
+      zoneId: "pantai-karang" }),
+  ], 1, "umum"));
+  const ids = result.state.systems.aquarium.displays.map((d) => d.uid);
+  check("filter Common: Common ke atas semua tampil",
+    result.ok && ids.length === 3 &&
+    ["c1", "e1", "l1"].every((uid) => ids.includes(uid)));
 }
 
 console.log(`aquarium-equip-best-test: ${passed} lolos, ${failed} gagal`);

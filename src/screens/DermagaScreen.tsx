@@ -102,14 +102,14 @@ function SpecimenRow({
             {specimen.favorite && <span className="text-[#ff5d8f]"> ♥ favorite</span>}
             {specimen.record && <span className="text-[#ffc93c]"> RECORD</span>}
           </span>
+          {/* Kartu ikan akuarium ringkas (permintaan Andrian
+              2 Jan 2027): tanpa deskripsi zona/berat/nilai —
+              itu tetap ada di detail ketuk. Sisa info penting:
+              nama, favorit/rekor, rarity, mutasi. */}
           <span className="block text-[11px] leading-snug text-[var(--dim)]">
             <span style={{ color: rarity.color }}>{rarity.symbol} {rarity.name}</span>
             {specimen.mutationId &&
               ` • ${mutationById(specimen.mutationId).symbol} ${mutationById(specimen.mutationId).name}`}
-            {` • ${zoneNameOf(specimen.zoneId)} • ${specimen.weightKg.toFixed(1)} kg`}
-          </span>
-          <span className="block text-[11px] text-[var(--dim)]">
-            {fmt(specimen.baseValue, notation)} coins
           </span>
         </span>
       </button>
@@ -686,22 +686,27 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
               urutan/lajurnya; Kurangi gerak membuatnya diam. */}
           {(() => {
             const theme = aquariumThemeById(systems.aquarium.theme);
-            const laneTop: Record<AquariumLane, string> = {
-              atas: "6%", tengah: "36%", bawah: "62%",
+            /* Area aman tank: judul tema di kiri atas dan
+               pill slots di kanan bawah tidak tertimpa ikan
+               (referensi Andrian 2 Jan 2027). Lajur atas
+               mulai di bawah judul, lajur bawah berhenti di
+               atas pill slots; ikan Giant ikut ter-clamp. */
+            const laneTop: Record<AquariumLane, number> = {
+              atas: 19, tengah: 42, bawah: 64,
             };
             const count = systems.aquarium.displays.length;
             return (
           <div className="ph-on-dark relative h-52 overflow-hidden rounded-3xl ring-1 ring-[#4cc9f0]/50"
             style={{ background: `linear-gradient(180deg, ${theme.water[0]}, ${theme.water[1]})` }}
             aria-label={`Aquarium with the ${theme.name} theme holding ${count} display fish${(systems.aquarium.decor ?? []).length ? `, decor ${(systems.aquarium.decor ?? []).join(", ")}` : ""}`}>
-            <span className="font-game absolute left-3 top-2 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-bold text-white">
+            <span className="font-game absolute left-3 top-2 z-10 rounded-full bg-black/45 px-2 py-0.5 text-[11px] font-bold text-white">
               {theme.name}
             </span>
             {(systems.aquarium.decor ?? []).map((decorId, i) => {
               const Icon = DECOR_ICONS[decorId] ?? Shell;
               const spots = [
-                "left-[4%] bottom-6", "right-[5%] bottom-6",
-                "left-[42%] bottom-5", "right-[38%] top-8",
+                "left-[4%] bottom-9", "right-[4%] top-10",
+                "left-[44%] bottom-8", "left-[4%] top-10",
               ];
               return (
                 <span key={decorId}
@@ -719,10 +724,13 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
               const fish = fishById(specimen.fishId);
               const layout = systems.aquarium.layout?.[specimen.uid] ?? {
                 lane: (["atas", "tengah", "bawah"] as const)[i % 3] ?? "tengah",
-                size: 2 as const, flip: false,
+                flip: false,
               };
-              /* Posisi x dihitung per lajur supaya pajangan
-                 banyak tidak bertumpuk di satu garis. */
+              /* Posisi x: titik tengah ikan tersebar rata per
+                 lajur dan ter-clamp di dalam tank, jadi ikan
+                 tepi tidak kepotong/bertumpuk. Tanpa label
+                 deskripsi per ikan di tank — info rarity/
+                 mutasi/rekor ada di daftar bawah tank. */
               const laneOf = (d: Specimen, idx: number) =>
                 systems.aquarium.layout?.[d.uid]?.lane ??
                 ((["atas", "tengah", "bawah"] as const)[idx % 3] ?? "tengah");
@@ -731,27 +739,28 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 .filter(({ d, idx }) => laneOf(d, idx) === layout.lane);
               const laneIndex = Math.max(0,
                 lanePeers.findIndex(({ d }) => d.uid === specimen.uid));
-              const leftPct = lanePeers.length <= 1 ? 42
-                : 3 + (laneIndex / (lanePeers.length - 1)) * 80;
+              const leftPct = ((laneIndex + 0.5) / lanePeers.length) * 100;
+              const fishSize = specimen.mutationId === "raksasa" ? 64 : 36;
               return (
                 <div key={specimen.uid} className="absolute"
-                  style={{ top: laneTop[layout.lane], left: `${leftPct}%` }}>
+                  style={{
+                    top: `min(${laneTop[layout.lane]}%, calc(100% - ${fishSize + 44}px))`,
+                    left: `clamp(${fishSize / 2 + 6}px, ${leftPct}%, calc(100% - ${fishSize / 2 + 6}px))`,
+                    transform: "translateX(-50%)",
+                  }}>
                   <div className="anim-bob"
                     style={{
                       animationDelay: `${-i * 0.7}s`,
                       transform: layout.flip ? "scaleX(-1)" : undefined,
                     }}>
+                    {/* Ukuran otomatis: semua mini, mutasi
+                        Giant saja yang besar. */}
                     <FishShape color={fish?.color ?? "#ffc93c"}
-                      size={layout.size === 1 ? 36 : layout.size === 3 ? 64 : 50}
+                      size={fishSize}
                       shape={fish?.shape ?? "standar"}
                       mutation={specimen.mutationId} speciesId={specimen.fishId}
                       animated />
                   </div>
-                  <span className="block w-fit rounded-full bg-black/50 px-1.5 py-px text-[9px] font-bold text-white">
-                    {i + 1}. {rarityById(specimen.rarityId).symbol} {rarityById(specimen.rarityId).name}
-                    {specimen.mutationId ? ` ${mutationById(specimen.mutationId).symbol}` : ""}
-                    {specimen.favorite ? " ♥" : ""}{specimen.record ? " RECORD" : ""}
-                  </span>
                 </div>
               );
             })}
@@ -761,7 +770,7 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
             ))}
             <div className="absolute inset-x-0 bottom-0 h-4 opacity-70"
               style={{ background: theme.floor }} aria-hidden="true" />
-            <span className="font-game absolute bottom-5 right-3 rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-bold text-white">
+            <span className="font-game absolute bottom-5 right-3 z-10 rounded-full bg-black/40 px-2 py-0.5 text-[11px] font-bold text-white">
               {count}/{aquariumSlotsFor(systems.aquarium.level)} slots
             </span>
           </div>
@@ -836,9 +845,14 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
             <div className="grid grid-cols-2 gap-1.5">
               {/* Equip Best: susun ulang display jadi set
                   terbaik (bonus set + kualitas), yang kalah
-                  tukar kembali ke backpack. */}
+                  tukar kembali ke backpack. Menghormati batas
+                  bawah rarity filter backpack: Keep chosen
+                  hanya Epic ke atas, slot kosong tidak diisi
+                  Common/Rare. */}
               <button type="button"
-                aria-label="Equip Best: display the best specimen set for the highest aquarium bonus, swapping weaker displays back to the backpack"
+                aria-label={systems.basketMode === "pilihan"
+                  ? "Equip Best: display the best Epic or higher specimens only, following your Keep chosen filter; Common and Rare stay in the backpack and slots stay empty rather than filling with them"
+                  : "Equip Best: display the best specimen set for the highest aquarium bonus, swapping weaker displays back to the backpack"}
                 onClick={() => controller.equipBestAquarium()}
                 className="btn-sambal font-game min-h-12 rounded-full px-4 py-2.5 font-bold">
                 ★ Equip Best
@@ -848,12 +862,19 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 className="font-game ph-panel-soft ph-btn min-h-12 rounded-full px-4 py-2.5 font-bold ring-1 ring-[#4cc9f0]/60">
                 Fill Empty Slots
               </button>
+              {systems.basketMode === "pilihan" && (
+                <p className="col-span-2 text-[12px] font-semibold text-[var(--dim)]">
+                  Equip Best follows your Keep chosen filter: Epic and
+                  above only — slots stay empty rather than filling
+                  with Common/Rare.
+                </p>
+              )}
             </div>
           )}
           {systems.aquarium.displays.map((specimen, displayIndex) => {
             const layout = systems.aquarium.layout?.[specimen.uid] ?? {
               lane: (["atas", "tengah", "bawah"] as const)[displayIndex % 3] ?? "tengah",
-              size: 2 as const, flip: false,
+              flip: false,
             };
             const laneNext: Record<AquariumLane, AquariumLane> = {
               atas: "tengah", tengah: "bawah", bawah: "atas",
@@ -897,14 +918,6 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                 onClick={() => controller.setDisplayLayout(specimen.uid, { lane: laneNext[layout.lane] })}
                 className="font-game min-h-11 ph-panel-soft ph-btn rounded-full px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)]">
                 Lane: {laneLabel(layout.lane)}
-              </button>
-              <button type="button"
-                aria-label={`Change the display size of ${specimenLabel(specimen)}`}
-                onClick={() => controller.setDisplayLayout(specimen.uid, {
-                  size: layout.size === 1 ? 2 : layout.size === 2 ? 3 : 1,
-                })}
-                className="font-game min-h-11 ph-panel-soft ph-btn rounded-full px-3 py-2 text-sm font-bold ring-1 ring-[var(--border)]">
-                Size: {layout.size === 1 ? "small" : layout.size === 3 ? "large" : "medium"}
               </button>
               <button type="button" aria-pressed={layout.flip}
                 aria-label={`Flip which way ${specimenLabel(specimen)} faces`}
@@ -950,7 +963,7 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
               <button type="button" aria-label="Collect the finished dish"
                 disabled={now < systems.cooking.queue.readyAt}
                 onClick={() => controller.claimDish()}
-                className="font-game mt-2 rounded-full btn-sambal px-4 py-2 font-bold disabled:opacity-50">
+                className="font-game mt-2 rounded-full btn-sambal px-4 py-2 font-bold">
                 Collect Dish
               </button>
             </div>
@@ -1008,7 +1021,7 @@ export function DermagaScreen({ controller }: { controller: GameController }) {
                   <button type="button" aria-label={`Cook ${recipe.name}`}
                     disabled={locked || !!systems.cooking.queue || !ingredients}
                     onClick={() => controller.startCooking(recipe.id)}
-                    className="font-game btn-sambal rounded-full px-4 py-2 font-bold disabled:opacity-50">
+                    className="font-game btn-sambal rounded-full px-4 py-2 font-bold">
                     {locked
                       ? `Needs Kitchen Lv${recipe.unlockKitchenLevel}`
                       : systems.cooking.queue ? "Kitchen busy"

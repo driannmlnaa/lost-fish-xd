@@ -11,20 +11,35 @@ import { useGameSelector } from "../hooks/useGameStore";
 /* Notifikasi ditumpuk maks 3 (88), jenisnya dibedakan:
    mancing teal + ikon ikan, upgrade emas + panah naik,
    sistem navy. Di atas tombol utama dan
-   navigasi bawah supaya tidak menutupinya; tiap notifikasi
-   bisa ditutup sendiri. Hadiah sudah masuk dompet sebelum
-   notifikasi tampil, jadi menutupnya tidak menghilangkan
-   apa pun. Popupnya transparan (ph-notice: kaca navy tembus
-   pandang, teks putih tetap terbaca) dan cepat hilang —
-   durasi singkat di showNotice, keluar memudar 0,2 detik. */
+   navigasi bawah supaya tidak menutupinya. Hadiah sudah
+   masuk dompet sebelum notifikasi tampil, jadi hilangnya
+   tidak menghilangkan apa pun. Popupnya transparan
+   (ph-notice: kaca navy tembus pandang, teks putih tetap
+   terbaca) dan cepat hilang sendiri — durasi singkat di
+   showNotice, keluar memudar 0,2 detik — jadi TANPA tombol
+   X (permintaan Andrian 2 Jan 2027: fastclose tidak perlu
+   X) dan tidak bisa dipencet sama sekali: seluruh kotak
+   toast pointer-events-none, jadi tombol upgrade di
+   bawahnya tetap bisa diklik selama toast masih tampil,
+   sentuhan tembus ke tombol itu. Hanya notifikasi sticky
+   yang tidak hilang sendiri yang tetap punya tombol X —
+   dan pada sticky pun hanya tombol X-nya yang menangkap
+   ketukan (pointer-events-auto), badan kotaknya tetap
+   tembus supaya tidak menghalangi tombol di bawahnya.
+   Letaknya tepat di bawah header (permintaan Andrian
+   2 Jan 2027): header selesai di safe-area + 100px
+   (padding 6 + baris koin 40 + gap 6 + baris
+   Mission/Skill/Boss/Event 48), toast mulai 8px di
+   bawahnya, bertumpuk ke bawah. */
 export function NoticeStack({ controller }: { controller: GameController }) {
   if (controller.notices.length === 0) return null;
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-56 z-40 flex flex-col items-center gap-1.5 px-4"
+    <div className="pointer-events-none fixed inset-x-0 z-40 flex flex-col items-center gap-1.5 px-4"
+      style={{ top: "calc(env(safe-area-inset-top, 0px) + 108px)" }}
       aria-live="polite">
       {controller.notices.map((notice) => (
         <div key={notice.id} role="status"
-          className={`${notice.leaving ? "anim-notice-out pointer-events-none" : "anim-pop-in pointer-events-auto"} ph-notice ${notice.kind === "mancing" ? "ph-notice-mancing" : notice.kind === "upgrade" ? "ph-notice-upgrade" : ""} flex w-full min-w-0 max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 pr-1.5 text-sm font-semibold`}>
+          className={`${notice.leaving ? "anim-notice-out" : "anim-pop-in"} pointer-events-none ph-notice ${notice.kind === "mancing" ? "ph-notice-mancing" : notice.kind === "upgrade" ? "ph-notice-upgrade" : ""} flex w-full min-w-0 max-w-md items-center gap-2 rounded-3xl py-1.5 pl-4 ${notice.sticky ? "pr-1.5" : "pr-4"} text-sm font-semibold`}>
           {notice.kind === "mancing" && (
             <Fish size={17} className="shrink-0 text-[#7ef0c1]" aria-hidden="true" />
           )}
@@ -32,11 +47,13 @@ export function NoticeStack({ controller }: { controller: GameController }) {
             <ArrowUp size={17} className="shrink-0 text-[#ffd23c]" aria-hidden="true" />
           )}
           <span className="font-game min-w-0 break-words">{notice.text}</span>
-          <button type="button" aria-label="Close notification"
-            onClick={() => controller.dismissNotice(notice.id)}
-            className="grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
-            <X size={17} />
-          </button>
+          {notice.sticky && (
+            <button type="button" aria-label="Close notification"
+              onClick={() => controller.dismissNotice(notice.id)}
+              className="pointer-events-auto grid h-11 w-11 shrink-0 place-items-center rounded-full bg-white/15">
+              <X size={17} />
+            </button>
+          )}
         </div>
       ))}
     </div>
@@ -114,7 +131,11 @@ export function NotationNoticeModal({ controller }: { controller: GameController
    (X) atau popupnya mencatat versi ini sudah dilihat, jadi
    tidak tampil lagi sampai ada catatan versi berikutnya.
    Banner disembunyikan App saat popup/panel lain terbuka,
-   tanpa mencatat dilihat. */
+   tanpa mencatat dilihat. Badan banner pointer-events-none
+   (permintaan Andrian 2 Jan 2027: notifikasi tidak boleh
+   menghalangi tombol di bawahnya) — hanya tombol Details
+   dan X yang menangkap ketukan, karena banner ini tidak
+   hilang sendiri dan memang perlu jalan menutupnya. */
 export function WhatsNewBanner({ controller, hidden = false }: {
   controller: GameController;
   hidden?: boolean;
@@ -168,7 +189,7 @@ export function WhatsNewBanner({ controller, hidden = false }: {
     <div className="pointer-events-none fixed inset-x-0 z-40 box-border flex w-full max-w-[100dvw] justify-center overflow-x-clip px-3"
       style={{ top: "calc(env(safe-area-inset-top, 0px) + 146px)" }}>
       <div role="status" aria-label={`Update version ${WHATS_NEW.version} has arrived`}
-        className="anim-fade-in ph-sheet pointer-events-auto box-border flex w-full min-w-0 max-w-[min(536px,calc(100dvw-1.5rem))] items-center gap-2 rounded-3xl py-2 pl-3 pr-1.5">
+        className="anim-fade-in ph-sheet pointer-events-none box-border flex w-full min-w-0 max-w-[min(536px,calc(100dvw-1.5rem))] items-center gap-2 rounded-3xl py-2 pl-3 pr-1.5">
         <span aria-hidden="true"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-[#f5b921] text-[#7a4d00] ring-1 ring-[#b87700]">
           <Sparkles size={18} />
@@ -183,13 +204,13 @@ export function WhatsNewBanner({ controller, hidden = false }: {
         </span>
         <button type="button" onClick={() => setDetailOpen(true)}
           aria-label="Details, see the update list"
-          className="btn-sambal font-game flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold">
+          className="btn-sambal font-game pointer-events-auto flex min-h-11 shrink-0 items-center gap-0.5 whitespace-nowrap rounded-full px-3 text-[13px] font-bold">
           Details
           <ChevronRight size={15} aria-hidden="true" className="shrink-0" />
         </button>
         <button type="button" onClick={controller.dismissWhatsNew}
           aria-label="Close the update banner"
-          className="grid h-11 w-10 shrink-0 place-items-center rounded-full text-[#46538a]">
+          className="pointer-events-auto grid h-11 w-10 shrink-0 place-items-center rounded-full text-[#46538a]">
           <X size={18} strokeWidth={3} />
         </button>
       </div>

@@ -143,7 +143,7 @@ check("logo pet tepi kiri tepat di tengah tombol",
   read("src/components/PetShape.tsx").includes("centered = false"));
 
 /* Versi tidak naik, tidak ada push dari sini. */
-check("versi game tidak dinaikkan edit ini",
+check("versi game disamakan ke Release terbit 1.1.1",
   version.includes('GAME_VERSION = "1.1.1"'));
 
 console.log(`guides-menu-fisher-test: ${passed} lolos, ${failed} gagal`);

@@ -20,7 +20,7 @@ export function ImportSaveBox({ controller }: { controller: GameController }) {
         className="mt-1 w-full break-all rounded-2xl bg-black/25 px-3 py-2 text-xs text-[var(--text)] ring-1 ring-[var(--border)] placeholder:text-[var(--dim)]" />
       <div className="flex flex-wrap gap-2 pt-2">
         <button type="button" onClick={() => controller.checkImport(importText)} disabled={!importText.trim()}
-          className="font-game flex min-h-11 items-center gap-1.5 btn-sambal rounded-full px-4 py-2 font-bold disabled:opacity-40">
+          className="font-game flex min-h-11 items-center gap-1.5 btn-sambal rounded-full px-4 py-2 font-bold">
           <ClipboardCheck size={16} /> {"Check Import Code"}
         </button>
         <label htmlFor="import-save-file"

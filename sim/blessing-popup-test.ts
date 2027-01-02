@@ -42,9 +42,15 @@ check("notifikasi biasa tetap hilang sendiri",
   controller.includes("Math.min(900, Math.max(600, 450 + text.length * 3))"));
 
 const modals = src("src/components/Modals.tsx");
-check("tombol X menutup popup",
-  modals.includes('aria-label="Close notification"') &&
+check("tombol X hanya untuk notifikasi sticky, fastclose tanpa X",
+  modals.includes("{notice.sticky && (") &&
+  modals.indexOf("{notice.sticky && (") <
+    modals.indexOf('aria-label="Close notification"') &&
   modals.includes("controller.dismissNotice(notice.id)"));
+check("kotak toast tidak menangkap ketukan, hanya X sticky yang bisa dipencet",
+  modals.includes('} pointer-events-none ph-notice') &&
+  !modals.includes('"anim-pop-in pointer-events-auto"') &&
+  modals.includes('className="pointer-events-auto grid h-11 w-11'));
 
 console.log(`blessing-popup-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

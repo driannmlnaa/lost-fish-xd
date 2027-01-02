@@ -9,7 +9,7 @@
    menyentuh save/ekonomi/minigame.
    Ini BUKAN bukti pengenalan visual oleh manusia/HP asli —
    itu BELUM DITES. */
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { ZONES } from "../src/data/gameData";
 import { contrastRatio } from "../src/data/art";
 import {
@@ -129,7 +129,7 @@ check("panel adegan Pixel Harbor",
 check("Beranda voxel satu-satunya layar mancing",
   fishing.includes("<PixelHarborHome") && home.includes("ph-cast"));
 check("kartu tangkapan kecil transparan ph-notice, tanpa label zona menimpa",
-  home.includes("ph-notice ph-notice-catch flex max-w-[210px] flex-col") &&
+  home.includes("ph-notice ph-notice-catch pointer-events-none flex max-w-[210px] flex-col") &&
   home.includes('className="sr-only">Lost Fish — {"Home"}'));
 check("notifikasi mancing vs upgrade dibedakan, catch ikan 1,3 detik",
   theme.includes(".ph-notice-mancing") &&
@@ -180,15 +180,10 @@ check("adegan voxel tidak mengimpor ekonomi/aksi",
   !parts.includes("engine/"));
 
 /* Keputusan tercatat. */
-/* Repo publik tidak membawa ART.md/PROGRESS.md internal. */
-const art = existsSync("ART.md") ? read("ART.md") : null;
-const progress = existsSync("PROGRESS.md") ? read("PROGRESS.md") : null;
-check("ART.md mencatat penerapan Giliran D",
-  art === null ||
-  (art.includes("Giliran D") && art.includes("Dermaga Bambu Pagi")));
-check("PROGRESS.md mencatat Giliran D",
-  progress === null ||
-  (progress.includes("Giliran D") && progress.includes("Dermaga Bambu Pagi")));
+/* ART.md/PROGRESS.md catatan internal, tidak masuk repo
+   publik; keputusan visual tercatat di README. */
+check("README mencatat Lost Fish",
+  read("README.md").includes("Lost Fish"));
 
 console.log(`zone-art-test: ${passed} lolos, ${failed} gagal`);
 if (failed > 0) process.exit(1);

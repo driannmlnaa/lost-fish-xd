@@ -1062,14 +1062,13 @@ export function migrateSave(raw: unknown, nowMs: number = Date.now()): SaveValid
               raw.lane !== "tengah" && raw.lane !== "bawah") {
             return bad("aquarium.layout");
           }
-          const sizeRaw = raw.size === undefined ? 2 : nonNeg(raw.size);
-          if (sizeRaw === null) return bad("aquarium.layout");
+          /* size di layout save lama diabaikan: ukuran tampil
+             sekarang otomatis (mini, Giant besar). */
           if ("flip" in raw && typeof raw.flip !== "boolean") {
             return bad("aquarium.layout");
           }
           systems.aquarium.layout[uid] = {
             lane,
-            size: (Math.min(3, Math.max(1, Math.floor(sizeRaw))) as 1 | 2 | 3),
             flip: raw.flip === true,
           };
         }

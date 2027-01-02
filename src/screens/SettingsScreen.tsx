@@ -150,7 +150,7 @@ function BackupSlotCard({ info, loading, controller }: {
         {!filled ? (
           <button type="button" disabled={busy || loading} onClick={doSave}
             aria-label={"Add backup, save current progress to the Backup Slot"}
-            className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
+            className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold">
             {busy ? "Saving\u2026" : "Add Backup"}
           </button>
         ) : (
@@ -158,7 +158,7 @@ function BackupSlotCard({ info, loading, controller }: {
             <button type="button" disabled={busy}
               onClick={() => setConfirm("simpan")}
               aria-label={"Save current progress to the Backup Slot, overwriting it"}
-              className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold disabled:opacity-50">
+              className="ph-toggle-on font-game min-h-11 shrink-0 whitespace-nowrap px-4 py-2 text-sm font-bold">
               {"Save"}
             </button>
             <button type="button" disabled={busy || !summary}
@@ -266,7 +266,7 @@ function RedeemRow({ controller }: { controller: GameController }) {
           className="font-game min-h-11 min-w-0 flex-1 rounded-full bg-white/80 px-4 py-2 text-base font-bold uppercase tracking-wide text-[#1b2250] ring-1 ring-[var(--border)] placeholder:font-semibold placeholder:normal-case placeholder:tracking-normal placeholder:text-[#8a94b8]" />
         <button type="submit" disabled={busy}
           aria-label={"Claim redeem code"}
-          className="ph-toggle-on font-game min-h-11 min-w-[96px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
+          className="ph-toggle-on font-game min-h-11 min-w-[96px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold">
           {busy ? "Checking…" : "Claim"}
         </button>
       </form>
@@ -614,7 +614,7 @@ export function SettingsScreen({ controller, onClose,
             <button type="button" onClick={onCheckUpdate}
               disabled={updateChecking || !onCheckUpdate}
               aria-label={"Check for game updates now"}
-              className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold disabled:opacity-60">
+              className="ph-toggle-on font-game min-h-11 min-w-[118px] shrink-0 whitespace-nowrap px-4 py-2 text-base font-bold">
               {updateChecking ? "Checking\u2026" : "Check Update"}
             </button>
           </div>

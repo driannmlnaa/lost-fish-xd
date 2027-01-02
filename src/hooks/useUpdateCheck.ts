@@ -1,11 +1,39 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { GAME_VERSION, fetchUpdate, type UpdateInfo } from "../data/version";
+import {
+  GAME_VERSION, compareVersions, fetchUpdate, type UpdateInfo,
+} from "../data/version";
+
+/* Versi update yang ditolak tombol Later disimpan di
+   localStorage: popup versi yang sama tidak muncul lagi
+   tiap game dibuka, tapi versi yang lebih baru tetap
+   ditawarkan. Cek manual dari Pengaturan selalu
+   menampilkan hasilnya, walau versi itu pernah ditolak.
+   localStorage bisa tidak tersedia (iframe sandbox) —
+   gagal baca/tulis diabaikan, popup hanya tampil lagi. */
+const DISMISSED_KEY = "lost-fish-dismissed-update-version";
+
+function readDismissedVersion(): string | null {
+  try {
+    return window.localStorage.getItem(DISMISSED_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function storeDismissedVersion(version: string) {
+  try {
+    window.localStorage.setItem(DISMISSED_KEY, version);
+  } catch {
+    /* abaikan: penolakan hanya berlaku sesi ini */
+  }
+}
 
 /* Cek update sekali saat game dibuka + manual dari
    Pengaturan. Otomatis: diam saja bila sudah terbaru,
-   offline, atau gagal. Manual: hasil selalu dilaporkan
-   lewat pesan status. Tidak pernah cek berulang tiap
-   render — penjaga ref sekali per sesi buka. */
+   offline, gagal, atau versi itu sudah ditolak Later.
+   Manual: hasil selalu dilaporkan lewat pesan status.
+   Tidak pernah cek berulang tiap render — penjaga ref
+   sekali per sesi buka. */
 export function useUpdateCheck(enabled: boolean) {
   const [update, setUpdate] = useState<UpdateInfo | null>(null);
   const [checking, setChecking] = useState(false);
@@ -18,7 +46,10 @@ export function useUpdateCheck(enabled: boolean) {
     try {
       const info = await fetchUpdate();
       if (info) {
-        setUpdate(info);
+        const dismissed = readDismissedVersion();
+        const alreadyDismissed = !manual && dismissed !== null &&
+          compareVersions(info.version, dismissed) <= 0;
+        if (!alreadyDismissed) setUpdate(info);
         if (manual) setMessage(`Version ${info.version} is available.`);
       } else if (manual) {
         setMessage(`Already on the latest version (${GAME_VERSION}).`);
@@ -44,7 +75,10 @@ export function useUpdateCheck(enabled: boolean) {
 
   return {
     update,
-    dismissUpdate: () => setUpdate(null),
+    dismissUpdate: () => {
+      if (update) storeDismissedVersion(update.version);
+      setUpdate(null);
+    },
     checking,
     message,
     checkManually: () => void check(true),

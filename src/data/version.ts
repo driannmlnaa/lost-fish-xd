@@ -2,21 +2,22 @@
    Pengaturan dan cek update.
 
    ATURAN PEMILIK (31 Des 2026): JANGAN naikkan nomor versi
-   setiap edit. Versi tetap 1.1.0 selama edit-edit berikutnya;
-   nomor versi hanya naik sekali saat Andrian menyuruh
-   update/release, jadi release berikutnya sesudah 1.1.0.
-   Saat itu naikkan versi ini bersamaan dengan tag Release
-   GitHub (mis. v1.1.1) dan paketnya. */
+   setiap edit. Versi disamakan ke 1.1.1 pada 2 Jan 2027
+   karena Release v1.1.1 sudah terbit di GitHub — ini bukan
+   naik versi baru, hanya menyamakan angka di game dengan
+   Release yang sudah ada supaya cek update tidak menawarkan
+   versi yang sebenarnya sudah terpasang. Nomor versi hanya
+   naik lagi saat Andrian menyuruh update/release, bersamaan
+   dengan tag Release GitHub dan paketnya. */
 export const GAME_VERSION = "1.1.1";
 
 /* Catatan pembaruan yang diumumkan banner di awal game:
    banner kecil tampil sekali per versi catatan ini, tombol
    Selengkapnya membuka daftar lengkapnya. Versi catatan
-   adalah versi update yang diumumkan (1.1.1); GAME_VERSION
-   tetap 1.1.0 sampai Andrian menyuruh update/release.
-   Saat release berikutnya, samakan GAME_VERSION dengan
-   versi ini; untuk pengumuman sesudahnya naikkan versi
-   catatan + ganti daftarnya supaya banner tampil lagi. */
+   adalah versi update yang diumumkan (1.1.1), sama dengan
+   GAME_VERSION sejak Release-nya terbit. Untuk pengumuman
+   sesudahnya naikkan versi catatan + ganti daftarnya supaya
+   banner tampil lagi. */
 export const WHATS_NEW = {
   version: "1.1.1",
   title: "Faster, More Fun",

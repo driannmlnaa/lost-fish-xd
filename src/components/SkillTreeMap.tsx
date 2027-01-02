@@ -111,6 +111,11 @@ export function SkillTreeMap({ layer, controller, embedded = false,
   const [view, setView] = useState<View>({ tx: 0, ty: 0, scale: 0.65 });
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [confirmRespec, setConfirmRespec] = useState(false);
+  /* Capstone mengunci capstone cabang lain: wajib popup
+     konfirmasi Sure/Cancel dulu sebelum diambil
+     (permintaan Andrian 2 Jan 2027), supaya tidak
+     kepencet/terkunci tanpa sadar. */
+  const [confirmCapstone, setConfirmCapstone] = useState(false);
   const pointersRef = useRef(new Map<number, { x: number; y: number }>());
   const dragRef = useRef<{ moved: number; pinchDist: number }>(
     { moved: 0, pinchDist: 0 });
@@ -497,7 +502,7 @@ export function SkillTreeMap({ layer, controller, embedded = false,
       {selected && selectedStatus && (
         <BottomSheet
           title={`${selected.name}${selected.tier === 4 ? " • Capstone" : ""}`}
-          onClose={() => setSelectedId(null)}>
+          onClose={() => { setSelectedId(null); setConfirmCapstone(false); }}>
           <div className="flex items-start gap-3">
             <span className="grid h-16 w-16 shrink-0 place-items-center ph-panel-soft ph-btn rounded-full text-[#d97706] ring-2 ring-[#f59e0b]/70">
               <GameIcon name={SKILL_ICONS[selected.id] ?? "sparkles"} size={32} />
@@ -536,7 +541,10 @@ export function SkillTreeMap({ layer, controller, embedded = false,
           </div>
           {selectedStatus === "available" ? (
             <button type="button"
-              onClick={() => controller.buySkill(selected.id)}
+              onClick={() => {
+                if (selected.tier === 4) setConfirmCapstone(true);
+                else controller.buySkill(selected.id);
+              }}
               aria-label={`Take skill ${selected.name} for ${selected.cost} ${currency}`}
               className="font-game mt-4 min-h-11 w-full rounded-full btn-sambal px-5 py-3 text-lg font-bold transition hover:brightness-110 active:scale-[0.98]">
               Take Skill • {selected.cost} {currency}
@@ -549,6 +557,43 @@ export function SkillTreeMap({ layer, controller, embedded = false,
             </button>
           )}
         </BottomSheet>
+      )}
+
+      {confirmCapstone && selected && selected.tier === 4
+        && selectedStatus === "available" && (
+        <ConfirmDialog
+          title={`Take the ${selected.name} capstone?`}
+          body={(
+            <>
+              <p>
+                This <b className="text-[#b91c1c]">locks the other
+                capstones</b>:{" "}
+                <b className="text-[var(--text)]">
+                  {capstones
+                    .filter((cap) => cap.id !== selected.id)
+                    .map((cap) => cap.name)
+                    .join(" and ")}
+                </b>{" "}
+                cannot be taken while you hold {selected.name}.
+              </p>
+              <p className="pt-2">
+                Cost: <b className="text-[var(--text)]">
+                  {selected.cost} {currency}
+                </b>. You can undo this later only by respeccing
+                (80% refund).
+              </p>
+              <p className="pt-2">Are you sure?</p>
+            </>
+          )}
+          confirmLabel="Sure, take it"
+          cancelLabel="Cancel"
+          danger={false}
+          onCancel={() => setConfirmCapstone(false)}
+          onConfirm={() => {
+            setConfirmCapstone(false);
+            controller.buySkill(selected.id);
+          }}
+        />
       )}
 
       {confirmRespec && spent > 0 && (

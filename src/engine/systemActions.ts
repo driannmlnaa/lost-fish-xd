@@ -384,7 +384,7 @@ export function displaySpecimen(
         layout: {
           ...(s.systems.aquarium.layout ?? {}),
           [uid]: (s.systems.aquarium.layout ?? {})[uid] ??
-            { lane, size: 2, flip: false },
+            { lane, flip: false },
         },
       },
       stats: { ...s.systems.stats, displayed: s.systems.stats.displayed + 1 },
@@ -458,7 +458,7 @@ export function autoFillAquarium(s: GameState): SystemActionResult {
           d.uid,
           (s.systems.aquarium.layout ?? {})[d.uid] ?? {
             lane: (["atas", "tengah", "bawah"] as const)[i % 3] ?? "tengah",
-            size: 2 as const, flip: false,
+            flip: false,
           },
         ])),
       },
@@ -476,16 +476,40 @@ export function autoFillAquarium(s: GameState): SystemActionResult {
    nilai). Favorit/rekor BOLEH dipilih — ditampilkan itu
    aman, tidak dikonsumsi; yang kalah tukar kembali ke
    backpack, tidak ada yang hilang. Layout per spesimen
-   dipertahankan. */
+   dipertahankan.
+   Filter rarity backpack dihormati sebagai BATAS BAWAH
+   (bug + klarifikasi Andrian 2 Jan 2027), bukan rarity
+   persis: filter Common berarti Common ke atas (semua),
+   filter Epic berarti Epic ke atas, filter Divine berarti
+   Divine ke atas. Mode yang ada: "pilihan" (Keep chosen)
+   batas bawahnya Epic — Common/Rare bermutasi/rekor pun
+   tidak dipakai mengisi slot, slot dibiarkan kosong;
+   "umum" (Keep common) batas bawahnya Common, jadi semua
+   rarity boleh; Auto Sell/Keep all tanpa batas bawah.
+   Display lama di bawah batas tukar kembali ke backpack. */
 export function equipBestAquarium(s: GameState): SystemActionResult {
   const slots = aquariumSlotsFor(s.systems.aquarium.level);
   if (slots <= 0) return fail(s, "Build the Aquarium first.");
-  const pool = [
+  const allSpecimens = [
     ...s.systems.aquarium.displays,
     ...s.systems.inventory,
   ];
-  if (pool.length === 0) {
+  if (allSpecimens.length === 0) {
     return fail(s, "No specimens yet — catch fish and keep them in the backpack first.");
+  }
+  /* Batas bawah rarity dari filter aktif: pilihan = Epic
+     (indeks 2), mode lain = Common (indeks 0, semua lolos). */
+  const minRarityIdx = s.systems.basketMode === "pilihan" ? 2 : 0;
+  const filterLabel = minRarityIdx > 0
+    ? "Epic+ only (Keep chosen filter)"
+    : null;
+  const pool = allSpecimens.filter(
+    (x) => rarityIndex(x.rarityId) >= minRarityIdx);
+  if (pool.length === 0) {
+    return fail(s,
+      `Equip Best follows your ${filterLabel} — no matching ` +
+      "specimens in the backpack or aquarium yet, so no slot " +
+      "is filled with fish outside the filter.");
   }
   const bonusOf = (displays: Specimen[]): number => aquariumBonus({
     ...s,
@@ -505,10 +529,11 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
     Math.log10(Math.max(1, x.baseValue)) * 12 +
     Math.min(40, x.weightKg);
   /* Objektif: bonus asli diutamakan mutlak, kualitas
-     spesimen pemecah seri. Multi-start (set sekarang,
-     top-kualitas, greedy marginal) + hill-climb tukar
-     satu-satu: bonus hasil tidak pernah di bawah bonus
-     set sekarang, dan set bonus (mis. 4 ikan se-zona)
+     spesimen pemecah seri. Multi-start (set sekarang yang
+     lolos filter, top-kualitas, greedy marginal) +
+     hill-climb tukar satu-satu: di dalam pool yang lolos
+     filter bonus hasil tidak di bawah set sekarang yang
+     lolos filter, dan set bonus (mis. 4 ikan se-zona)
      tidak dikorbankan demi ikan cantik. */
   const objective = (displays: Specimen[]): number =>
     bonusOf(displays) * 10000000 +
@@ -562,7 +587,9 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
     .sort((a, b) => quality(b) - quality(a))
     .slice(0, slots);
   const starts = [
-    greedyFill(s.systems.aquarium.displays.slice(0, slots)),
+    greedyFill(s.systems.aquarium.displays
+      .filter((d) => pool.some((x) => x.uid === d.uid))
+      .slice(0, slots)),
     byQuality,
     greedyFill([]),
   ];
@@ -578,7 +605,7 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
   }
   /* Urutkan display terbaik dulu. */
   chosen = [...chosen].sort((a, b) => quality(b) - quality(a));
-  const remaining = pool.filter(
+  const remaining = allSpecimens.filter(
     (x) => !chosen.some((d) => d.uid === x.uid));
   const beforeIds = new Set(s.systems.aquarium.displays.map((d) => d.uid));
   const afterIds = new Set(chosen.map((d) => d.uid));
@@ -586,8 +613,9 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
     [...beforeIds].every((uid) => afterIds.has(uid));
   if (sameSet) {
     return fail(s,
-      "The aquarium already shows your best set " +
-      `(+${(bonusOf(chosen) * 100).toFixed(1)}% bonus).`);
+      "The aquarium already shows your best set" +
+      (filterLabel ? ` for the ${filterLabel}` : "") +
+      ` (+${(bonusOf(chosen) * 100).toFixed(1)}% bonus).`);
   }
   const newlyDisplayed = chosen.filter((d) => !beforeIds.has(d.uid)).length;
   const swappedBack = s.systems.aquarium.displays
@@ -604,7 +632,7 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
           d.uid,
           (s.systems.aquarium.layout ?? {})[d.uid] ?? {
             lane: (["atas", "tengah", "bawah"] as const)[i % 3] ?? "tengah",
-            size: 2 as const, flip: false,
+            flip: false,
           },
         ])),
       },
@@ -613,14 +641,15 @@ export function equipBestAquarium(s: GameState): SystemActionResult {
         displayed: s.systems.stats.displayed + newlyDisplayed,
       },
     },
-  }, `Equip Best: ${chosen.length} best specimens displayed` +
+  }, `Equip Best${filterLabel ? ` (${filterLabel})` : ""}: ` +
+    `${chosen.length} best specimens displayed` +
     (swappedBack > 0 ? `, ${swappedBack} swapped back to the backpack` : "") +
     `. Aquarium bonus +${(bonusOf(chosen) * 100).toFixed(1)}%.`);
 }
 
 
 /* ---------- Tata akuarium (Giliran G) ----------
-   Kosmetik saja: urutan/lajur/ukuran/arah/tema/dekorasi tidak
+   Kosmetik saja: urutan/lajur/arah/tema/dekorasi tidak
    mengubah bonus set, tidak menggandakan spesimen, dan tidak
    menyentuh flag favorit/rekor. Tema/dekorasi terbuka dari
    zona tertinggi yang pernah dicapai (prestige tidak
@@ -656,13 +685,11 @@ export function setDisplayLayout(
   if (index < 0) return fail(s, "That specimen is not on display.");
   const current: AquariumLayoutEntry = (s.systems.aquarium.layout ?? {})[uid] ?? {
     lane: (["atas", "tengah", "bawah"] as const)[index % 3] ?? "tengah",
-    size: 2, flip: false,
+    flip: false,
   };
   const next: AquariumLayoutEntry = {
     lane: patch.lane === "atas" || patch.lane === "bawah" ||
       patch.lane === "tengah" ? patch.lane : current.lane,
-    size: patch.size === 1 || patch.size === 3 ? patch.size
-      : patch.size === 2 ? 2 : current.size,
     flip: typeof patch.flip === "boolean" ? patch.flip : current.flip,
   };
   return done({

@@ -174,12 +174,12 @@ check("geser di tepi ditolak dengan alasan",
   !moveDisplay(state, "u1", -1).ok &&
   moveDisplay(state, "u1", -1).reason.includes("far left"));
 const laid = setDisplayLayout(moved.state, "u1", {
-  lane: "bawah", size: 3, flip: true,
+  lane: "bawah", flip: true,
 });
-check("lajur/ukuran/arah tersimpan per uid",
+check("lajur/arah tersimpan per uid, tanpa opsi ukuran",
   laid.ok &&
   laid.state.systems.aquarium.layout["u1"]?.lane === "bawah" &&
-  laid.state.systems.aquarium.layout["u1"]?.size === 3 &&
+  !("size" in (laid.state.systems.aquarium.layout["u1"] ?? {})) &&
   laid.state.systems.aquarium.layout["u1"]?.flip === true);
 const themed = setAquariumTheme(laid.state, "samudra-bintang");
 check("tema terbuka bisa dipakai", themed.ok &&
@@ -253,7 +253,7 @@ check("save baru roundtrip tema/dekorasi/layout",
   roundtrip.state.systems.aquarium.theme === "samudra-bintang" &&
   roundtrip.state.systems.aquarium.decor.length === 4 &&
   roundtrip.state.systems.aquarium.layout["u1"]?.lane === "bawah" &&
-  roundtrip.state.systems.aquarium.layout["u1"]?.size === 3);
+  !("size" in (roundtrip.state.systems.aquarium.layout["u1"] ?? {})));
 const dirtySave = JSON.parse(serializeSave(decorated)) as Record<string, unknown>;
 const dirtyAq = (dirtySave.systems as Record<string, unknown>)
   .aquarium as Record<string, unknown>;
@@ -265,12 +265,14 @@ dirtyAq.layout = {
   "uid-hantu": { lane: "atas", size: 2, flip: false },
 };
 const cleaned = migrateSave(dirtySave);
-check("save aneh dibersihkan: tema asing, dekorasi cap, layout hantu dibuang",
+check("save aneh dibersihkan: tema asing, dekorasi cap, layout hantu + size lama dibuang",
   cleaned.ok &&
   cleaned.state.systems.aquarium.theme === "bambu-pagi" &&
   cleaned.state.systems.aquarium.decor.length === 4 &&
   !cleaned.state.systems.aquarium.layout["uid-hantu"] &&
-  cleaned.state.systems.aquarium.layout["u1"]?.size === 3);
+  cleaned.state.systems.aquarium.layout["u1"]?.lane === "atas" &&
+  cleaned.state.systems.aquarium.layout["u1"]?.flip === true &&
+  !("size" in (cleaned.state.systems.aquarium.layout["u1"] ?? {})));
 
 /* 6: peta dunia */
 check("16 simpul unik sesuai urutan zona",
@@ -316,12 +318,25 @@ check("deskripsi/petunjuk hanya di detail klik, kartu luar bersih",
   (collection.match(/fish\.desc/g) ?? []).length === 1 &&
   !collection.includes("ketuk buat lengkapnya") &&
   !collection.includes("Petunjuk: {fish.secret.clue}"));
-check("tata tank UI: tema/dekorasi/geser/lajur/ukuran/hadap",
+check("tata tank UI: tema/dekorasi/geser/lajur/hadap, tanpa opsi ukuran",
   dermaga.includes("Tank Layout") &&
   dermaga.includes("Water theme") &&
   dermaga.includes("Decor installed") &&
   dermaga.includes("Move") && dermaga.includes("Lane:") &&
-  dermaga.includes("Size:") && dermaga.includes("Facing:"));
+  !dermaga.includes("Size:") &&
+  !dermaga.includes("Change the display size") &&
+  dermaga.includes("Facing:"));
+check("ukuran tank otomatis: mini, mutasi Giant besar",
+  dermaga.includes('specimen.mutationId === "raksasa" ? 64 : 36'));
+check("tank tanpa label deskripsi per ikan, judul/slots di atas ikan",
+  !dermaga.includes("{i + 1}. {rarityById(specimen.rarityId).symbol}") &&
+  dermaga.includes("left-3 top-2 z-10") &&
+  dermaga.includes("bottom-5 right-3 z-10") &&
+  dermaga.includes("translateX(-50%)"));
+check("kartu ikan akuarium ringkas tanpa deskripsi zona/berat/nilai",
+  !dermaga.includes("zoneNameOf(specimen.zoneId)} • ${specimen.weightKg") &&
+  dermaga.includes("Home zone") &&
+  dermaga.includes("Base value"));
 check("peta card zona geser kanan-kiri snap, tanpa peta dunia ramai",
   map.includes("snap-x") && map.includes("snap-mandatory") &&
   map.includes("snap-center") && map.includes("overflow-x-auto") &&

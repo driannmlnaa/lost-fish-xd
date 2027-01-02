@@ -293,16 +293,18 @@ export type CookingBuff = {
 /* Tata akuarium (Giliran G): murni kosmetik, tidak memberi
    bonus apa pun — bonus set lama tidak berubah. Urutan
    pajangan = urutan array displays; layout per uid mengatur
-   lajur renang, ukuran tampil, dan arah hadap. Field baru
-   tanpa bump SAVE_VERSION: save lama default tema bambu,
-   tanpa dekorasi, lajur diturunkan dari urutan. */
+   lajur renang dan arah hadap. Ukuran tampil tidak diatur
+   pemain (permintaan Andrian 2 Jan 2027): semua ikan mini,
+   kecuali mutasi Giant (raksasa) yang tampil besar — lihat
+   DermagaScreen. Save lama yang masih menyimpan size di
+   layout tetap termuat, field itu diabaikan saat migrasi.
+   Field baru tanpa bump SAVE_VERSION: save lama default tema
+   bambu, tanpa dekorasi, lajur diturunkan dari urutan. */
 export type AquariumThemeId =
   | "bambu-pagi" | "karang-warna" | "palung-kristal" | "samudra-bintang";
 export type AquariumLane = "atas" | "tengah" | "bawah";
 export type AquariumLayoutEntry = {
   lane: AquariumLane;
-  /* Ukuran tampil 1 kecil, 2 sedang, 3 besar. */
-  size: 1 | 2 | 3;
   flip: boolean;
 };
 

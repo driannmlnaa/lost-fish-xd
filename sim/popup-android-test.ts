@@ -153,7 +153,7 @@ check("margin aman popup 44px+safe-area atas-bawah",
   reel.includes("ph-popup-shell"));
 
 /* Aturan pemilik: versi tidak dinaikkan untuk edit ini. */
-check("versi tetap 1.1.1",
+check("versi disamakan ke Release terbit 1.1.1",
   src("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
 
 console.log(`popup-android-test: ${passed} lolos, ${failed} gagal`);

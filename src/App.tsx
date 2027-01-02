@@ -1,6 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { SafeAreaTopScrim } from "./components/SafeAreaTopScrim";
-import { Coins, RotateCcw } from "lucide-react";
+import {
+  Coins, Copy, Download, RotateCcw, TriangleAlert, Upload,
+} from "lucide-react";
 import { QUALITY_BUDGET } from "./data/art";
 import logoLostFish from "./assets/logo-lost-fish-loading.webp";
 
@@ -41,7 +43,7 @@ import { fmt } from "./engine/format";
 import { useGameController, type GameController } from "./hooks/useGameController";
 import { useGameSelector } from "./hooks/useGameStore";
 import { useUpdateCheck } from "./hooks/useUpdateCheck";
-import { GAME_VERSION } from "./data/version";
+import { GAME_VERSION, type UpdateInfo } from "./data/version";
 import { CollectionScreen } from "./screens/CollectionScreen";
 import { FishingScreen } from "./screens/FishingScreen";
 import { DermagaScreen } from "./screens/DermagaScreen";
@@ -430,6 +432,119 @@ const BOTTOM_PANELS: readonly string[] = [
 const SHEET_MS = 300;
 const SHEET_EASE = "cubic-bezier(0.22, 1, 0.36, 1)";
 
+/* Popup Update Available: peringatan export save SEBELUM
+   update selalu tampil di atas tombol Download APK, dan
+   Export Save bisa langsung dari popup ini (kode ekspor +
+   salin + unduh file, sama seperti Pengaturan) — pemain
+   yang update-nya bentrok dan harus uninstall APK lama
+   tidak kehilangan progress: uninstall menghapus save
+   lokal di HP (kasus tester 2 Jan 2027). */
+function UpdateAvailablePopup({ controller, update, onClose }: {
+  controller: GameController;
+  update: UpdateInfo;
+  onClose: () => void;
+}) {
+  const [exported, setExported] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const exportRef = useRef<HTMLTextAreaElement>(null);
+  return (
+    <PopupCard title="Update Available" zClass="z-[65]"
+      onClose={onClose} scroll>
+      <p className="font-game text-center text-lg font-bold">
+        {`Version ${update.version} is out`}
+      </p>
+      <p className="pt-1 text-center text-sm text-[var(--dim)]">
+        {`You are on version ${GAME_VERSION}.`}
+      </p>
+      {update.notes && (
+        <p className="pt-3 text-sm leading-relaxed">
+          {update.notes}
+        </p>
+      )}
+      <div role="alert"
+        className="mt-4 rounded-2xl bg-[#fff1c2] px-4 py-3 text-[#5c3d00] ring-2 ring-[#e0a100]">
+        <p className="font-game flex items-center gap-2 text-base font-bold">
+          <TriangleAlert size={20} aria-hidden="true"
+            className="shrink-0 text-[#b45309]" />
+          Export your save before updating!
+        </p>
+        <p className="pt-1.5 text-sm font-semibold leading-relaxed">
+          If installing the update asks you to uninstall the old
+          app first, uninstalling deletes your local save and
+          progress. Export your save now and keep the code or
+          file somewhere safe, then import it in Settings after
+          updating if your progress is gone.
+        </p>
+      </div>
+      <div className="flex flex-col gap-2 pt-4">
+        <button type="button"
+          onClick={() => {
+            controller.doExport();
+            setExported(true);
+            setCopied(false);
+          }}
+          aria-label="Export save now before updating"
+          className="btn-sambal font-game flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-base font-bold">
+          <Upload size={18} aria-hidden="true" />
+          Export Save First
+        </button>
+        {exported && controller.exportText && (
+          <div className="pt-1">
+            <label htmlFor="update-export-save-text"
+              className="text-sm font-semibold">
+              Save export code — copy it or download the file,
+              and keep it somewhere safe.
+            </label>
+            <textarea id="update-export-save-text" ref={exportRef}
+              value={controller.exportText} readOnly rows={3}
+              autoComplete="off" autoCorrect="off"
+              autoCapitalize="off" spellCheck={false}
+              onFocus={(e) => e.target.select()}
+              className="mt-1 w-full break-all rounded-2xl bg-black/25 px-3 py-2 text-xs text-[var(--text)] ring-1 ring-[var(--border)]" />
+            <div className="flex flex-wrap gap-2 pt-2">
+              <button type="button"
+                onClick={() => {
+                  void controller.copyText(
+                    controller.exportText, "Export code copied.",
+                  ).then((ok) => {
+                    setCopied(ok);
+                    if (!ok) {
+                      exportRef.current?.focus();
+                      exportRef.current?.select();
+                    }
+                  });
+                }}
+                aria-label="Copy export code"
+                className="btn-sambal font-game flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 font-bold">
+                <Copy size={16} aria-hidden="true" />
+                {copied ? "Copied!" : "Copy Export Code"}
+              </button>
+              <button type="button" onClick={controller.downloadExport}
+                aria-label="Download save file"
+                className="ph-panel-soft ph-btn font-game flex min-h-11 items-center gap-1.5 whitespace-nowrap rounded-full px-4 py-2 font-bold ring-1 ring-[var(--border)]">
+                <Download size={16} aria-hidden="true" />
+                Download Save File
+              </button>
+            </div>
+          </div>
+        )}
+        <a href={update.downloadUrl}
+          target="_blank" rel="noreferrer"
+          aria-label={`Download APK version ${update.version}`}
+          className="btn-jual font-game flex min-h-12 items-center justify-center gap-2 whitespace-nowrap rounded-full px-6 text-base font-bold">
+          <Download size={18} aria-hidden="true" />
+          Download APK
+        </a>
+        <button type="button" onClick={onClose}
+          aria-label="Later, close the update notice"
+          className="ph-panel-soft ph-btn font-game min-h-11 whitespace-nowrap rounded-full px-6 text-sm font-bold">
+          Later
+        </button>
+      </div>
+    </PopupCard>
+  );
+}
+
 function FxShell({ controller }: { controller: GameController }) {
   const updateCheck = useUpdateCheck(true);
   const quality = useGameSelector((s) => s.fxQuality, "sedang");
@@ -551,7 +666,7 @@ function FxShell({ controller }: { controller: GameController }) {
               tombol; pasir tepi atasnya sedikit lebih tinggi
               dari dasar button dan menyambung tanpa celah ke
               panel isi menu di bawahnya). Ikon menu
-              tanpa shadow, tab aktif outline kuning, ketuk
+              tanpa shadow, tab aktif kuning outline hitam, ketuk
               tab aktif lagi menutup panel. Tinggi menu tetap
               (termasuk safe-area) terbuka/tertutup, jadi
               sheet tidak pernah berubah tinggi. */}
@@ -628,33 +743,9 @@ function FxShell({ controller }: { controller: GameController }) {
           updateMessage={updateCheck.message} />
       )}
       {updateCheck.update && (
-        <PopupCard title="Update Available" zClass="z-[65]"
-          onClose={updateCheck.dismissUpdate} scroll>
-          <p className="font-game text-center text-lg font-bold">
-            {`Version ${updateCheck.update.version} is out`}
-          </p>
-          <p className="pt-1 text-center text-sm text-[var(--dim)]">
-            {`You are on version ${GAME_VERSION}.`}
-          </p>
-          {updateCheck.update.notes && (
-            <p className="pt-3 text-sm leading-relaxed">
-              {updateCheck.update.notes}
-            </p>
-          )}
-          <div className="flex flex-col gap-2 pt-4">
-            <a href={updateCheck.update.downloadUrl}
-              target="_blank" rel="noreferrer"
-              aria-label={`Download APK version ${updateCheck.update.version}`}
-              className="btn-sambal font-game flex min-h-12 items-center justify-center whitespace-nowrap rounded-full px-6 text-base font-bold">
-              Download APK
-            </a>
-            <button type="button" onClick={updateCheck.dismissUpdate}
-              aria-label="Later, close the update notice"
-              className="ph-panel-soft ph-btn font-game min-h-11 whitespace-nowrap rounded-full px-6 text-sm font-bold">
-              Later
-            </button>
-          </div>
-        </PopupCard>
+        <UpdateAvailablePopup controller={controller}
+          update={updateCheck.update}
+          onClose={updateCheck.dismissUpdate} />
       )}
       <WhatsNewBanner controller={controller}
         hidden={settingsOpen || !!popupTab || mapOpen || panelOpen ||

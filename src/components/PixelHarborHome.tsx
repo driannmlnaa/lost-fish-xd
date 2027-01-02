@@ -471,20 +471,26 @@ function CoinPill({ controller }: { controller: GameController }) {
   const saveMark = saveStatus === "menyimpan" ? "…"
     : saveStatus === "gagal" || saveStatus === "konflik" ? "!"
     : lastSavedAt ? "✓" : "•";
+  const coinsText = fmt(coins, notation);
+  const cpsText = `+${fmt(cps, notation)}/sec`;
   return (
     <div data-coin-target className="ph-panel-soft relative flex h-10 min-w-0 items-center gap-1 px-1.5"
       role="status"
-      aria-label={`Coins ${fmt(coins, notation)}, idle income ${fmt(cps, notation)} per second, ${saveText}`}>
-      <IconCoin className="h-[18px] w-[18px] shrink-0" />
+      aria-label={`Coins ${coinsText}, idle income ${fmt(cps, notation)} per second, ${saveText}`}>
+      <IconCoin className="h-4 w-4 shrink-0" />
       {/* Dua baris: saldo penuh di atas, penghasilan/dtk di
-          bawahnya. Sebaris saldo+dtk kepotong "3..." di HP
-          karena banner peta+permata+gerigi memakan lebar. */}
+          bawahnya, TANPA truncate/ellipsis (bug 2 Jan 2027:
+          "30.7..." + "+332B/..." kepotong di HP). Kolom
+          kanan header dilebarkan (banner map yang menyusut)
+          dan huruf mengecil sendiri untuk angka terpanjang,
+          jadi saldo +/sec selalu tampil utuh tanpa menimpa
+          permata/gerigi di sebelahnya. */}
       <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5">
-        <span className="font-game block truncate whitespace-nowrap text-[13px] font-bold leading-none tabular-nums text-[#1b2250]">
-          {fmt(coins, notation)}
+        <span className={`font-game block whitespace-nowrap font-bold leading-none tabular-nums text-[#1b2250] ${coinsText.length > 6 ? "text-[11.5px]" : "text-[13px]"}`}>
+          {coinsText}
         </span>
-        <span className="block truncate whitespace-nowrap text-[9.5px] font-semibold leading-none tabular-nums text-[#46538a]">
-          +{fmt(cps, notation)}/{"sec"}
+        <span className={`block whitespace-nowrap font-semibold leading-none tabular-nums text-[#46538a] ${cpsText.length > 10 ? "text-[8.5px]" : "text-[9.5px]"}`}>
+          {cpsText}
         </span>
       </span>
       <span aria-hidden="true"
@@ -507,13 +513,13 @@ function GemPill() {
       {/* Ikon 20px sama dengan ikon koin; glyph berlian di
           viewBox-nya berpusat sedikit di bawah tengah, jadi
           dinaikkan 1px supaya optiknya sejajar ikon koin. */}
-      <IconGem className="h-5 w-5 shrink-0 -translate-y-px" />
+      <IconGem className="h-[18px] w-[18px] shrink-0 -translate-y-px" />
       <span className="flex min-w-0 flex-col justify-center gap-0.5">
-        <span className="font-game block truncate text-[14px] font-bold leading-none tabular-nums text-[#1b2250]">
+        <span className="font-game block whitespace-nowrap text-[13px] font-bold leading-none tabular-nums text-[#1b2250]">
           {fmt(gems)}
         </span>
         {showPearls && (
-          <span className="block truncate text-[10px] font-semibold leading-none tabular-nums text-[#a21caf]">
+          <span className="block whitespace-nowrap text-[9.5px] font-semibold leading-none tabular-nums text-[#a21caf]">
             ◆{fmt(pearls)}
           </span>
         )}
@@ -1251,7 +1257,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
               map di kirinya yang meregang ke kanan mengisi
               sisa ruang header. Compact kolom ini yang
               meregang karena bannernya sempit tetap. */}
-          <div className="flex w-[210px] shrink-0 flex-col gap-1.5 min-[390px]:w-[224px] min-[412px]:w-[240px] min-[520px]:w-auto min-[520px]:min-w-0 min-[520px]:flex-1">
+          <div className="flex w-[222px] shrink-0 flex-col gap-1.5 min-[360px]:w-[232px] min-[390px]:w-[248px] min-[412px]:w-[264px] min-[520px]:w-auto min-[520px]:min-w-0 min-[520px]:flex-1">
             <div className="flex items-center gap-1.5">
               <div className="min-w-0 flex-1">
                 <CoinPill controller={controller} />
@@ -1327,7 +1333,7 @@ export function PixelHarborHome({ controller, zone, compact = false, mapOpen = f
               (ph-notice-catch, beda dari notifikasi upgrade
               emas), tampil 1,3 detik. Ikan tetap di dalam
               card — tanpa animasi lompat keluar. */}
-          <div className="ph-notice ph-notice-catch flex max-w-[210px] flex-col items-center overflow-hidden rounded-2xl px-3 py-1.5">
+          <div className="ph-notice ph-notice-catch pointer-events-none flex max-w-[210px] flex-col items-center overflow-hidden rounded-2xl px-3 py-1.5">
             <div className="flex h-[42px] items-center overflow-hidden">
               <FishShape color={last.color} size={42} shape={last.shape}
                 mutation={last.mutationId} speciesId={last.fishId}

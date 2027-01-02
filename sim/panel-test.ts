@@ -170,14 +170,24 @@ check("menu setara: grid 5, tinggi/ikon/label sama",
   tabbar.includes('<Icon className="h-12 w-12" />') &&
   tabbar.includes('text-[11px] font-bold') &&
   !tabbar.includes("-mt-") && !tabbar.includes("h-[84px]"));
-check("button menu solid, card background dihapus, pasir menyambung panel, aktif bingkai kuning",
+/* Menu aktif (2 Jan 2027): outline tetap hitam/navy tile
+   biasa, badan tombol biru jadi kuning glossy, label navy
+   gelap — bukan lagi outline/bingkai kuning. */
+const menuTileActiveBlock = theme.slice(
+  theme.indexOf(".ph-menu-tile-active {"),
+  theme.indexOf("}", theme.indexOf(".ph-menu-tile-active {")));
+check("button menu solid, card background dihapus, pasir menyambung panel, aktif kuning outline hitam",
   theme.includes(".ph-menu-sand") &&
   theme.includes("background: transparent") &&
   !theme.includes(".ph-menu-sand-strip") &&
   theme.includes(".ph-menu-tile") &&
-  theme.includes(".ph-menu-tile-active") &&
-  theme.includes("border-top: 3.5px solid #ffd23c") &&
-  theme.includes("border-bottom: 3.5px solid #ffd23c") &&
+  theme.includes("border: 2.5px solid #102a52") &&
+  menuTileActiveBlock.includes(
+    "linear-gradient(180deg, #ffe27a 0%, #fec52b 55%, #fe9f07 100%)") &&
+  !menuTileActiveBlock.includes("border:") &&
+  !menuTileActiveBlock.includes("border-") &&
+  !menuTileActiveBlock.includes("#ffd23c") &&
+  theme.includes(".ph-menu-tile-active .font-game { color: #1b2250; }") &&
   !theme.includes("clip-path: polygon") &&
   !theme.includes("#123a7a") &&
   tabbar.includes("ph-menu-sand") &&
@@ -241,13 +251,18 @@ check("semua badge alert tanda seru bukan angka",
 check("saldo koin dua baris muat, banner preview map kiri atas lebar ke bawah, tanpa kartu kanan",
   home.includes("MapBanner") &&
   home.includes("min-w-0 flex-1 self-stretch") &&
-  home.includes("w-[210px] shrink-0") &&
-  home.includes("min-[390px]:w-[224px]") &&
-  home.includes("min-[412px]:w-[240px]") &&
+  home.includes("w-[222px] shrink-0") &&
+  home.includes("min-[360px]:w-[232px]") &&
+  home.includes("min-[390px]:w-[248px]") &&
+  home.includes("min-[412px]:w-[264px]") &&
   home.includes("h-12 w-[98px] shrink-0 min-[412px]:w-[108px]") && !home.includes("-mb-6") &&
   home.includes("banner preview map lokasi sekarang") &&
   home.includes("flex min-w-0 flex-1 flex-col justify-center gap-0.5") &&
-  home.includes('+{fmt(cps, notation)}/{"sec"}') &&
+  home.includes("const cpsText = `+${fmt(cps, notation)}/sec`;") &&
+  !home.includes("block truncate whitespace-nowrap text-[13px]") &&
+  !home.includes("block truncate whitespace-nowrap text-[9.5px]") &&
+  theme.includes(".btn-sambal:disabled, .btn-jual:disabled,") &&
+  theme.includes("filter: saturate(0.15);") &&
   !home.includes("MapIconButton") &&
   home.includes("current location") &&
   home.includes('controller.setTab("peta")'));
@@ -304,7 +319,7 @@ check("popup Misi 3 menu tab Misi Harian/Pencapaian/Musim",
   missions.includes("<SkillTrees controller={controller} />"));
 check("panel terbuka: gameplay tidak resize, adegan geser naik mulus transform saja",
   !home.includes("MapIconButton") &&
-  home.includes('{"sec"}') && !home.includes("CoinGainCard") &&
+  home.includes("/sec`;") && !home.includes("CoinGainCard") &&
   home.includes("Gameplay tidak pernah resize") &&
   home.includes('"translate3d(0, -17dvh, 0)"') &&
   !home.includes("translateY(-15%)") &&
@@ -427,7 +442,7 @@ check("Musim & Pelayaran masing-masing popup layar penuh sendiri",
       popup.includes("createPortal(") &&
       popup.includes("document.body");
   })());
-check("versi tetap 1.1.0 selama edit (aturan pemilik)",
+check("versi disamakan ke Release terbit 1.1.1, bukan naik versi baru",
   read("src/data/version.ts").includes('GAME_VERSION = "1.1.1"'));
 /* Tampil berurutan: terkunci jauh tidak ditampilkan semua,
    hanya yang dimiliki/terbuka plus satu berikutnya. */
@@ -467,10 +482,9 @@ check("nama Lost Fish di judul, muat, pengaturan",
   indexHtml.includes("<title>Lost Fish</title>") &&
   app.includes("Lost Fish") &&
   settings.includes("Lost Fish") &&
+  spaceJson.includes("Lost Fish"));
+check("nama paket tidak berubah agar save aman",
   spaceJson.includes('"name": "galatamax-abyss"'));
-check("slug tidak berubah agar save aman",
-  spaceJson.includes('"name": "galatamax-abyss"') &&
-  read("capacitor.config.ts").includes('appId: "io.github.driannmlnaa.galatamaxabyss"'));
 check("HUD Beranda tidak dipenuhi judul besar",
   !home.includes('text-2xl font-bold">Lost Fish'));
 

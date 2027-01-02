@@ -115,7 +115,7 @@ check("header home rapi: Mission/Skill/Boss/Event sama lebar, banner map meregan
   home.includes("<MissionButton controller={controller} wide />") &&
   home.includes("<TopIcons onOpenPanel={setPanel} wide />") &&
   home.includes("min-w-0 flex-1 self-stretch") &&
-  home.includes("min-[412px]:w-[240px]"));
+  home.includes("min-[412px]:w-[264px]"));
 
 /* Audit teks 16 zona: bungkus kata konservatif pada lebar
    dalam card HP 360px (card 310px, isi ±280px, kotak

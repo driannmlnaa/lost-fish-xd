@@ -153,8 +153,9 @@ function TabButton({ id, label, Icon, active, buyAmt, onSelect, onLocked }: {
    ke halaman isi menu di bawahnya tanpa celah, tepi
    atasnya sedikit lebih tinggi dari dasar button
    sehingga button terlihat duduk di atas pasir.
-   Menu aktif solid biru lebih terang sejajar menu lain
-   (tidak naik), outline kuning segala sisi.
+   Menu aktif sejajar menu lain (tidak naik), outline
+   tetap hitam/navy sama tile biasa, badan tombolnya
+   kuning glossy dengan label navy gelap.
    Panel terbuka menu naik di atas isi panel (App) dengan
    ikon besar tetap tampil dan ruang ikon pt-7 tetap —
    tinggi menu tidak berubah saat panel membuka/menutup,

@@ -1857,24 +1857,31 @@ section .text-white, nav .text-white {
 }
 .ph-menu-tile .font-game { color: #ffffff; }
 .ph-menu-tile-active {
-  border-top: 3.5px solid #ffd23c;
-  border-left: 3.5px solid #ffd23c;
-  border-right: 3.5px solid #ffd23c;
-  border-bottom: 3.5px solid #ffd23c;
-  /* Aktif tetap solid, biru lebih terang dari tile biasa. */
+  /* Menu yang dipencet (permintaan Andrian 2 Jan 2027):
+     outline tetap hitam/navy sama persis tile biasa
+     (border 2.5px #102a52 dari .ph-menu-tile, tidak
+     diganti kuning dan tidak ditebalkan), yang berubah
+     warna biru badan tombolnya jadi kuning glossy —
+     gradasi kuning yang sama dengan tombol aktif lain
+     (.ph-nav-active: #ffe27a -> #fec52b -> #fe9f07),
+     titik kilau tetap. Label jadi navy gelap supaya
+     terbaca di atas kuning; bayangan bawah ikut hangat,
+     tanpa glow kuning di sekelilingnya. */
   background:
     radial-gradient(circle at 18% 22%, rgba(255, 255, 255, 0.8) 0 4px, transparent 5px),
     radial-gradient(circle at 82% 18%, rgba(255, 255, 255, 0.6) 0 3px, transparent 4px),
-    linear-gradient(180deg, #aee6ff 0%, #54c4ff 42%, #1d8fe8 100%);
+    linear-gradient(180deg, #ffe27a 0%, #fec52b 55%, #fe9f07 100%);
+  color: #1b2250;
   box-shadow:
     inset 0 3px 0 rgba(255, 255, 255, 0.75),
-    inset 0 -6px 0 rgba(8, 48, 110, 0.4),
-    0 4px 0 rgba(8, 48, 110, 0.5),
-    0 0 14px rgba(255, 210, 60, 0.55);
+    inset 0 -6px 0 rgba(160, 82, 0, 0.45),
+    0 4px 0 rgba(122, 61, 0, 0.55);
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
 }
+.ph-menu-tile-active .font-game { color: #1b2250; }
 /* Card ikan Fish Index kayak tombol menu (.ph-menu-tile):
    sudut, titik kilau, kilau atas, dan bayangan bawah yang
-   sama; dasarnya gradasi tile menu aktif yang lebih terang
+   sama; dasarnya gradasi biru terang
    (#aee6ff -> #54c4ff -> #1d8fe8) supaya card menonjol di
    atas section biru dalam, lalu gradasi langit->air zona
    ikan itu di 20% opacity (--zone-top/mid/bottom dari
@@ -2151,4 +2158,28 @@ body, button, input, textarea, select, summary {
     inset 0 -2px 0 rgba(0, 0, 0, 0.12),
     0 0 0 rgba(27, 34, 80, 0.38),
     0 2px 6px rgba(9, 11, 38, 0.2);
+}
+
+/* Tombol yang belum bisa dipakai = ABU, bukan warna kontras
+   yang cuma diturunkan opacity-nya (permintaan Andrian
+   2 Jan 2027, contoh Cook "Not enough ingredients" masih
+   oranye terang). Berlaku semua kelas tombol terang:
+   oranye/hijau/merah/kuning saat :disabled jadi abu
+   kebiruan, teks tetap terbaca, tanpa pendaran. */
+.btn-sambal:disabled, .btn-jual:disabled,
+.btn-sell-all:disabled, .ph-cast:disabled,
+.ph-toggle-on:disabled, .ph-pressed-green:disabled,
+.ph-nav-active:disabled {
+  background: linear-gradient(180deg, #dde3ef 0%, #b9c2d6 100%);
+  border-color: #7c89a8;
+  color: #55617c;
+  text-shadow: none;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.55),
+    inset 0 -3px 0 rgba(70, 83, 138, 0.25),
+    0 3px 0 rgba(70, 83, 138, 0.45);
+  opacity: 1;
+  filter: saturate(0.15);
+  cursor: not-allowed;
+  transform: none;
 }
